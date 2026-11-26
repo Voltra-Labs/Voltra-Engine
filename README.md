@@ -462,6 +462,7 @@ version 0.4 closes the 2D and networking gaps a game author hits first
 | 129 | A lobby and LAN discovery; a lobby screen in new games | done |
 | 130 | Dogfood pass: the 0.4 stages played together | done |
 | 131 | Version 0.4: guide chapters for 119–129, the changelog | done |
+| 132 | Hardware pass: Windows and a real GPU, and what they found | done |
 
 ## Contributing
 
