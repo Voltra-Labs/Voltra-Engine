@@ -3,26 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Getting started — Voltra Engine</title>
-  <meta name="description" content="Install Voltra, open the editor, and follow the guide from a first scene to a game in the browser.">
+  <title>Getting started — Fanalor Engine</title>
+  <meta name="description" content="Install Fanalor, open the editor, and follow the guide from a first scene to a game in the browser.">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0c0e13">
-  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/guide.html">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor-labs.github.io/Fanalor-Engine/guide.html">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:site_name" content="Fanalor Engine">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Getting started — Voltra Engine">
-  <meta property="og:description" content="Install Voltra, open the editor, and follow the guide from a first scene to a game in the browser.">
-  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/guide.html">
-  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:title" content="Getting started — Fanalor Engine">
+  <meta property="og:description" content="Install Fanalor, open the editor, and follow the guide from a first scene to a game in the browser.">
+  <meta property="og:url" content="https://fanalor-labs.github.io/Fanalor-Engine/guide.html">
+  <meta property="og:image" content="https://fanalor-labs.github.io/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Getting started — Voltra Engine">
-  <meta name="twitter:description" content="Install Voltra, open the editor, and follow the guide from a first scene to a game in the browser.">
-  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <meta name="twitter:title" content="Getting started — Fanalor Engine">
+  <meta name="twitter:description" content="Install Fanalor, open the editor, and follow the guide from a first scene to a game in the browser.">
+  <meta name="twitter:image" content="https://fanalor-labs.github.io/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
@@ -30,10 +32,8 @@
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="index.html">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
-        </svg>
-        Voltra
+        <img class="mark" src="assets/logo.png" alt="" width="28" height="38">
+        Fanalor
       </a>
       <nav class="nav" aria-label="Site">
         <a href="play.html">Play</a>
@@ -41,7 +41,7 @@
         <a href="changelog.html">Changelog</a>
         <a href="roadmap.html">Roadmap</a>
         <a href="contribute.html">Contribute</a>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
       </nav>
     </div>
   </header>
@@ -50,36 +50,36 @@
       <div class="wrap">
         <p class="kicker">Guide</p>
         <h1>Getting started</h1>
-        <p class="lede">The guide lives in the repository, in <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/README.md">docs/guide</a>. Its shell blocks are run by CI, so a command that stops working fails the build. Read it in order the first time. This page is the short path in.</p>
+        <p class="lede">The guide lives in the repository, in <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/README.md">docs/guide</a>. Its shell blocks are run by CI, so a command that stops working fails the build. Read it in order the first time. This page is the short path in.</p>
       </div>
     </section>
     <article class="section prose">
       <div class="wrap">
         <h2>Install</h2>
-        <p>Voltra is a Rust workspace on stable. You need Rust 1.97 or newer, from <a href="https://rustup.rs">rustup</a>. On Debian or Ubuntu the audio and gamepad layers also need system packages:</p>
+        <p>Fanalor is a Rust workspace on stable. You need Rust 1.97 or newer, from <a href="https://rustup.rs">rustup</a>. On Debian or Ubuntu the audio and gamepad layers also need system packages:</p>
         <pre><code>sudo apt-get install -y libasound2-dev libudev-dev pkg-config</code></pre>
         <p>macOS and Windows need nothing beyond Rust. The renderer uses Vulkan, Metal, DirectX 12, or OpenGL, whichever the machine has.</p>
         <h2>Open the editor</h2>
-        <pre><code>git clone https://github.com/Voltra-Labs/Voltra-Engine
-cd Voltra-Engine
-cargo run -p voltra-editor</code></pre>
+        <pre><code>git clone https://github.com/Fanalor-Labs/Fanalor-Engine
+cd Fanalor-Engine
+cargo run -p fanalor-editor</code></pre>
         <p>The first build compiles the engine and takes a while. After that, a change rebuilds in seconds. The editor opens on a small scene: hierarchy on the left, the scene in the middle, the inspector on the right.</p>
         <h2>A game of your own</h2>
         <pre><code>cargo xtask new-game my-game
-cargo run -p voltra-editor -- --game games/my-game/build.ron</code></pre>
+cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
         <p>Play runs the game. Saving a change under its <code>src/</code> rebuilds it and swaps the new code in. <code>cargo xtask dist --manifest games/my-game/build.ron</code> packages it, and the same command with <code>--web</code> writes the browser build. Web builds need the <code>wasm32-unknown-unknown</code> target and a <code>wasm-bindgen</code> CLI that matches the crate in <code>Cargo.lock</code>. Chapter 7 has the exact commands.</p>
         <h2>Chapters</h2>
         <ol class="chapters">
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/01-install.md">Install</a> — toolchain, system packages, the editor.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/02-first-scene.md">A first scene</a> — sprites, the inspector, prefabs and variants, tilemaps, cameras.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/03-first-game.md">A first game</a> — a game crate, components, turns, hot reload.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/04-physics.md">Physics</a> — bodies, characters that push, joints that spring and break.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/05-ui.md">UI</a> — HUD, options, text, touch.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/06-audio.md">Audio</a> — sources, buses, streamed music.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/07-export.md">Export</a> — a native build and a web build.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/08-networking.md">Networking</a> — replication, a lobby, LAN discovery.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/09-effects-and-animation.md">Effects and animation</a> — particles, blend trees, bones.</li>
-          <li><a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/10-big-worlds.md">Big worlds</a> — regions streamed around the player.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/01-install.md">Install</a> — toolchain, system packages, the editor.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/02-first-scene.md">A first scene</a> — sprites, the inspector, prefabs and variants, tilemaps, cameras.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/03-first-game.md">A first game</a> — a game crate, components, turns, hot reload.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/04-physics.md">Physics</a> — bodies, characters that push, joints that spring and break.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/05-ui.md">UI</a> — HUD, options, text, touch.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/06-audio.md">Audio</a> — sources, buses, streamed music.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/07-export.md">Export</a> — a native build and a web build.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/08-networking.md">Networking</a> — replication, a lobby, LAN discovery.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/09-effects-and-animation.md">Effects and animation</a> — particles, blend trees, bones.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/10-big-worlds.md">Big worlds</a> — regions streamed around the player.</li>
         </ol>
         <p>Four sample games sit beside the engine: <a href="platformer.html">platformer</a>, <a href="breakout.html">breakout</a>, <a href="dodge.html">dodge</a>, and the networked <a href="play.html#arena">arena</a>.</p>
       </div>
@@ -87,11 +87,11 @@ cargo run -p voltra-editor -- --game games/my-game/build.ron</code></pre>
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>Fanalor Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
       <p>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Release</a>
       </p>
     </div>
   </footer>

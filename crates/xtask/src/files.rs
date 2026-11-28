@@ -82,8 +82,8 @@ pub fn prepare_build_dir(dir: &Path, marker: &str) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    fn scratch() -> voltra_testkit::Scratch {
-        voltra_testkit::Scratch::new("voltra-xtask")
+    fn scratch() -> fanalor_testkit::Scratch {
+        fanalor_testkit::Scratch::new("fanalor-xtask")
     }
 
     #[test]

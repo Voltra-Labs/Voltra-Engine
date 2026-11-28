@@ -1,6 +1,6 @@
 # 8. Networking
 
-A networked Voltra game has one authority — a server — and clients that
+A networked Fanalor game has one authority — a server — and clients that
 send it their inputs and draw what it sends back. The sample `games/arena`
 is the whole shape in a few hundred lines: two to four players race for a
 coin, first to five.
@@ -263,7 +263,7 @@ The tests probe over loopback, which every machine passes:
 
 <!-- ci -->
 ```sh
-cargo test -p voltra-net --test lobby --test lobby_peers --test discovery
+cargo test -p fanalor-net --test lobby --test lobby_peers --test discovery
 ```
 
 ## Trying it
@@ -284,8 +284,8 @@ The server on its own, for a few seconds (`--seconds`), on free ports:
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets --udp 0 --ws 0 --seconds 2
 ```
 
-The arena's server is `voltra-server`'s command line with the arena's game
-in it (`games/arena/src/bin/server.rs`, a few lines). `voltra-server`
+The arena's server is `fanalor-server`'s command line with the arena's game
+in it (`games/arena/src/bin/server.rs`, a few lines). `fanalor-server`
 itself serves any scene with no game code — the same flags, `--help` for
 the rest (`--tick`, `--max-clients`, `--protocol`, `--bind`, `--lobby`,
 `--min-players`, `--max-players`, and `--discovery PORT|off`, `--name`,
@@ -293,7 +293,7 @@ the rest (`--tick`, `--max-clients`, `--protocol`, `--bind`, `--lobby`,
 
 <!-- ci -->
 ```sh
-cargo run -p voltra-server -- scenes/sandbox.ron --udp 0 --ws 0 --seconds 2
+cargo run -p fanalor-server -- scenes/sandbox.ron --udp 0 --ws 0 --seconds 2
 ```
 
 Without `--udp`/`--ws` it listens on 7777 and 7778, answers LAN probes
@@ -307,7 +307,7 @@ At a desk: `cargo run -p arena` opens the lobby screen — Host in one
 window, Find on LAN (or Join by address) in another, Ready in both, Start
 on the host. `cargo run -p arena -- --host` and `-- --join
 udp://127.0.0.1:7777` skip the menu. Or in the editor, without
-a second machine or window: open the arena (`cargo run -p voltra-editor --
+a second machine or window: open the arena (`cargo run -p fanalor-editor --
 --game games/arena/build.ron scenes/main.ron`), set **Window ▸ Network ▸
 Clients on Play** to 2, and press Play. The editor's world hosts and plays;
 two clients run inside the editor, each drawn as a map of what it sees. Turn

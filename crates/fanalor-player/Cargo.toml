@@ -1,0 +1,24 @@
+[package]
+name = "fanalor-player"
+description = "Runs a Fanalor scene with no editor in it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Off for `cargo run`, on for `cargo xtask dist`: no console window, and the
+# log in a file beside the executable instead.
+[features]
+windowed = []
+
+[dependencies]
+fanalor-assets.workspace = true
+fanalor-core.workspace = true
+ron.workspace = true
+serde.workspace = true
+fanalor-ecs.workspace = true
+fanalor-scene.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+fanalor-testkit.workspace = true

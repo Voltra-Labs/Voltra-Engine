@@ -1,12 +1,12 @@
-# Voltra project site
+# Fanalor project site
 
-The public site for the engine: a landing page, the guide, the changelog, the roadmap, how to contribute, and the three single-player samples in the browser. It is static HTML, CSS, and a few lines of JavaScript. Nothing here is a Cargo crate.
+The project was formerly called Voltra. The public site for the engine: a landing page, the guide, the changelog, the roadmap, how to contribute, and the three single-player samples in the browser. It is static HTML, CSS, and a few lines of JavaScript. Nothing here is a Cargo crate.
 
 The pages live in this folder. GitHub Actions (`.github/workflows/pages.yml`) builds the web demos and publishes the result to GitHub Pages on every push to `main`.
 
 Public URL, once Pages is enabled:
 
-**https://voltra-labs.github.io/Voltra-Engine/**
+**https://fanalor-labs.github.io/Fanalor-Engine/**
 
 ## Preview locally
 
@@ -32,8 +32,8 @@ out=$(mktemp -d)
 cargo xtask dist --web --manifest platformer.build.ron --out "$out"
 cargo xtask dist --web --manifest games/breakout/build.ron --out "$out"
 cargo xtask dist --web --manifest games/dodge/build.ron --out "$out"
-website/assemble.sh /tmp/voltra-site --with-demos "$out"
-python3 -m http.server -d /tmp/voltra-site 8080
+website/assemble.sh /tmp/fanalor-site --with-demos "$out"
+python3 -m http.server -d /tmp/fanalor-site 8080
 ```
 
 `assemble.sh` copies this folder and the three `<Name>-web` builds into `demos/platformer`, `demos/breakout`, and `demos/dodge`. Opening `index.html` from disk does not work for the games: a `file://` page may not fetch the wasm or the pack.
@@ -56,4 +56,4 @@ The workflow does not turn Pages on. After this lands on `main`:
 2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
 3. If the Pages workflow’s deploy job failed before that setting existed, open **Actions → Pages** and run it again. **Run workflow** dispatches the same file.
 
-The address above is the project site for `Voltra-Labs/Voltra-Engine`. No custom domain is configured.
+The address above is the project site for `Fanalor-Labs/Fanalor-Engine`. No custom domain is configured.

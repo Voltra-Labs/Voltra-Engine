@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
-use voltra_core::lobby::{LobbyOutcome, LobbyScreen, LobbyScreenConfig};
-use voltra_core::net::LobbyPhase;
-use voltra_core::Tick;
+use fanalor_core::lobby::{LobbyOutcome, LobbyScreen, LobbyScreenConfig};
+use fanalor_core::net::LobbyPhase;
+use fanalor_core::Tick;
 
 use crate::session::{advertise, host_options, lobby_config, GAME_ID};
 
@@ -14,8 +14,8 @@ use crate::session::{advertise, host_options, lobby_config, GAME_ID};
 /// LAN as "<player>'s game", searching for arenas only.
 pub fn screen_config() -> LobbyScreenConfig {
     let mut host = host_options(
-        voltra_core::net::DEFAULT_UDP_PORT,
-        voltra_core::net::DEFAULT_WEBSOCKET_PORT,
+        fanalor_core::net::DEFAULT_UDP_PORT,
+        fanalor_core::net::DEFAULT_WEBSOCKET_PORT,
     );
     // Named after the player who hosts.
     host.discovery = Some(advertise(""));

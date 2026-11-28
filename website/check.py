@@ -13,7 +13,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-PUBLIC = "https://voltra-labs.github.io/Voltra-Engine"
+PUBLIC = "https://fanalor-labs.github.io/Fanalor-Engine"
 SKIP_PAGES = {"og.html"}
 REQUIRED_META = (
     ("name", "description"),

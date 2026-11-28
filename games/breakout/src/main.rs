@@ -9,13 +9,13 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use breakout::{Breakout, FIRST_SCENE};
-use voltra_assets::AssetPath;
-use voltra_core::{App, WindowConfig};
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, WindowConfig};
 
 fn main() {
-    voltra_core::logging::init(cfg!(not(debug_assertions)));
+    fanalor_core::logging::init(cfg!(not(debug_assertions)));
     // Natively at once; in a browser once the game's pack has arrived.
-    voltra_core::when_assets_ready(start);
+    fanalor_core::when_assets_ready(start);
 }
 
 fn start() -> Result<(), String> {

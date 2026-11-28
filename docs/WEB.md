@@ -1,6 +1,6 @@
 # Publishing a game on the web
 
-A Voltra game runs in a browser tab: on WebGPU where the browser has it and
+A Fanalor game runs in a browser tab: on WebGPU where the browser has it and
 WebGL2 where it does not, with its sprites, lights, physics, sound, keyboard
 and gamepads. The editor stays native. How it works is in
 [ARCHITECTURE.md](ARCHITECTURE.md), the sections starting at "The engine
@@ -37,7 +37,7 @@ The folder holds four files and needs nothing else:
 
 A scene build ships the player, which starts the scene the manifest names.
 A game with its own binary must start through
-`voltra_core::when_assets_ready` — the platformer's `games/platformer/src/main.rs` shows
+`fanalor_core::when_assets_ready` — the platformer's `games/platformer/src/main.rs` shows
 how — so it runs once the pack has arrived.
 
 ## Try it locally
@@ -45,7 +45,7 @@ how — so it runs once the pack has arrived.
 Any static server, from the build folder:
 
 ```sh
-cd "dist/Voltra Sandbox-web"
+cd "dist/Fanalor Sandbox-web"
 python3 -m http.server 8000      # then open http://localhost:8000
 ```
 
@@ -91,12 +91,12 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
 
 ## Checking a web build
 
-`crates/voltra-player/web/test/` holds the tests CI runs (Node and
+`crates/fanalor-player/web/test/` holds the tests CI runs (Node and
 Playwright with a Chromium):
 
 ```sh
-node crates/voltra-player/web/test/first-frame.mjs   # the sandbox draws, on WebGPU and WebGL2
-node crates/voltra-player/web/test/play.mjs          # the platformer walks, takes a coin, sounds
+node crates/fanalor-player/web/test/first-frame.mjs   # the sandbox draws, on WebGPU and WebGL2
+node crates/fanalor-player/web/test/play.mjs          # the platformer walks, takes a coin, sounds
 ```
 
 Each builds through `cargo xtask dist --web` into `target/`, serves it and

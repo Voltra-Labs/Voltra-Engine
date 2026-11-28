@@ -1,7 +1,7 @@
-# The Voltra MCP server
+# The Fanalor MCP server
 
-`voltra-mcp` lets an AI client — Claude Code, Claude Desktop, any MCP client —
-work in a Voltra project: read and edit scenes, write assets, run a scene
+`fanalor-mcp` lets an AI client — Claude Code, Claude Desktop, any MCP client —
+work in a Fanalor project: read and edit scenes, write assets, run a scene
 headless and look at a screenshot of it, build and test. It speaks MCP over
 stdio and works on the project's files; no editor needs to be open. With an
 editor running, its `editor_*` tools drive that editor live.
@@ -9,7 +9,7 @@ editor running, its `editor_*` tools drive that editor live.
 ## Running it
 
 ```sh
-cargo run -p voltra-mcp -- --project . [--assets assets] [--editor-port 47810]
+cargo run -p fanalor-mcp -- --project . [--assets assets] [--editor-port 47810]
 ```
 
 The asset root is `<project>/assets` unless `--assets` names another;
@@ -18,15 +18,15 @@ default). The log
 goes to stderr; stdout is the protocol's.
 
 To give Claude Code the tools in this repository, add a `.mcp.json` at its
-root (build once first — `cargo build -p voltra-mcp` — so the first start is
+root (build once first — `cargo build -p fanalor-mcp` — so the first start is
 not a compile):
 
 ```json
 {
   "mcpServers": {
-    "voltra": {
+    "fanalor": {
       "command": "cargo",
-      "args": ["run", "-q", "-p", "voltra-mcp", "--", "--project", "."]
+      "args": ["run", "-q", "-p", "fanalor-mcp", "--", "--project", "."]
     }
   }
 }
@@ -68,8 +68,8 @@ byte-identical.
 Start the editor with the bridge on:
 
 ```sh
-cargo run -p voltra-editor -- --bridge          # port 47810
-cargo run -p voltra-editor -- --bridge 47900    # another port; pass --editor-port to voltra-mcp
+cargo run -p fanalor-editor -- --bridge          # port 47810
+cargo run -p fanalor-editor -- --bridge 47900    # another port; pass --editor-port to fanalor-mcp
 ```
 
 The `editor_*` tools then act on what the person has open, and the person

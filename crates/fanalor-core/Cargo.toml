@@ -1,0 +1,69 @@
+[package]
+name = "fanalor-core"
+description = "Application loop, windowing and platform layer for the Fanalor engine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Stamps the compiler version into the crate, so a game library built by
+# another compiler is refused by name (`src/game/stamp.rs`).
+build = "build.rs"
+
+[dependencies]
+fanalor-profile.workspace = true
+fanalor-assets.workspace = true
+fanalor-audio.workspace = true
+fanalor-ecs.workspace = true
+fanalor-jobs.workspace = true
+fanalor-nav.workspace = true
+fanalor-net.workspace = true
+fanalor-replication.workspace = true
+fanalor-physics.workspace = true
+fanalor-render.workspace = true
+fanalor-scene.workspace = true
+winit.workspace = true
+gilrs.workspace = true
+egui.workspace = true
+egui-winit.workspace = true
+log.workspace = true
+# PNG encoding for headless screenshots; the same crate `fanalor-assets`
+# decodes with.
+image.workspace = true
+# An input map is a RON file, read in a pull request like a scene.
+ron.workspace = true
+serde.workspace = true
+
+# The examples are real games written against the loop and need a logger;
+# `fanalor-testkit` is here for `scratch_root`, which the audio tests use to
+# build an asset root without a fixture on disk.
+[dev-dependencies]
+fanalor-testkit.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time.workspace = true
+# The browser: the console the log goes to, the storage saves go to, the
+# future the renderer is built in (`app/web.rs`), and the pack fetched and
+# the status line shown before a game starts (`start/web.rs`).
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+    "console",
+    "Window",
+    "Storage",
+    "Document",
+    "Element",
+    "Response",
+] }
+
+# egui-winit's defaults, natively: the system clipboard, links, and both
+# Linux display servers. The web has none of them.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The logger games start through `logging::init`, terminal or file.
+env_logger.workspace = true
+# The editor loads a game crate's library to run its code, and reloads it
+# when the crate's sources change.
+libloading.workspace = true
+notify-debouncer-full.workspace = true
+egui-winit = { workspace = true, features = ["clipboard", "links", "wayland", "x11"] }
+

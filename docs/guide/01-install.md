@@ -2,7 +2,7 @@
 
 ## Rust
 
-Voltra is a Rust workspace on the stable toolchain. Install it with
+Fanalor is a Rust workspace on the stable toolchain. Install it with
 [rustup](https://rustup.rs), then check:
 
 ```sh
@@ -36,17 +36,17 @@ cargo install wasm-bindgen-cli --version <that version>
 ## The engine
 
 ```sh
-git clone <the repository> voltra
-cd voltra
-cargo build -p voltra-editor
-cargo run -p voltra-editor
+git clone <the repository> fanalor
+cd fanalor
+cargo build -p fanalor-editor
+cargo run -p fanalor-editor
 ```
 
 The editor opens on a small demo scene. The first build compiles the whole
 engine and takes a few minutes; after that, a change rebuilds in seconds.
 
-The layout, in short: `crates/` holds the engine (`voltra-core` is the
-loop and the window, `voltra-scene` the components, `voltra-render` the
-GPU, `voltra-physics`, `voltra-audio`, …), `assets/` the files scenes name,
+The layout, in short: `crates/` holds the engine (`fanalor-core` is the
+loop and the window, `fanalor-scene` the components, `fanalor-render` the
+GPU, `fanalor-physics`, `fanalor-audio`, …), `assets/` the files scenes name,
 `games/` the sample games. `docs/ARCHITECTURE.md` explains why each piece
 is the shape it is.

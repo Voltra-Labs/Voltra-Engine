@@ -17,7 +17,7 @@ mod web;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use voltra_player::{MANIFEST_FILE, PACK_FILE};
+use fanalor_player::{MANIFEST_FILE, PACK_FILE};
 
 const USAGE: &str = "\
 Usage: cargo xtask <TASK>
@@ -49,7 +49,7 @@ Tasks:
         someone following it from a clean checkout would
   bench [--save FILE] [--compare FILE]... [--threshold P]
         [--filter TEXT] [--runs N] [--quick]
-        Build the benchmark suite (crates/voltra-bench) in release, run
+        Build the benchmark suite (crates/fanalor-bench) in release, run
         it and write its JSON to FILE (default: target/bench/latest.json).
         With --compare, compare it with an earlier run (several files:
         the best of them) and fail if a benchmark slowed past its

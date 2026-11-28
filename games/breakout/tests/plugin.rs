@@ -4,10 +4,10 @@
 use std::path::PathBuf;
 
 use breakout::FIRST_SCENE;
-use voltra_assets::AssetPath;
-use voltra_core::game::library::{library_file, GameLibrary};
-use voltra_core::{App, Headless};
-use voltra_scene::{Name, Transform};
+use fanalor_assets::AssetPath;
+use fanalor_core::game::library::{library_file, GameLibrary};
+use fanalor_core::{App, Headless};
+use fanalor_scene::{Name, Transform};
 
 /// The library cargo built for this run: beside the binary after a
 /// `cargo build`, beside the `rlib` the test links after a `cargo test`.

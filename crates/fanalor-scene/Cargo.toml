@@ -1,0 +1,28 @@
+[package]
+name = "fanalor-scene"
+description = "Scene components and the geometry they turn into."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+fanalor-assets.workspace = true
+fanalor-audio.workspace = true
+fanalor-ecs.workspace = true
+fanalor-render.workspace = true
+log.workspace = true
+serde.workspace = true
+ron.workspace = true
+# A replicated component on the wire (stage 114): compact, no field names.
+postcard.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+fanalor-testkit.workspace = true
+image.workspace = true
+
+# The web has no OS randomness for ids: the browser's crypto supplies it.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { workspace = true, features = ["js"] }
+

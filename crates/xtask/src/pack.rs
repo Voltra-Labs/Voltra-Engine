@@ -1,12 +1,12 @@
 //! `cargo xtask pack`: a game as one file, for the web player.
 //!
 //! The same build `dist` lays out as a folder — the shipped manifest and the
-//! asset tree — written as a [`voltra_assets::pack`] instead, which a page
+//! asset tree — written as a [`fanalor_assets::pack`] instead, which a page
 //! fetches whole before the game starts.
 
 use std::path::Path;
 
-use voltra_player::MANIFEST_FILE;
+use fanalor_player::MANIFEST_FILE;
 
 use crate::dist::{self, Plan, SHIPPED_ASSETS};
 use crate::files::tree_files;
@@ -39,7 +39,7 @@ pub fn files(plan: &Plan) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// Writes the pack for `plan` to `out`.
 pub fn run(plan: &Plan, out: &Path) -> Result<(), String> {
     let files = files(plan)?;
-    let bytes = voltra_assets::pack::encode(
+    let bytes = fanalor_assets::pack::encode(
         files
             .iter()
             .map(|(path, bytes)| (path.as_str(), bytes.as_slice())),
@@ -83,12 +83,12 @@ mod tests {
         );
 
         let bytes =
-            voltra_assets::pack::encode(files.iter().map(|(p, b)| (p.as_str(), b.as_slice())))
+            fanalor_assets::pack::encode(files.iter().map(|(p, b)| (p.as_str(), b.as_slice())))
                 .expect("encodes");
-        let back = voltra_assets::pack::decode(&bytes).expect("decodes");
+        let back = fanalor_assets::pack::decode(&bytes).expect("decodes");
         assert_eq!(back, files);
 
-        let shipped = voltra_player::Manifest::from_ron(
+        let shipped = fanalor_player::Manifest::from_ron(
             std::str::from_utf8(&back[0].1).expect("text"),
             Path::new(MANIFEST_FILE),
         )

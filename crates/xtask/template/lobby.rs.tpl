@@ -1,16 +1,16 @@
 //! The lobby screen this game was made with (`assets/prefabs/lobby.prefab.ron`,
-//! filled by `voltra_core::lobby::LobbyScreen`) opened headless: Host on
+//! filled by `fanalor_core::lobby::LobbyScreen`) opened headless: Host on
 //! this machine's loopback, Ready, Start — the match begins. A game opens
 //! it from its menu, and loads its level when it answers `Started`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use voltra_core::lobby::{LobbyOutcome, LobbyScreen, LobbyScreenConfig};
-use voltra_core::net::{Advertise, HostOptions, LobbyConfig};
-use voltra_core::{App, Headless, KeyCode};
-use voltra_render::glam::Vec2;
-use voltra_scene::Name;
+use fanalor_core::lobby::{LobbyOutcome, LobbyScreen, LobbyScreenConfig};
+use fanalor_core::net::{Advertise, HostOptions, LobbyConfig};
+use fanalor_core::{App, Headless, KeyCode};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::Name;
 
 const FRAME: f32 = 1.0 / 60.0;
 

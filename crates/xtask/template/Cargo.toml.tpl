@@ -1,6 +1,6 @@
 [package]
 name = "{{package}}"
-description = "{{title}}: a Voltra game."
+description = "{{title}}: a Fanalor game."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,10 +18,10 @@ name = "{{package}}"
 path = "src/main.rs"
 
 [dependencies]
-voltra-assets.workspace = true
-voltra-core.workspace = true
-voltra-ecs.workspace = true
-voltra-render.workspace = true
-voltra-scene.workspace = true
+fanalor-assets.workspace = true
+fanalor-core.workspace = true
+fanalor-ecs.workspace = true
+fanalor-render.workspace = true
+fanalor-scene.workspace = true
 log.workspace = true
 serde.workspace = true

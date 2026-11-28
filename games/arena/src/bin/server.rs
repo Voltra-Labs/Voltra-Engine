@@ -1,5 +1,5 @@
 //! The arena's dedicated server: the match, headless at a fixed tick,
-//! hosted over UDP and WebSockets — `voltra-server`'s command line with
+//! hosted over UDP and WebSockets — `fanalor-server`'s command line with
 //! the arena's rules in it.
 //!
 //!   cargo run -p arena --bin arena-server -- --asset-root games/arena/assets
@@ -9,9 +9,9 @@ fn main() -> std::process::ExitCode {
     use arena::{
         lobby_config, replication_config, Arena, Pilot, Session, FIRST_SCENE, GAME_ID, PROTOCOL,
     };
-    use voltra_core::{App, WindowConfig};
+    use fanalor_core::{App, WindowConfig};
 
-    voltra_server::cli::main("arena-server", |args| {
+    fanalor_server::cli::main("arena-server", |args| {
         args.scene.get_or_insert_with(|| FIRST_SCENE.to_owned());
         args.options.host.config.protocol = PROTOCOL;
         // A lobby before the match: the first bot or player in starts it

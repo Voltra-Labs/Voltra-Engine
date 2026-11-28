@@ -78,7 +78,7 @@ comes down. Physics and `fixed_update` wait until the level is whole;
 `update` keeps running, to draw the bar:
 
 ```rust
-use voltra_core::SceneChangeStatus;
+use fanalor_core::SceneChangeStatus;
 
 match tick.scene_change() {
     Some(SceneChangeStatus::Loading { progress }) => { /* a bar `progress` (0 to 1) wide */ }

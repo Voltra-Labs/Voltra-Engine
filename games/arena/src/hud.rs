@@ -1,10 +1,10 @@
 //! What every end draws of the match: each player in its own colour, and
 //! the scores along the top.
 
-use voltra_core::net::PeerId;
-use voltra_core::replication::NetOwner;
-use voltra_ecs::World;
-use voltra_scene::{Name, Sprite, Text};
+use fanalor_core::net::PeerId;
+use fanalor_core::replication::NetOwner;
+use fanalor_ecs::World;
+use fanalor_scene::{Name, Sprite, Text};
 
 use crate::{Player, Round, Score};
 

@@ -42,10 +42,10 @@ pub use session::{
 };
 pub use zap::{ZAP_COOLDOWN, ZAP_RANGE};
 
-use voltra_core::net::PeerId;
-use voltra_core::replication::Prediction;
-use voltra_core::{Game, Tick};
-use voltra_scene::ComponentRegistry;
+use fanalor_core::net::PeerId;
+use fanalor_core::replication::Prediction;
+use fanalor_core::{Game, Tick};
+use fanalor_scene::ComponentRegistry;
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
@@ -135,7 +135,7 @@ impl Game for Arena {
         // A client: its own player, ahead of the server.
         let Some(mine) = self.prediction.entity().or_else(|| {
             let local = tick.net.local_id()?;
-            voltra_core::Net::owned_by(tick.world, local)
+            fanalor_core::Net::owned_by(tick.world, local)
         }) else {
             return;
         };
@@ -150,4 +150,4 @@ impl Game for Arena {
     }
 }
 
-voltra_core::export_game!(Arena::default());
+fanalor_core::export_game!(Arena::default());

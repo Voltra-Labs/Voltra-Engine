@@ -1,11 +1,11 @@
 //! The pause menu — Escape or a pad's Start — and the engine's options
 //! screen it opens. While either shows, the level stands still under it.
 
-use voltra_assets::AssetPath;
-use voltra_core::options::{OptionsConfig, OptionsScreen, Outcome};
-use voltra_core::Tick;
-use voltra_ecs::Entity;
-use voltra_scene::{hierarchy, Name, PrefabInstance, PrefabPart, Transform};
+use fanalor_assets::AssetPath;
+use fanalor_core::options::{OptionsConfig, OptionsScreen, Outcome};
+use fanalor_core::Tick;
+use fanalor_ecs::Entity;
+use fanalor_scene::{hierarchy, Name, PrefabInstance, PrefabPart, Transform};
 
 /// The pause menu's prefab, under the asset root.
 pub const PAUSE_PREFAB: &str = "prefabs/pause.prefab.ron";

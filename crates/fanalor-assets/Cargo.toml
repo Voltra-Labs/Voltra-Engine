@@ -1,0 +1,33 @@
+[package]
+name = "fanalor-assets"
+description = "Loading and caching the files a scene refers to."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+fanalor-audio.workspace = true
+fanalor-render.workspace = true
+fanalor-jobs.workspace = true
+log.workspace = true
+fontdue.workspace = true
+rustybuzz.workspace = true
+self_cell.workspace = true
+unicode-script.workspace = true
+unicode-bidi.workspace = true
+unicode-linebreak.workspace = true
+# Atlas files are authoring artefacts, read in a pull request, like scenes.
+ron.workspace = true
+serde.workspace = true
+# The texture packer decodes the loose pictures and encodes the sheet
+# (`packer.rs`). Drawing still decodes through `fanalor-render`.
+image.workspace = true
+
+# Hot reload watches files; a browser has none (`watch/web.rs`).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+notify-debouncer-full.workspace = true
+
+[dev-dependencies]
+fanalor-testkit.workspace = true
+pollster.workspace = true

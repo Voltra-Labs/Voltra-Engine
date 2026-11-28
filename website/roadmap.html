@@ -3,26 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Roadmap — Voltra Engine</title>
-  <meta name="description" content="Voltra 0.4 is a finished 2D engine. 3D is the next subsystem, and it is not in the tree yet.">
+  <title>Roadmap — Fanalor Engine</title>
+  <meta name="description" content="Fanalor 0.4 is a finished 2D engine. 3D is the next subsystem, and it is not in the tree yet.">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0c0e13">
-  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/roadmap.html">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor-labs.github.io/Fanalor-Engine/roadmap.html">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:site_name" content="Fanalor Engine">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Roadmap — Voltra Engine">
-  <meta property="og:description" content="Voltra 0.4 is a finished 2D engine. 3D is the next subsystem, and it is not in the tree yet.">
-  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/roadmap.html">
-  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:title" content="Roadmap — Fanalor Engine">
+  <meta property="og:description" content="Fanalor 0.4 is a finished 2D engine. 3D is the next subsystem, and it is not in the tree yet.">
+  <meta property="og:url" content="https://fanalor-labs.github.io/Fanalor-Engine/roadmap.html">
+  <meta property="og:image" content="https://fanalor-labs.github.io/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Roadmap — Voltra Engine">
-  <meta name="twitter:description" content="Voltra 0.4 is a finished 2D engine. 3D is the next subsystem, and it is not in the tree yet.">
-  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <meta name="twitter:title" content="Roadmap — Fanalor Engine">
+  <meta name="twitter:description" content="Fanalor 0.4 is a finished 2D engine. 3D is the next subsystem, and it is not in the tree yet.">
+  <meta name="twitter:image" content="https://fanalor-labs.github.io/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
@@ -30,10 +32,8 @@
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="index.html">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
-        </svg>
-        Voltra
+        <img class="mark" src="assets/logo.png" alt="" width="28" height="38">
+        Fanalor
       </a>
       <nav class="nav" aria-label="Site">
         <a href="play.html">Play</a>
@@ -41,7 +41,7 @@
         <a href="changelog.html">Changelog</a>
         <a href="roadmap.html" aria-current="page">Roadmap</a>
         <a href="contribute.html">Contribute</a>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
       </nav>
     </div>
   </header>
@@ -56,21 +56,21 @@
     <article class="section prose">
       <div class="wrap">
         <h2>Now — 0.4, 2D</h2>
-        <p>Stages 1 through 131 in the <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/README.md#roadmap">README roadmap</a> are done. That is the editor, the player, physics, animation, lighting, UI, audio, native and web export, and multiplayer over UDP and WebSocket, including a lobby and LAN discovery. <a href="changelog.html">The changelog</a> says what the last two releases added on top of the 0.1 base.</p>
+        <p>Stages 1 through 131 in the <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/README.md#roadmap">README roadmap</a> are done. That is the editor, the player, physics, animation, lighting, UI, audio, native and web export, and multiplayer over UDP and WebSocket, including a lobby and LAN discovery. <a href="changelog.html">The changelog</a> says what the last two releases added on top of the 0.1 base.</p>
         <p>The engine draws in painter’s order. There is no depth buffer. A transform is a 2D position, and the camera is orthographic. That is the product, not a placeholder.</p>
         <h2>Next — 3D</h2>
         <p>3D comes next, with a plan of its own. It is not in the tree: no third axis on components, no depth attachment, no frustum. When it is designed, it will be its own subsystem — depth testing, ray picking, a perspective camera — rather than a flag on the 2D renderer.</p>
-        <p>This page will not invent that plan ahead of the code. The place a stage is recorded, once it exists, is the README roadmap and <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
+        <p>This page will not invent that plan ahead of the code. The place a stage is recorded, once it exists, is the README roadmap and <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
       </div>
     </article>
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>Fanalor Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
       <p>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
-        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Release</a>
       </p>
     </div>
   </footer>

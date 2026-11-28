@@ -4,8 +4,8 @@
 // library to play it.
 (
     version: 1,
-    name: "Voltra Platformer",
+    name: "Fanalor Platformer",
     window: (width: 1280, height: 720),
     assets: "assets",
-    game: (package: "voltra-platformer"),
+    game: (package: "fanalor-platformer"),
 )

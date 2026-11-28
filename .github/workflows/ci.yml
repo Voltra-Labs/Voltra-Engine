@@ -45,15 +45,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: wasm32
-      - run: cargo clippy -p voltra-player --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo clippy -p fanalor-player --target wasm32-unknown-unknown -- -D warnings
       # The browser's WebSocket transport and the page that probes it.
-      - run: cargo clippy -p voltra-net --target wasm32-unknown-unknown --all-targets -- -D warnings
+      - run: cargo clippy -p fanalor-net --target wasm32-unknown-unknown --all-targets -- -D warnings
 
   # The web builds end to end, opened in Chromium on WebGPU and on WebGL2
   # (SwiftShader, no GPU): the player's sandbox found in a screenshot, and
   # the platformer walked into a coin by the keyboard and heard, and the
   # sample materials compiled and drawn by each backend. See
-  # crates/voltra-player/web/test/.
+  # crates/fanalor-player/web/test/.
   web:
     name: web player (Chromium)
     runs-on: ubuntu-latest
@@ -82,23 +82,23 @@ jobs:
       - name: Vulkan loader
         run: sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
       - name: The player's first frame
-        run: node crates/voltra-player/web/test/first-frame.mjs
+        run: node crates/fanalor-player/web/test/first-frame.mjs
       - name: A game played, with sound
-        run: node crates/voltra-player/web/test/play.mjs
+        run: node crates/fanalor-player/web/test/play.mjs
       - name: Sprite materials on both backends
-        run: node crates/voltra-player/web/test/materials.mjs
+        run: node crates/fanalor-player/web/test/materials.mjs
       - name: The platformer walked by a finger on its on-screen stick
-        run: node crates/voltra-player/web/test/touch.mjs
+        run: node crates/fanalor-player/web/test/touch.mjs
       - name: A rebound key kept in localStorage across a reload
-        run: node crates/voltra-player/web/test/rebind.mjs
+        run: node crates/fanalor-player/web/test/rebind.mjs
       - name: Fullscreen from a tick, after a click
-        run: node crates/voltra-player/web/test/fullscreen.mjs
-      # voltra-net's browser WebSocket reaching a native server (no GPU).
+        run: node crates/fanalor-player/web/test/fullscreen.mjs
+      # fanalor-net's browser WebSocket reaching a native server (no GPU).
       - name: A page connected to a native server
-        run: node crates/voltra-player/web/test/net.mjs
+        run: node crates/fanalor-player/web/test/net.mjs
       # The arena's web build joining a native arena-server over WebSocket.
       - name: The arena in a browser, joined to its server
-        run: node crates/voltra-player/web/test/arena.mjs
+        run: node crates/fanalor-player/web/test/arena.mjs
       # The guide's checked blocks (docs/guide): a game made, tested and
       # built for the web, as a reader following it would.
       - name: The guide, followed
@@ -146,7 +146,7 @@ jobs:
 
       # The editor itself, launched under Xvfb on a software Vulkan driver
       # and driven through its bridge: grid snapping, the Console's filter,
-      # a project setting saved and read back (crates/voltra-editor/tests/bridge.rs);
+      # a project setting saved and read back (crates/fanalor-editor/tests/bridge.rs);
       # two in-editor clients played over 100 ms of latency, the profiler's
       # net counters read back (tests/netplay.rs); a particle curve changing
       # the live preview as one undo entry (tests/particle_preview.rs).
@@ -156,33 +156,33 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y xvfb libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
-          xvfb-run -a cargo test -p voltra-editor --test bridge -- --ignored
-          xvfb-run -a cargo test -p voltra-editor --test netplay -- --ignored
-          xvfb-run -a cargo test -p voltra-editor --test particle_preview -- --ignored
+          xvfb-run -a cargo test -p fanalor-editor --test bridge -- --ignored
+          xvfb-run -a cargo test -p fanalor-editor --test netplay -- --ignored
+          xvfb-run -a cargo test -p fanalor-editor --test particle_preview -- --ignored
 
       # The authoring windows through the same bridge: the texture packer,
       # the Atlas Editor slicing, renaming and saving a sheet (diffed against
       # the file expected), and the tilemap tools
-      # (crates/voltra-editor/tests/authoring.rs). The packages installed above.
+      # (crates/fanalor-editor/tests/authoring.rs). The packages installed above.
       - name: The authoring windows through the bridge
         if: runner.os == 'Linux'
-        run: xvfb-run -a cargo test -p voltra-editor --test authoring -- --ignored
+        run: xvfb-run -a cargo test -p fanalor-editor --test authoring -- --ignored
 
       # Prefab mode and the searches through the same bridge: a prefab
       # opened from an instance, edited with its own undo, saved, and the
       # instances in the scene following it; the hierarchy and the assets
-      # searched by name and by type (crates/voltra-editor/tests/prefab_mode.rs).
+      # searched by name and by type (crates/fanalor-editor/tests/prefab_mode.rs).
       - name: Prefab mode and search through the bridge
         if: runner.os == 'Linux'
-        run: xvfb-run -a cargo test -p voltra-editor --test prefab_mode -- --ignored
+        run: xvfb-run -a cargo test -p fanalor-editor --test prefab_mode -- --ignored
 
       # Variants and nested prefabs through the bridge: a variant made and
       # edited as an override; the base edited, and a plain instance, one of
       # the variant and one nested in an unsaved row prefab all following
-      # it (crates/voltra-editor/tests/prefab_variant.rs).
+      # it (crates/fanalor-editor/tests/prefab_variant.rs).
       - name: Prefab variants through the bridge
         if: runner.os == 'Linux'
-        run: xvfb-run -a cargo test -p voltra-editor --test prefab_variant -- --ignored
+        run: xvfb-run -a cargo test -p fanalor-editor --test prefab_variant -- --ignored
 
       # A game made from the template builds natively, lints clean, and its
       # library loads and plays as the editor loads it (its tests/plugin.rs).
@@ -194,7 +194,7 @@ jobs:
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
 
-  # The benchmark suite (crates/voltra-bench, docs/ARCHITECTURE.md stage
+  # The benchmark suite (crates/fanalor-bench, docs/ARCHITECTURE.md stage
   # 107), run on the base and on this commit in the same job, on the same
   # runner, three rounds interleaved so a slow minute of the machine falls
   # on both. Each side's best run is compared; a benchmark slower than its
@@ -229,7 +229,7 @@ jobs:
           fi
           echo "base: $base"
           git worktree add --detach ../base "$base"
-          if [ -d ../base/crates/voltra-bench ]; then suite=yes; else suite=no; fi
+          if [ -d ../base/crates/fanalor-bench ]; then suite=yes; else suite=no; fi
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "sha=$base" >> "$GITHUB_OUTPUT"
       # One target directory: the dependencies build once, and each side's
@@ -238,29 +238,29 @@ jobs:
         run: |
           mkdir -p bench-out
           if [ "${{ steps.base.outputs.suite }}" = yes ]; then
-            cargo build --release -p voltra-bench --manifest-path ../base/Cargo.toml --target-dir target
-            cp target/release/voltra-bench bench-out/voltra-bench-base
+            cargo build --release -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target
+            cp target/release/fanalor-bench bench-out/fanalor-bench-base
           fi
-          cargo build --release -p voltra-bench --target-dir target
-          cp target/release/voltra-bench bench-out/voltra-bench-head
+          cargo build --release -p fanalor-bench --target-dir target
+          cp target/release/fanalor-bench bench-out/fanalor-bench-head
       - name: Base and head, interleaved
         run: |
           for round in 1 2 3; do
-            if [ -x bench-out/voltra-bench-base ]; then
-              bench-out/voltra-bench-base run --out "bench-out/base-$round.json"
+            if [ -x bench-out/fanalor-bench-base ]; then
+              bench-out/fanalor-bench-base run --out "bench-out/base-$round.json"
             fi
-            bench-out/voltra-bench-head run --out "bench-out/head-$round.json"
+            bench-out/fanalor-bench-head run --out "bench-out/head-$round.json"
           done
       - name: Compare
         run: |
           # The head's own run-to-run spread, for reading the verdict.
-          bench-out/voltra-bench-head noise bench-out/head-*.json
-          if [ ! -x bench-out/voltra-bench-base ]; then
+          bench-out/fanalor-bench-head noise bench-out/head-*.json
+          if [ ! -x bench-out/fanalor-bench-base ]; then
             echo "::notice::the base (${{ steps.base.outputs.sha }}) has no benchmark suite to compare with"
             exit 0
           fi
           status=0
-          bench-out/voltra-bench-head compare \
+          bench-out/fanalor-bench-head compare \
             --base bench-out/base-1.json --base bench-out/base-2.json --base bench-out/base-3.json \
             --head bench-out/head-1.json --head bench-out/head-2.json --head bench-out/head-3.json \
             || status=$?

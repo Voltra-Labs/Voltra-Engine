@@ -1,12 +1,17 @@
-# Voltra Engine
+<p align="center">
+  <img src="website/assets/logo.png" alt="Fanalor" width="168">
+</p>
 
-[![CI](https://github.com/Voltra-Labs/Voltra-Engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Voltra-Labs/Voltra-Engine/actions/workflows/ci.yml)
+# Fanalor Engine
+
+[![CI](https://github.com/Fanalor-Labs/Fanalor-Engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Fanalor-Labs/Fanalor-Engine/actions/workflows/ci.yml)
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.4 — a 2D engine with networking, its gaps closed.** Voltra was
-> originally a C++/OpenGL engine; the C++ tree is preserved in the `main` branch
-> history and tagged `v0-cpp-final`. The Rust rewrite is a 2D engine with an
+> **Status: 0.4 — a 2D engine with networking, its gaps closed.** Fanalor
+> (formerly Voltra) was originally a C++/OpenGL engine; the C++ tree is
+> preserved in the `main` branch history and tagged `v0-cpp-final`. The Rust
+> rewrite is a 2D engine with an
 > editor, a player, native and web export, multiplayer over UDP and WebSocket,
 > and games written as Rust crates the editor hot reloads. 0.4 adds animation
 > blending (crossfades, blend trees, layers), wheel, slider and mouse joints that
@@ -15,7 +20,7 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > networked games interest management, lag compensation, a lobby and LAN
 > discovery. 3D comes next, not yet in the tree. See [CHANGELOG.md](CHANGELOG.md).
 
-The project site is [voltra-labs.github.io/Voltra-Engine](https://voltra-labs.github.io/Voltra-Engine/) (`website/`).
+The project site is [fanalor-labs.github.io/Fanalor-Engine](https://fanalor-labs.github.io/Fanalor-Engine/) (`website/`).
 
 **New here? Start with [the guide](docs/guide/README.md)** — from install
 to a game in a browser. `games/` holds four sample games: `platformer`,
@@ -53,9 +58,9 @@ nothing else is needed — the rest comes from Cargo.
 ## Build and run
 
 ```sh
-cargo run -p voltra-editor      # launch the editor
-cargo run -p voltra-player -- assets/scenes/sandbox.ron   # run a scene, no editor
-cargo run -p voltra-player -- assets/scenes/lights.ron    # 2D lights and shadows
+cargo run -p fanalor-editor      # launch the editor
+cargo run -p fanalor-player -- assets/scenes/sandbox.ron   # run a scene, no editor
+cargo run -p fanalor-player -- assets/scenes/lights.ron    # 2D lights and shadows
 cargo xtask dist                # package build.ron into dist/<name>/ to hand out
 cargo xtask dist --manifest platformer.build.ron   # a game with its own code
 cargo xtask new-game my-game                      # start a game of your own: games/my-game
@@ -63,14 +68,14 @@ cargo xtask dist --web          # the same build for the browser (docs/WEB.md)
 cargo xtask guide               # run the guide's checked commands, as CI does
 cargo xtask pack-atlas <folder>                   # its PNGs into one sheet + .atlas.ron (--trim, --out)
 cargo xtask bench               # time the hot paths in release (--compare FILE: check for regressions)
-cargo run -p breakout           # a sample game (also: dodge, voltra-platformer)
+cargo run -p breakout           # a sample game (also: dodge, fanalor-platformer)
 cargo run -p arena                                # the networked sample: its lobby — host, find on LAN, join
 cargo run -p arena -- --host                      # ... or skip it: host a match (UDP 7777, WS 7778)
 cargo run -p arena -- --join udp://127.0.0.1:7777 # ... and join it from another terminal
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets  # its dedicated server
-cargo run -p voltra-server -- scenes/sandbox.ron  # serve any scene headless to clients (--help)
-cargo run -p voltra-mcp -- --project .             # MCP server for an AI client (docs/MCP.md)
-cargo run -p voltra-editor -- --bridge             # editor an MCP client can drive live
+cargo run -p fanalor-server -- scenes/sandbox.ron  # serve any scene headless to clients (--help)
+cargo run -p fanalor-mcp -- --project .             # MCP server for an AI client (docs/MCP.md)
+cargo run -p fanalor-editor -- --bridge             # editor an MCP client can drive live
 cargo build --workspace         # build everything
 cargo test --workspace          # run tests
 cargo clippy --workspace --all-targets -- -D warnings
@@ -93,7 +98,7 @@ its siblings, `Coin (1)`, `Coin (2)`, as in Unity.
 
 `Scene ▸ New`, `Open…`, `Save` and `Save As…` (`Ctrl+N`, `Ctrl+O`, `Ctrl+S`,
 `Ctrl+Shift+S`) work on any scene under the asset root; double-clicking a
-scene in the asset browser opens it, and `voltra-editor scenes/level.ron`
+scene in the asset browser opens it, and `fanalor-editor scenes/level.ron`
 starts with one open. The window title names the scene, with a `*` while it
 has unsaved changes — undoing back to the last save clears it — and New,
 Open and closing the window ask "save changes?" first.
@@ -175,7 +180,7 @@ While editing, `Ctrl+Z` / `Ctrl+Y` undo and redo scene edits. `Scene ▸ New`,
 mid-flight scene.
 
 Camera controls. These belong to the editor, not the engine, and a game built
-on `voltra-core` moves its own camera. Scroll and the keys act only while the
+on `fanalor-core` moves its own camera. Scroll and the keys act only while the
 pointer is over the scene; a middle-drag pan, once started, keeps going even
 after the pointer leaves it. `WASD` pans only with the right mouse button held,
 as it does in Unity and Unreal, because the bare keys belong to the tools.
@@ -193,7 +198,7 @@ frame, and draws through the `Camera` the scene authored — with no active
 camera it keeps the default framing and says so in the log.
 
 ```sh
-voltra-player [--asset-root DIR] [--title TEXT] [--size WxH] <SCENE>
+fanalor-player [--asset-root DIR] [--title TEXT] [--size WxH] <SCENE>
 ```
 
 A game is written against the loop with two hooks. `with_update` runs once per
@@ -245,10 +250,10 @@ ray that starts inside a shape hits it at distance zero rather than reporting
 thin air. Queries skip sensors unless asked for them.
 
 ```sh
-cargo run -p voltra-platformer                   # A/D to walk, Space to jump
+cargo run -p fanalor-platformer                   # A/D to walk, Space to jump
 # The same game in the editor: built together, then loaded and played there.
-cargo build -p voltra-editor -p voltra-platformer
-cargo run -p voltra-editor -- --game platformer.build.ron scenes/platformer.ron
+cargo build -p fanalor-editor -p fanalor-platformer
+cargo run -p fanalor-editor -- --game platformer.build.ron scenes/platformer.ron
 # Edit games/platformer/src while it plays: it is rebuilt and swapped in.
 ```
 
@@ -256,37 +261,37 @@ Useful environment variables (read by `wgpu`):
 
 ```sh
 WGPU_BACKEND=vulkan|dx12|gl     # force a backend
-RUST_LOG=voltra_render=debug    # per-crate log filtering
+RUST_LOG=fanalor_render=debug    # per-crate log filtering
 ```
 
 ## Layout
 
 ```
-Voltra-Engine/
+Fanalor-Engine/
 ├── Cargo.toml            # virtual manifest: workspace + shared dep versions
 ├── CLAUDE.md             # instructions for AI agents working in this repo
 ├── build.ron             # the build `cargo xtask dist` packages
 ├── assets/               # runtime assets (shaders, textures, scenes)
 ├── crates/
-│   ├── voltra-ecs/       # entities and components — zero dependencies
-│   ├── voltra-jobs/      # worker pool, scoped jobs that borrow — std only
-│   ├── voltra-profile/   # where a frame's time goes: scopes, counters — std only
-│   ├── voltra-assets/    # handles, paths, the texture cache, hot reload
-│   ├── voltra-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
-│   ├── voltra-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
-│   ├── voltra-scene/     # Transform, Sprite, and the geometry they become
-│   ├── voltra-physics/   # rigid bodies, integration, contact detection
-│   ├── voltra-nav/       # navigation grids baked from colliders, A* paths
-│   ├── voltra-net/       # datagram transports (UDP, WebSocket) and connections
-│   ├── voltra-replication/ # snapshots and deltas to clients, interpolation, prediction
-│   ├── voltra-bridge/    # commands to a running editor over a loopback socket
-│   ├── voltra-mcp/       # binary: the MCP server, a project's tools for an AI
-│   ├── voltra-core/      # platform layer: event loop, window  (owns winit)
-│   ├── voltra-editor/    # binary: the editor and its panels
-│   ├── voltra-player/    # binary: runs a scene, or the build beside it
-│   ├── voltra-server/    # binary: a scene headless at a fixed tick, hosted for clients
-│   ├── voltra-bench/     # benchmarks of the hot paths and the regression check
-│   ├── voltra-testkit/   # headless GPU scaffolding for the integration tests
+│   ├── fanalor-ecs/       # entities and components — zero dependencies
+│   ├── fanalor-jobs/      # worker pool, scoped jobs that borrow — std only
+│   ├── fanalor-profile/   # where a frame's time goes: scopes, counters — std only
+│   ├── fanalor-assets/    # handles, paths, the texture cache, hot reload
+│   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
+│   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
+│   ├── fanalor-scene/     # Transform, Sprite, and the geometry they become
+│   ├── fanalor-physics/   # rigid bodies, integration, contact detection
+│   ├── fanalor-nav/       # navigation grids baked from colliders, A* paths
+│   ├── fanalor-net/       # datagram transports (UDP, WebSocket) and connections
+│   ├── fanalor-replication/ # snapshots and deltas to clients, interpolation, prediction
+│   ├── fanalor-bridge/    # commands to a running editor over a loopback socket
+│   ├── fanalor-mcp/       # binary: the MCP server, a project's tools for an AI
+│   ├── fanalor-core/      # platform layer: event loop, window  (owns winit)
+│   ├── fanalor-editor/    # binary: the editor and its panels
+│   ├── fanalor-player/    # binary: runs a scene, or the build beside it
+│   ├── fanalor-server/    # binary: a scene headless at a fixed tick, hosted for clients
+│   ├── fanalor-bench/     # benchmarks of the hot paths and the regression check
+│   ├── fanalor-testkit/   # headless GPU scaffolding for the integration tests
 │   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide
 ├── games/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
@@ -360,7 +365,7 @@ version 0.4 closes the 2D and networking gaps a game author hits first
 | 43 | Post-processing: a graded pass between the world and the HUD | done |
 | 44 | Tilemap chunk mesh cache; the frame batch keeps its buffers | done |
 | 45 | GPU particles: compute-stepped rings, drawn in painter's order | done |
-| 46 | Job system (`voltra-jobs`); batch sort keyed once | done |
+| 46 | Job system (`fanalor-jobs`); batch sort keyed once | done |
 | 47 | Render graph for the post chain; bloom | done |
 | 48 | Dense `WorldTransforms`; the parallel batch pre-pass measured and removed | done |
 | 49 | Scene textures decoded across the job pool | done |
@@ -391,12 +396,12 @@ version 0.4 closes the 2D and networking gaps a game author hits first
 | 68 | One-way platforms for bodies and characters; characters ride moving floors | done |
 | 69 | Camera rig: follow (smoothing, dead zone, look-ahead, bounds) and trauma shake | done |
 | 70 | Animation state machines: `.animator.ron` parameters, states, transitions | done |
-| 71 | Navigation (`voltra-nav`): grids baked from colliders, A* paths, a top-down chaser | done |
+| 71 | Navigation (`fanalor-nav`): grids baked from colliders, A* paths, a top-down chaser | done |
 | M1 | Engine prep for an MCP server: components by name with templates, headless sessions, screenshots, captured logs | done |
-| M2 | `voltra-mcp`: scenes, assets, headless runs with screenshots, build and test — over stdio | done |
+| M2 | `fanalor-mcp`: scenes, assets, headless runs with screenshots, build and test — over stdio | done |
 | M3 | The live editor bridge: an AI edits, plays and screenshots a running editor, each edit one undo entry | done |
 | 72 | Scenes in the editor: New, Open, Save As, unsaved-changes prompt, title, CLI scene | done |
-| 73 | Profiler (`voltra-profile`): frame scopes and counters, the editor's Profiler window, MCP profiles | done |
+| 73 | Profiler (`fanalor-profile`): frame scopes and counters, the editor's Profiler window, MCP profiles | done |
 | 74 | GPU time per render pass in the profiler, read back without waiting | done |
 | W1 | The engine builds for `wasm32`; every asset read through one funnel | done |
 | W2 | A scene runs in a browser: the asset pack, WebGPU with a WebGL2 fallback | done |
@@ -435,13 +440,13 @@ version 0.4 closes the 2D and networking gaps a game author hits first
 | 104 | Streaming music, loop points, equal-power crossfades | done |
 | 105 | Bus effects: filters, delay, reverb, ducking; `default.buses.ron` | done |
 | 106 | Editor: prefab edit mode, search in hierarchy and assets | done |
-| 107 | Benchmarks (`voltra-bench`, `cargo xtask bench`) and a regression check in CI | done |
+| 107 | Benchmarks (`fanalor-bench`, `cargo xtask bench`) and a regression check in CI | done |
 | 108 | Performance: instanced sprite quads, kept upload buffers, linear scene parsing | done |
 | 109 | Big worlds: regions streamed around anchors, loading screens | done |
 | 110 | Version 0.3: guide chapters for 88–118, the changelog (0.2 and 0.3 ship together) | done |
-| 111 | `voltra-net`: UDP and WebSocket transports, the web included | done |
+| 111 | `fanalor-net`: UDP and WebSocket transports, the web included | done |
 | 112 | Connections, channels and typed messages | done |
-| 113 | `voltra-server`; host, join, listen servers | done |
+| 113 | `fanalor-server`; host, join, listen servers | done |
 | 114 | Replication: replicated components, snapshots, deltas, budgets | done |
 | 115 | Interpolation of remote entities through a jitter buffer | done |
 | 116 | Prediction and reconciliation of the local player | done |

@@ -1,9 +1,9 @@
 //! The platformer's own components, named in scene files and prefabs and
 //! shown in the editor's inspector under these names.
 
+use fanalor_render::glam::Vec2;
+use fanalor_scene::ComponentRegistry;
 use serde::{Deserialize, Serialize};
-use voltra_render::glam::Vec2;
-use voltra_scene::ComponentRegistry;
 
 /// The body the keys walk and jump.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
