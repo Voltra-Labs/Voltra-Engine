@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voltra Engine — a 2D game engine in Rust</title>
+  <meta name="description" content="Voltra is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e13">
+  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Voltra Engine — a 2D game engine in Rust">
+  <meta property="og:description" content="Voltra is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/">
+  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Voltra Engine — a 2D game engine in Rust">
+  <meta name="twitter:description" content="Voltra is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "Voltra Engine",
+    "description": "An open-source 2D game engine in Rust on wgpu, with an editor, hot reload, and native and web export.",
+    "url": "https://voltra-labs.github.io/Voltra-Engine/",
+    "codeRepository": "https://github.com/Voltra-Labs/Voltra-Engine",
+    "programmingLanguage": "Rust",
+    "runtimePlatform": "wgpu",
+    "version": "0.4.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "isAccessibleForFree": true,
+    "author": { "@type": "Organization", "name": "Voltra Labs", "url": "https://github.com/Voltra-Labs" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html" aria-current="page">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        Voltra
+      </a>
+      <nav class="nav" aria-label="Site">
+        <a href="play.html">Play</a>
+        <a href="guide.html">Guide</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="roadmap.html">Roadmap</a>
+        <a href="contribute.html">Contribute</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="hero">
+      <div class="wrap">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span> Version 0.4.0 · MIT · Rust · wgpu</p>
+        <h1>Voltra</h1>
+        <p class="lede">Voltra is an open-source 2D game engine in Rust, built on wgpu, with an editor you can hot reload and a build that runs natively and in the browser.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub repo</a>
+          <a class="btn" href="guide.html">Read the guide</a>
+          <a class="btn" href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release 0.4.0</a>
+        </div>
+        <p class="statusbar">2D now, drawn in painter’s order · no depth buffer · 3D comes next</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">01</p>
+          <h2 id="features-title">What you get in 0.4</h2>
+        </div>
+        <ul class="features">
+          <li>
+            <span class="idx">01</span>
+            <h3>Editor with hot reload</h3>
+            <p>The editor loads a game crate and plays it. Save a change to the game’s Rust and it rebuilds and swaps in while the scene is still running.</p>
+          </li>
+          <li>
+            <span class="idx">02</span>
+            <h3>Native and web export</h3>
+            <p><code>cargo xtask dist</code> writes a desktop build. <code>cargo xtask dist --web</code> writes a static page: WebGPU where the browser has it, WebGL2 where it does not.</p>
+          </li>
+          <li>
+            <span class="idx">03</span>
+            <h3>UDP and WebSocket multiplayer</h3>
+            <p>Native games speak UDP. Browser games speak WebSocket. Snapshots and deltas, prediction, interest management, and lag-compensated hit tests.</p>
+          </li>
+          <li>
+            <span class="idx">04</span>
+            <h3>Animation blend trees</h3>
+            <p>Transitions crossfade. 1D and 2D directional blend trees keep their clips in step. Layers mask, override, or add.</p>
+          </li>
+          <li>
+            <span class="idx">05</span>
+            <h3>Physics joints</h3>
+            <p>Revolute, distance, weld, wheel, prismatic, and mouse joints, with springs, motors, and a break force reported once when a joint gives.</p>
+          </li>
+          <li>
+            <span class="idx">06</span>
+            <h3>Prefab variants</h3>
+            <p>A variant is a prefab of another prefab, with its own overrides. An edit to the base reaches the variant and its instances, except what each has changed.</p>
+          </li>
+          <li>
+            <span class="idx">07</span>
+            <h3>Lobby and LAN discovery</h3>
+            <p>A server-held lobby: names, slots, ready, a host who starts the match. Native builds find servers on the LAN. A browser joins by address.</p>
+          </li>
+          <li>
+            <span class="idx">08</span>
+            <h3>An in-house core</h3>
+            <p>No engine framework, no third-party ECS, no scene-graph crate. The world, the loop, and the renderer are written in this repository.</p>
+          </li>
+          <li>
+            <span class="idx">09</span>
+            <h3>MIT licensed</h3>
+            <p>Use it, change it, and ship a game. The engine and the sample games are MIT.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="play-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">02</p>
+          <h2 id="play-title">Play a sample in the browser</h2>
+        </div>
+        <ul class="cards">
+          <li>
+            <p class="kicker">Platformer</p>
+            <h3>Walk, jump, push</h3>
+            <p>A small level: coins, crates, a goal. The walker is a character body that pushes what it runs into.</p>
+            <p class="keys">A D or arrows · Space jumps</p>
+            <a class="btn" href="platformer.html">Play</a>
+          </li>
+          <li>
+            <p class="kicker">Breakout</p>
+            <h3>Physics, in a brick wall</h3>
+            <p>A paddle, a ball, and bricks taken by collision events. The engine does the bounce.</p>
+            <p class="keys">A D or arrows move the paddle</p>
+            <a class="btn" href="breakout.html">Play</a>
+          </li>
+          <li>
+            <p class="kicker">Dodge</p>
+            <h3>Timers, tweens, sensors</h3>
+            <p>Steer clear of falling rocks. A timer drops them, a sensor ends the run, a tween fades you out.</p>
+            <p class="keys">WASD or arrows</p>
+            <a class="btn" href="dodge.html">Play</a>
+          </li>
+        </ul>
+        <aside class="note">
+          <h3>Arena is not embedded</h3>
+          <p>The networked sample builds for the web and CI joins it to a native server over WebSocket. A browser cannot host or search the LAN, and GitHub Pages has no game server, so the page would open a lobby that cannot start a match. <a href="play.html#arena">Why, in full</a>.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="next-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">03</p>
+          <h2 id="next-title">Start from here</h2>
+        </div>
+        <ul class="paths">
+          <li>
+            <a href="guide.html">
+              <h3>Getting started</h3>
+              <p>Install the toolchain, open the editor, and follow the guide through to a web build.</p>
+            </a>
+          </li>
+          <li>
+            <a href="changelog.html">
+              <h3>Changelog</h3>
+              <p>What 0.4, 0.3, and 0.1 shipped, and the release each one is tagged with.</p>
+            </a>
+          </li>
+          <li>
+            <a href="roadmap.html">
+              <h3>Roadmap</h3>
+              <p>0.4 closed the 2D gaps a game author hits first. 3D is next, and it is not in the tree yet.</p>
+            </a>
+          </li>
+          <li>
+            <a href="contribute.html">
+              <h3>Contribute</h3>
+              <p>Branch off main, keep clippy clean, and use Conventional Commits.</p>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

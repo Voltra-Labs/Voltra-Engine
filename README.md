@@ -15,6 +15,8 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > networked games interest management, lag compensation, a lobby and LAN
 > discovery. 3D comes next, not yet in the tree. See [CHANGELOG.md](CHANGELOG.md).
 
+The project site is [voltra-labs.github.io/Voltra-Engine](https://voltra-labs.github.io/Voltra-Engine/) (`website/`).
+
 **New here? Start with [the guide](docs/guide/README.md)** — from install
 to a game in a browser. `games/` holds four sample games: `platformer`,
 `breakout`, `dodge` and the networked `arena`.

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play the samples — Voltra Engine</title>
+  <meta name="description" content="Play Voltra’s sample games in the browser: platformer, breakout, and dodge. Arena needs a game server, so it is not hosted here.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e13">
+  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/play.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Play the samples — Voltra Engine">
+  <meta property="og:description" content="Play Voltra’s sample games in the browser: platformer, breakout, and dodge. Arena needs a game server, so it is not hosted here.">
+  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/play.html">
+  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Play the samples — Voltra Engine">
+  <meta name="twitter:description" content="Play Voltra’s sample games in the browser: platformer, breakout, and dodge. Arena needs a game server, so it is not hosted here.">
+  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        Voltra
+      </a>
+      <nav class="nav" aria-label="Site">
+        <a href="play.html" aria-current="page">Play</a>
+        <a href="guide.html">Guide</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="roadmap.html">Roadmap</a>
+        <a href="contribute.html">Contribute</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Samples</p>
+        <h1>Play in the browser</h1>
+        <p class="lede">Three games export with <code>cargo xtask dist --web</code> to a static folder: a page, a loader, wasm, and an asset pack. Click the game to give it the keyboard. Sound starts on the first click, key, or tap. WebGPU where the browser has it, WebGL2 otherwise.</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <ul class="cards">
+          <li>
+            <p class="kicker">games/platformer</p>
+            <h3>Platformer</h3>
+            <p>Walk, jump, push crates, take the coins, reach the goal.</p>
+            <p class="keys">A D or arrows · Space, W, or up to jump · Escape pauses</p>
+            <a class="btn primary" href="platformer.html">Play platformer</a>
+          </li>
+          <li>
+            <p class="kicker">games/breakout</p>
+            <h3>Breakout</h3>
+            <p>Keep the ball in play and clear the bricks.</p>
+            <p class="keys">A D or arrows move the paddle</p>
+            <a class="btn primary" href="breakout.html">Play breakout</a>
+          </li>
+          <li>
+            <p class="kicker">games/dodge</p>
+            <h3>Dodge</h3>
+            <p>Stay off the falling rocks for as long as you can.</p>
+            <p class="keys">WASD or arrows</p>
+            <a class="btn primary" href="dodge.html">Play dodge</a>
+          </li>
+        </ul>
+        <aside class="note" id="arena">
+          <h3>Arena is left out</h3>
+          <p>Arena is the networked sample: two to four players, a lobby, shots tested where the shooter saw them. Its web client does build. <code>cargo xtask dist --web --manifest games/arena/build.ron</code> writes a page, and CI opens that page and joins a native <code>arena-server</code> over WebSocket (<code>crates/voltra-player/web/test/arena.mjs</code>).</p>
+          <p>That client cannot run a match on static hosting. A browser has no UDP, so Host and Find on LAN are off, and the page cannot be the server. Solo play is a native flag (<code>--solo</code>), not a query on the page, so the build opens a lobby that waits for an external <code>ws://</code> address (<code>?join=ws://HOST:7778</code>). GitHub Pages serves files only. Shipping that lobby as a demo would look broken, so it is not embedded.</p>
+          <p>Read <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/games/arena/README.md">games/arena</a> and the <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/guide/08-networking.md">networking chapter</a> to run it yourself. What the web build can and cannot do is in <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/WEB.md">docs/WEB.md</a>.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
