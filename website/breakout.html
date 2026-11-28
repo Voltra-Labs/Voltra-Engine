@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breakout — Voltra Engine</title>
+  <meta name="description" content="Play the Voltra breakout sample in the browser. Move the paddle and clear the bricks.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e13">
+  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/breakout.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Breakout — Voltra Engine">
+  <meta property="og:description" content="Play the Voltra breakout sample in the browser. Move the paddle and clear the bricks.">
+  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/breakout.html">
+  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Breakout — Voltra Engine">
+  <meta name="twitter:description" content="Play the Voltra breakout sample in the browser. Move the paddle and clear the bricks.">
+  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        Voltra
+      </a>
+      <nav class="nav" aria-label="Site">
+        <a href="play.html" aria-current="page">Play</a>
+        <a href="guide.html">Guide</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="roadmap.html">Roadmap</a>
+        <a href="contribute.html">Contribute</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker"><a href="play.html">Play</a> · games/breakout</p>
+        <h1>Breakout</h1>
+        <p class="lede">A and D, or the arrow keys, move the paddle. The ball is a dynamic body; bricks disappear when a collision begins. Click the game so the keys reach it. Sound starts on that first click or key.</p>
+        <div class="stage" data-demo="demos/breakout/">
+          <iframe title="Breakout" data-src="demos/breakout/index.html" allow="autoplay; fullscreen; gamepad"></iframe>
+          <p class="demo-missing" hidden>This build is not in the folder yet. The Pages workflow places it on deploy. To preview locally, build with <code>cargo xtask dist --web --manifest games/breakout/build.ron</code> and run <code>website/assemble.sh</code>, as the site README describes.</p>
+        </div>
+        <p class="keys">Source: <a href="https://github.com/Voltra-Labs/Voltra-Engine/tree/main/games/breakout">games/breakout</a> · manifest <code>games/breakout/build.ron</code></p>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+      </p>
+    </div>
+  </footer>
+  <script src="js/site.js"></script>
+</body>
+</html>

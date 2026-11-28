@@ -1,0 +1,79 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# A deploy in progress is left to finish. The next push waits, then publishes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  # Fast, on every pull request: the pages link to each other and carry the
+  # tags a shared link needs. The wasm demos are built only when publishing.
+  check:
+    name: site links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 website/check.py website
+
+  # Platformer, breakout, and dodge are static web builds (docs/WEB.md).
+  # Arena is not published: a browser cannot host or search the LAN, solo
+  # play is a native flag, and Pages has no game server, so the page would
+  # open a lobby that cannot start a match. See website/play.html.
+  build:
+    name: site and web demos
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: pages-web
+      - name: ALSA and udev headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.126
+      - name: Web demos
+        run: |
+          set -euo pipefail
+          out="${{ runner.temp }}/web"
+          cargo xtask dist --web --manifest platformer.build.ron --out "$out"
+          cargo xtask dist --web --manifest games/breakout/build.ron --out "$out"
+          cargo xtask dist --web --manifest games/dodge/build.ron --out "$out"
+          website/assemble.sh _site --with-demos "$out"
+      - name: Assembled site
+        run: python3 website/check.py _site --require-demos
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
