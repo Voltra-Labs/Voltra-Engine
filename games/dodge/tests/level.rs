@@ -3,9 +3,9 @@
 //! rock to reach the player ends the run.
 
 use dodge::{Dodge, Rock, Run, FIRST_SCENE};
-use voltra_assets::AssetPath;
-use voltra_core::{App, Headless};
-use voltra_scene::{Name, Transform};
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, Headless};
+use fanalor_scene::{Name, Transform};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -18,7 +18,7 @@ fn run(session: &Headless) -> Run {
     *session.world().query::<Run>().next().expect("a run").1
 }
 
-fn player(session: &Headless) -> voltra_ecs::Entity {
+fn player(session: &Headless) -> fanalor_ecs::Entity {
     session
         .world()
         .query::<Name>()
@@ -36,7 +36,7 @@ fn rocks_fall_and_the_clock_runs() {
         .world_mut()
         .get_mut::<Transform>(p)
         .expect("placed")
-        .translation = voltra_render::glam::Vec2::new(-30.0, 30.0);
+        .translation = fanalor_render::glam::Vec2::new(-30.0, 30.0);
     session.step(60 * 2, FRAME);
     let rocks = session.world().query::<Rock>().count();
     assert!(rocks >= 2, "rocks are falling: {rocks}");
@@ -60,16 +60,16 @@ fn a_rock_on_the_player_ends_the_run_and_fades_it() {
     world.insert(rock, Rock);
     world.insert(
         rock,
-        Transform::from_translation(at + voltra_render::glam::Vec2::new(0.0, 0.6)),
+        Transform::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
     );
-    world.insert(rock, voltra_scene::Collider::Circle { radius: 0.5 });
-    world.insert(rock, voltra_scene::Sensor);
+    world.insert(rock, fanalor_scene::Collider::Circle { radius: 0.5 });
+    world.insert(rock, fanalor_scene::Sensor);
     world.insert(
         rock,
-        voltra_scene::RigidBody {
-            body_type: voltra_scene::body::BodyType::Kinematic,
-            velocity: voltra_render::glam::Vec2::new(0.0, -5.0),
-            ..voltra_scene::RigidBody::default()
+        fanalor_scene::RigidBody {
+            body_type: fanalor_scene::body::BodyType::Kinematic,
+            velocity: fanalor_render::glam::Vec2::new(0.0, -5.0),
+            ..fanalor_scene::RigidBody::default()
         },
     );
     session.step(30, FRAME);
@@ -80,7 +80,7 @@ fn a_rock_on_the_player_ends_the_run_and_fades_it() {
     assert_eq!(run(&session).seconds, seconds, "the clock stopped");
     let alpha = session
         .world()
-        .get::<voltra_scene::Sprite>(p)
+        .get::<fanalor_scene::Sprite>(p)
         .expect("a sprite")
         .color[3];
     assert!(alpha < 0.05, "faded out: {alpha}");

@@ -8,8 +8,8 @@ This document only records what those leave open or where we are stricter.
 
 | Item | Case | Example |
 | --- | --- | --- |
-| Crate / package | `kebab-case` | `voltra-render` |
-| Directory under `crates/` | same string as the package | `crates/voltra-render/` |
+| Crate / package | `kebab-case` | `fanalor-render` |
+| Directory under `crates/` | same string as the package | `crates/fanalor-render/` |
 | Module / file | `snake_case` | `gpu_context.rs` |
 | Type, trait, enum variant | `UpperCamelCase` | `GpuContext`, `LoadOp` |
 | Function, method, field, variable | `snake_case` | `request_redraw` |
@@ -18,8 +18,8 @@ This document only records what those leave open or where we are stricter.
 
 Acronyms count as one word: `GpuContext`, not `GPUContext`; `Uuid`, not `UUID`.
 
-**The kebab/snake trap:** the package `voltra-render` is imported as
-`voltra_render`. Cargo does that translation for you — never rename the package
+**The kebab/snake trap:** the package `fanalor-render` is imported as
+`fanalor_render`. Cargo does that translation for you — never rename the package
 to match the import.
 
 Crate names never carry a `-rs` or `rust-` affix.
@@ -80,7 +80,7 @@ downstream crates do not declare it themselves.
 - No `unwrap()` in committed code outside tests. `expect("why this cannot fail")`
   is fine when the invariant is real.
 - Log through the `log` crate, never `println!`. Target names come free from the
-  module path, so `RUST_LOG=voltra_render=debug` just works.
+  module path, so `RUST_LOG=fanalor_render=debug` just works.
 
 ## Comments
 
@@ -107,7 +107,7 @@ Public items get `///` doc comments. Crates and modules get `//!` headers.
 - Branch names: `feature/<topic>`, `fix/<topic>`, `refactor/<topic>`,
   `docs/<topic>`.
 - [Conventional Commits](https://www.conventionalcommits.org/) with a scope
-  matching the crate, minus the `voltra-` prefix:
+  matching the crate, minus the `fanalor-` prefix:
 
 ```
 feat(render): add render pipeline and WGSL shader loading
@@ -134,7 +134,7 @@ level.
 
 The engine's hot paths — the sprite batch, tilemap meshing, physics steps,
 UI and text layout, scene parsing, a headless frame — are timed by
-`crates/voltra-bench`, and CI's `bench` job fails a PR that makes one
+`crates/fanalor-bench`, and CI's `bench` job fails a PR that makes one
 slower than its threshold (each benchmark's own, measured from the
 runners' noise; `docs/ARCHITECTURE.md`, stage 107). To check a change
 before it gets there, time the base, then the change, on the same machine:
@@ -154,7 +154,7 @@ checks that the suite runs. Reports from two machines, or from a debug
 build, are refused rather than compared. The suite builds in release, so
 the first run takes a while.
 
-A new hot path gets a benchmark in `crates/voltra-bench/src/suite/` that
+A new hot path gets a benchmark in `crates/fanalor-bench/src/suite/` that
 builds its own input in code (not from a scene file someone may edit), so
 its number moves only when the code it times does.
 

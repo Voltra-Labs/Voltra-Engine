@@ -6,7 +6,7 @@
 //! Ignored by default: the scratch crate is built outside this workspace,
 //! so the first run compiles the engine once more into its own target
 //! folder — minutes, and gigabytes — before the test is a few seconds.
-//! `cargo test -p voltra-platformer --test hot_reload -- --ignored`.
+//! `cargo test -p fanalor-platformer --test hot_reload -- --ignored`.
 //!
 //! The scratch crate is made a member of this workspace for the length
 //! of the test — `games/scratch-game-<pid>`, removed after, with
@@ -17,11 +17,11 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use voltra_core::game::builder::{BuildOutcome, GameBuild};
-use voltra_core::game::library::{library_file, GameLibrary};
-use voltra_core::game::watch::SourceWatcher;
-use voltra_core::{App, Headless};
-use voltra_scene::SceneId;
+use fanalor_core::game::builder::{BuildOutcome, GameBuild};
+use fanalor_core::game::library::{library_file, GameLibrary};
+use fanalor_core::game::watch::SourceWatcher;
+use fanalor_core::{App, Headless};
+use fanalor_scene::SceneId;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -37,8 +37,8 @@ fn workspace() -> PathBuf {
 fn source(speed: &str) -> String {
     format!(
         r#"use serde::{{Deserialize, Serialize}};
-use voltra_core::{{Game, Tick}};
-use voltra_scene::ComponentRegistry;
+use fanalor_core::{{Game, Tick}};
+use fanalor_scene::ComponentRegistry;
 
 const SPEED: f32 = {speed};
 
@@ -62,7 +62,7 @@ impl Game for Scratch {{
     }}
 }}
 
-voltra_core::export_game!(Scratch);
+fanalor_core::export_game!(Scratch);
 "#
     )
 }
@@ -92,8 +92,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-voltra-core.workspace = true
-voltra-scene.workspace = true
+fanalor-core.workspace = true
+fanalor-scene.workspace = true
 serde.workspace = true
 "#;
         std::fs::create_dir_all(dir.join("src")).expect("the scratch folder");
@@ -219,7 +219,7 @@ fn editing_a_constant_reloads_the_game_mid_play_and_the_world_survives() {
     let BuildOutcome::Failed(output) = build() else {
         panic!("a string is no f32");
     };
-    let errors = voltra_core::game::builder::summary(&output, 4);
+    let errors = fanalor_core::game::builder::summary(&output, 4);
     assert!(errors.contains("error"), "{errors}");
     session.step(2, FRAME);
     assert!(

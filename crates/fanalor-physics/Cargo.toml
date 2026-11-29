@@ -1,0 +1,14 @@
+[package]
+name = "fanalor-physics"
+description = "2D rigid bodies, integration and contact detection."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+fanalor-profile.workspace = true
+fanalor-ecs.workspace = true
+fanalor-scene.workspace = true
+fanalor-render.workspace = true
+log.workspace = true

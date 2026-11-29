@@ -191,15 +191,15 @@ dependencies = [
 name = "arena"
 version = "0.4.0"
 dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-scene",
+ "fanalor-server",
  "js-sys",
  "log",
  "serde",
- "voltra-assets",
- "voltra-core",
- "voltra-ecs",
- "voltra-render",
- "voltra-scene",
- "voltra-server",
  "web-sys",
 ]
 
@@ -309,13 +309,13 @@ dependencies = [
 name = "breakout"
 version = "0.4.0"
 dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-scene",
  "log",
  "serde",
- "voltra-assets",
- "voltra-core",
- "voltra-ecs",
- "voltra-render",
- "voltra-scene",
 ]
 
 [[package]]
@@ -814,13 +814,13 @@ dependencies = [
 name = "dodge"
 version = "0.4.0"
 dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-scene",
  "log",
  "serde",
- "voltra-assets",
- "voltra-core",
- "voltra-ecs",
- "voltra-render",
- "voltra-scene",
 ]
 
 [[package]]
@@ -1011,6 +1011,297 @@ name = "extended"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
+
+[[package]]
+name = "fanalor-assets"
+version = "0.4.0"
+dependencies = [
+ "fanalor-audio",
+ "fanalor-jobs",
+ "fanalor-render",
+ "fanalor-testkit",
+ "fontdue",
+ "image",
+ "log",
+ "notify-debouncer-full",
+ "pollster",
+ "ron",
+ "rustybuzz",
+ "self_cell",
+ "serde",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "unicode-script",
+]
+
+[[package]]
+name = "fanalor-audio"
+version = "0.4.0"
+dependencies = [
+ "cpal",
+ "fanalor-testkit",
+ "log",
+ "serde",
+ "symphonia",
+]
+
+[[package]]
+name = "fanalor-bench"
+version = "0.4.0"
+dependencies = [
+ "env_logger",
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-physics",
+ "fanalor-render",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "log",
+ "ron",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fanalor-bridge"
+version = "0.4.0"
+dependencies = [
+ "fanalor-profile",
+ "log",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fanalor-core"
+version = "0.4.0"
+dependencies = [
+ "egui",
+ "egui-winit",
+ "env_logger",
+ "fanalor-assets",
+ "fanalor-audio",
+ "fanalor-ecs",
+ "fanalor-jobs",
+ "fanalor-nav",
+ "fanalor-net",
+ "fanalor-physics",
+ "fanalor-profile",
+ "fanalor-render",
+ "fanalor-replication",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "gilrs",
+ "image",
+ "js-sys",
+ "libloading",
+ "log",
+ "notify-debouncer-full",
+ "ron",
+ "serde",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "winit",
+]
+
+[[package]]
+name = "fanalor-ecs"
+version = "0.4.0"
+
+[[package]]
+name = "fanalor-editor"
+version = "0.4.0"
+dependencies = [
+ "base64",
+ "fanalor-assets",
+ "fanalor-bridge",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-physics",
+ "fanalor-player",
+ "fanalor-profile",
+ "fanalor-render",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "image",
+ "log",
+ "ron",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fanalor-jobs"
+version = "0.4.0"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "fanalor-mcp"
+version = "0.4.0"
+dependencies = [
+ "base64",
+ "fanalor-assets",
+ "fanalor-bridge",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-profile",
+ "fanalor-render",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "image",
+ "log",
+ "rmcp",
+ "ron",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "fanalor-nav"
+version = "0.4.0"
+dependencies = [
+ "fanalor-ecs",
+ "fanalor-physics",
+ "fanalor-render",
+ "fanalor-scene",
+ "log",
+]
+
+[[package]]
+name = "fanalor-net"
+version = "0.4.0"
+dependencies = [
+ "caseless",
+ "env_logger",
+ "js-sys",
+ "log",
+ "postcard",
+ "serde",
+ "tungstenite",
+ "unicode-general-category",
+ "unicode-normalization",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "fanalor-physics"
+version = "0.4.0"
+dependencies = [
+ "fanalor-ecs",
+ "fanalor-profile",
+ "fanalor-render",
+ "fanalor-scene",
+ "log",
+]
+
+[[package]]
+name = "fanalor-platformer"
+version = "0.4.0"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-scene",
+ "log",
+ "serde",
+]
+
+[[package]]
+name = "fanalor-player"
+version = "0.4.0"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "log",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "fanalor-profile"
+version = "0.4.0"
+dependencies = [
+ "web-time",
+]
+
+[[package]]
+name = "fanalor-render"
+version = "0.4.0"
+dependencies = [
+ "bytemuck",
+ "epaint",
+ "fanalor-testkit",
+ "glam",
+ "image",
+ "log",
+ "pollster",
+ "serde",
+ "wgpu",
+]
+
+[[package]]
+name = "fanalor-replication"
+version = "0.4.0"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-ecs",
+ "fanalor-net",
+ "fanalor-render",
+ "fanalor-scene",
+ "glam",
+ "log",
+ "postcard",
+ "serde",
+]
+
+[[package]]
+name = "fanalor-scene"
+version = "0.4.0"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-audio",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-testkit",
+ "image",
+ "log",
+ "postcard",
+ "ron",
+ "serde",
+ "uuid",
+]
+
+[[package]]
+name = "fanalor-server"
+version = "0.4.0"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "log",
+]
+
+[[package]]
+name = "fanalor-testkit"
+version = "0.4.0"
+dependencies = [
+ "fanalor-render",
+ "image",
+ "pollster",
+]
 
 [[package]]
 name = "fax"
@@ -3912,297 +4203,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
-name = "voltra-assets"
-version = "0.4.0"
-dependencies = [
- "fontdue",
- "image",
- "log",
- "notify-debouncer-full",
- "pollster",
- "ron",
- "rustybuzz",
- "self_cell",
- "serde",
- "unicode-bidi",
- "unicode-linebreak",
- "unicode-script",
- "voltra-audio",
- "voltra-jobs",
- "voltra-render",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-audio"
-version = "0.4.0"
-dependencies = [
- "cpal",
- "log",
- "serde",
- "symphonia",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-bench"
-version = "0.4.0"
-dependencies = [
- "env_logger",
- "log",
- "ron",
- "serde",
- "serde_json",
- "voltra-assets",
- "voltra-core",
- "voltra-ecs",
- "voltra-physics",
- "voltra-render",
- "voltra-scene",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-bridge"
-version = "0.4.0"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "voltra-profile",
-]
-
-[[package]]
-name = "voltra-core"
-version = "0.4.0"
-dependencies = [
- "egui",
- "egui-winit",
- "env_logger",
- "gilrs",
- "image",
- "js-sys",
- "libloading",
- "log",
- "notify-debouncer-full",
- "ron",
- "serde",
- "voltra-assets",
- "voltra-audio",
- "voltra-ecs",
- "voltra-jobs",
- "voltra-nav",
- "voltra-net",
- "voltra-physics",
- "voltra-profile",
- "voltra-render",
- "voltra-replication",
- "voltra-scene",
- "voltra-testkit",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "winit",
-]
-
-[[package]]
-name = "voltra-ecs"
-version = "0.4.0"
-
-[[package]]
-name = "voltra-editor"
-version = "0.4.0"
-dependencies = [
- "base64",
- "image",
- "log",
- "ron",
- "serde",
- "serde_json",
- "voltra-assets",
- "voltra-bridge",
- "voltra-core",
- "voltra-ecs",
- "voltra-physics",
- "voltra-player",
- "voltra-profile",
- "voltra-render",
- "voltra-scene",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-jobs"
-version = "0.4.0"
-dependencies = [
- "log",
-]
-
-[[package]]
-name = "voltra-mcp"
-version = "0.4.0"
-dependencies = [
- "base64",
- "image",
- "log",
- "rmcp",
- "ron",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
- "voltra-assets",
- "voltra-bridge",
- "voltra-core",
- "voltra-ecs",
- "voltra-profile",
- "voltra-render",
- "voltra-scene",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-nav"
-version = "0.4.0"
-dependencies = [
- "log",
- "voltra-ecs",
- "voltra-physics",
- "voltra-render",
- "voltra-scene",
-]
-
-[[package]]
-name = "voltra-net"
-version = "0.4.0"
-dependencies = [
- "caseless",
- "env_logger",
- "js-sys",
- "log",
- "postcard",
- "serde",
- "tungstenite",
- "unicode-general-category",
- "unicode-normalization",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
-name = "voltra-physics"
-version = "0.4.0"
-dependencies = [
- "log",
- "voltra-ecs",
- "voltra-profile",
- "voltra-render",
- "voltra-scene",
-]
-
-[[package]]
-name = "voltra-platformer"
-version = "0.4.0"
-dependencies = [
- "log",
- "serde",
- "voltra-assets",
- "voltra-core",
- "voltra-ecs",
- "voltra-render",
- "voltra-scene",
-]
-
-[[package]]
-name = "voltra-player"
-version = "0.4.0"
-dependencies = [
- "log",
- "ron",
- "serde",
- "voltra-assets",
- "voltra-core",
- "voltra-ecs",
- "voltra-scene",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-profile"
-version = "0.4.0"
-dependencies = [
- "web-time",
-]
-
-[[package]]
-name = "voltra-render"
-version = "0.4.0"
-dependencies = [
- "bytemuck",
- "epaint",
- "glam",
- "image",
- "log",
- "pollster",
- "serde",
- "voltra-testkit",
- "wgpu",
-]
-
-[[package]]
-name = "voltra-replication"
-version = "0.4.0"
-dependencies = [
- "glam",
- "log",
- "postcard",
- "serde",
- "voltra-assets",
- "voltra-ecs",
- "voltra-net",
- "voltra-render",
- "voltra-scene",
-]
-
-[[package]]
-name = "voltra-scene"
-version = "0.4.0"
-dependencies = [
- "image",
- "log",
- "postcard",
- "ron",
- "serde",
- "uuid",
- "voltra-assets",
- "voltra-audio",
- "voltra-ecs",
- "voltra-render",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-server"
-version = "0.4.0"
-dependencies = [
- "log",
- "voltra-assets",
- "voltra-core",
- "voltra-scene",
- "voltra-testkit",
-]
-
-[[package]]
-name = "voltra-testkit"
-version = "0.4.0"
-dependencies = [
- "image",
- "pollster",
- "voltra-render",
-]
-
-[[package]]
 name = "walkdir"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5067,9 +5067,9 @@ checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
 name = "xtask"
 version = "0.4.0"
 dependencies = [
- "voltra-assets",
- "voltra-player",
- "voltra-testkit",
+ "fanalor-assets",
+ "fanalor-player",
+ "fanalor-testkit",
 ]
 
 [[package]]

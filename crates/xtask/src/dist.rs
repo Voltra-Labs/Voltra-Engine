@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use voltra_player::{Manifest, MANIFEST_FILE};
+use fanalor_player::{Manifest, MANIFEST_FILE};
 
 use crate::files::{copy_tree, prepare_build_dir};
 
@@ -59,10 +59,10 @@ pub fn plan(manifest_path: &Path, out: &Path) -> Result<Plan, String> {
             (game.cargo_args(), built)
         }
         None => (
-            ["--package", "voltra-player", "--features", "windowed"]
+            ["--package", "fanalor-player", "--features", "windowed"]
                 .map(String::from)
                 .to_vec(),
-            PathBuf::from(format!("voltra-player{suffix}")),
+            PathBuf::from(format!("fanalor-player{suffix}")),
         ),
     };
     let name = manifest.file_name();
@@ -128,14 +128,14 @@ pub fn shipped(manifest: &Manifest) -> Manifest {
 
 /// The asset folder's name inside a build — and inside a pack, where the
 /// web build looks for it.
-pub const SHIPPED_ASSETS: &str = voltra_player::PACK_ASSETS;
+pub const SHIPPED_ASSETS: &str = fanalor_player::PACK_ASSETS;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn scratch() -> voltra_testkit::Scratch {
-        let dir = voltra_testkit::Scratch::new("voltra-dist");
+    fn scratch() -> fanalor_testkit::Scratch {
+        let dir = fanalor_testkit::Scratch::new("fanalor-dist");
         std::fs::create_dir_all(dir.join("assets/scenes")).expect("scratch dir");
         std::fs::write(dir.join("assets/scenes/start.ron"), "(version: 1)").expect("scene");
         dir
@@ -170,11 +170,11 @@ mod tests {
         let dir = scratch();
         let manifest = write_manifest(&dir, "Game", "scenes/start.ron");
         let plan = plan(&manifest, &dir.join("dist")).expect("plans");
-        assert!(plan.cargo_args.iter().any(|a| a == "voltra-player"));
+        assert!(plan.cargo_args.iter().any(|a| a == "fanalor-player"));
         assert!(plan.cargo_args.iter().any(|a| a == "windowed"));
         assert_eq!(
             plan.built,
-            PathBuf::from(format!("voltra-player{}", std::env::consts::EXE_SUFFIX))
+            PathBuf::from(format!("fanalor-player{}", std::env::consts::EXE_SUFFIX))
         );
     }
 
@@ -184,13 +184,13 @@ mod tests {
         let path = dir.join(MANIFEST_FILE);
         std::fs::write(
             &path,
-            r#"(version: 1, name: "Plat", game: (package: "voltra-core", example: "platformer"))"#,
+            r#"(version: 1, name: "Plat", game: (package: "fanalor-core", example: "platformer"))"#,
         )
         .expect("manifest");
         let plan = plan(&path, &dir.join("dist")).expect("plans");
         assert_eq!(
             plan.cargo_args,
-            vec!["--package", "voltra-core", "--example", "platformer"]
+            vec!["--package", "fanalor-core", "--example", "platformer"]
         );
         assert_eq!(
             plan.built,

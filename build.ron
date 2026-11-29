@@ -3,7 +3,7 @@
 // `scene` to the asset root.
 (
     version: 1,
-    name: "Voltra Sandbox",
+    name: "Fanalor Sandbox",
     scene: "scenes/sandbox.ron",
     window: (width: 1280, height: 720),
     assets: "assets",

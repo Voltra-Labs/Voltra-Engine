@@ -5,6 +5,20 @@ All notable changes, newest first. The format follows
 [Semantic Versioning](https://semver.org/) — before 1.0, a minor version may
 break the API.
 
+The project was formerly called Voltra. Entries through 0.4.0 use that name
+for the engine, its crates (`voltra-*`), its binaries, and the `VOLTRA_*`
+environment variables.
+
+## [Unreleased]
+
+### Changed
+- Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
+  binaries follow them, and the public site is
+  <https://fanalor-labs.github.io/Fanalor-Engine/>. Environment variables
+  are `FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and
+  `FANALOR_BLESS`. The git tag `v0-cpp-final` is unchanged, and LAN
+  discovery packets still start with the magic `VLDS`.
+
 ## [0.4.0] — 2026-11-27
 
 0.4 closes, stage by stage (119–131), the gaps `docs/ARCHITECTURE.md`
@@ -193,5 +207,5 @@ ship a game with. The README's roadmap lists every stage; in short:
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 
-[0.3.0]: https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/v0.3.0
-[0.1.0]: https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/v0.1.0
+[0.3.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0
+[0.1.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0

@@ -126,7 +126,7 @@ in the log; an empty tree plays nothing. The inspector shows each tree
 under **blend trees**: pick its parameters, drag thresholds and points,
 drop a clip from the browser onto a row to change it or onto **add** to
 add one, **Clear** a row to take its clip out — **Save** writes the trees
-with the fades. `crates/voltra-core/examples/character.rs` blends idle,
+with the fades. `crates/fanalor-core/examples/character.rs` blends idle,
 walk and run by speed on the ground and crossfades to a jump or a fall
 (`assets/animations/hero.animator.ron`).
 
@@ -236,7 +236,7 @@ The sample is a cut-out walker, its legs swung by a clip and its arm
 reaching by IK:
 
 ```sh
-cargo run -p voltra-player -- assets/scenes/bones.ron
+cargo run -p fanalor-player -- assets/scenes/bones.ron
 ```
 
 ## Skinned sprites

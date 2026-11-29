@@ -17,13 +17,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use voltra_player::PACK_FILE;
+use fanalor_player::PACK_FILE;
 
 use crate::dist::Plan;
 use crate::files::prepare_build_dir;
 
 /// The page every web build ships; its `<title>` becomes the game's name.
-const PAGE: &str = include_str!("../../voltra-player/web/index.html");
+const PAGE: &str = include_str!("../../fanalor-player/web/index.html");
 
 /// The name wasm-bindgen gives its output (`--out-name`), and so what the
 /// page imports, whichever binary it is.
@@ -59,8 +59,8 @@ pub fn plan(plan: &Plan, out: &Path) -> WebPlan {
             (game.cargo_args(), wasm)
         }
         None => (
-            ["--package", "voltra-player"].map(String::from).to_vec(),
-            PathBuf::from("voltra-player.wasm"),
+            ["--package", "fanalor-player"].map(String::from).to_vec(),
+            PathBuf::from("fanalor-player.wasm"),
         ),
     };
     WebPlan {
@@ -180,7 +180,7 @@ fn page(name: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;");
     PAGE.replacen(
-        "<title>Voltra</title>",
+        "<title>Fanalor</title>",
         &format!("<title>{escaped}</title>"),
         1,
     )
@@ -199,9 +199,9 @@ mod tests {
     fn a_scene_build_ships_the_player_without_its_console_flag() {
         let native = dist::plan(&workspace().join("build.ron"), Path::new("out")).expect("plans");
         let web = plan(&native, Path::new("out"));
-        assert_eq!(web.folder, Path::new("out").join("Voltra Sandbox-web"));
-        assert_eq!(web.cargo_args, ["--package", "voltra-player"]);
-        assert_eq!(web.wasm, PathBuf::from("voltra-player.wasm"));
+        assert_eq!(web.folder, Path::new("out").join("Fanalor Sandbox-web"));
+        assert_eq!(web.cargo_args, ["--package", "fanalor-player"]);
+        assert_eq!(web.wasm, PathBuf::from("fanalor-player.wasm"));
     }
 
     #[test]
@@ -209,8 +209,8 @@ mod tests {
         let native =
             dist::plan(&workspace().join("platformer.build.ron"), Path::new("out")).expect("plans");
         let web = plan(&native, Path::new("out"));
-        assert_eq!(web.cargo_args, ["--package", "voltra-platformer"]);
-        assert_eq!(web.wasm, PathBuf::from("voltra-platformer.wasm"));
+        assert_eq!(web.cargo_args, ["--package", "fanalor-platformer"]);
+        assert_eq!(web.wasm, PathBuf::from("fanalor-platformer.wasm"));
     }
 
     #[test]
@@ -251,7 +251,7 @@ mod tests {
             "it loads what wasm-bindgen writes"
         );
         assert!(
-            page.contains("voltra-status"),
+            page.contains("fanalor-status"),
             "it has the status line games report to"
         );
     }

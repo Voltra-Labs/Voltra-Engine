@@ -8,14 +8,14 @@
 
 #![warn(missing_docs)]
 
-use serde::{Deserialize, Serialize};
-use voltra_core::{Game, Tick, Touch};
-use voltra_ecs::{Entity, World};
-use voltra_render::glam::Vec2;
-use voltra_scene::keyframes::{Ease, Property, Value};
-use voltra_scene::{
+use fanalor_core::{Game, Tick, Touch};
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::keyframes::{Ease, Property, Value};
+use fanalor_scene::{
     Collider, ComponentRegistry, RigidBody, Sensor, Sprite, Text, TimerId, Transform,
 };
+use serde::{Deserialize, Serialize};
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
@@ -193,7 +193,7 @@ impl Dodge {
         world.insert(
             rock,
             RigidBody {
-                body_type: voltra_scene::body::BodyType::Kinematic,
+                body_type: fanalor_scene::body::BodyType::Kinematic,
                 velocity: Vec2::new(0.0, -speed),
                 ..RigidBody::default()
             },
@@ -262,4 +262,4 @@ fn hit_player(tick: &Tick<'_>) -> Option<Entity> {
         .then_some(player)
 }
 
-voltra_core::export_game!(Dodge::default());
+fanalor_core::export_game!(Dodge::default());

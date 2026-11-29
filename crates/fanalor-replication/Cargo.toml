@@ -1,0 +1,22 @@
+[package]
+name = "fanalor-replication"
+description = "Replication for the Fanalor engine: the server's world sent to its clients as snapshots and deltas, interpolated, and predicted for the local player."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+fanalor-assets.workspace = true
+fanalor-ecs.workspace = true
+fanalor-net.workspace = true
+fanalor-scene.workspace = true
+# Positions for interest management: the same `Vec2` the scene's
+# transforms are (fanalor-render re-exports this crate).
+glam.workspace = true
+log.workspace = true
+serde.workspace = true
+postcard.workspace = true
+
+[dev-dependencies]
+fanalor-render.workspace = true

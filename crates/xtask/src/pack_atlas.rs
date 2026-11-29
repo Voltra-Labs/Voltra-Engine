@@ -1,10 +1,10 @@
 //! `cargo xtask pack-atlas`: a folder of PNGs into one sheet and its
 //! `.atlas.ron`, by the packer the editor uses too
-//! (`voltra_assets::packer`).
+//! (`fanalor_assets::packer`).
 
 use std::path::{Path, PathBuf};
 
-use voltra_assets::packer::{default_atlas_path, pack_folder, PackOptions};
+use fanalor_assets::packer::{default_atlas_path, pack_folder, PackOptions};
 
 /// Parses the arguments after `pack-atlas` and packs.
 pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {

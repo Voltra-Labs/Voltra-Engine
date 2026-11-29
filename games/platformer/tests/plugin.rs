@@ -8,11 +8,11 @@
 
 use std::path::PathBuf;
 
-use voltra_assets::AssetPath;
-use voltra_core::game::library::{library_file, GameLibrary};
-use voltra_core::{App, Headless};
-use voltra_platformer::FIRST_LEVEL;
-use voltra_scene::{ComponentRegistry, Text};
+use fanalor_assets::AssetPath;
+use fanalor_core::game::library::{library_file, GameLibrary};
+use fanalor_core::{App, Headless};
+use fanalor_platformer::FIRST_LEVEL;
+use fanalor_scene::{ComponentRegistry, Text};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -21,14 +21,14 @@ const FRAME: f32 = 1.0 / 60.0;
 /// `cargo build` copies it beside the crate's binary — whose path cargo
 /// hands integration tests — but `cargo test` leaves it where it compiled
 /// it, beside the `rlib` the test links: under `deps/`, or under
-/// `build/voltra-platformer/<hash>/out/` in cargo's newer layout. Of those
+/// `build/fanalor-platformer/<hash>/out/` in cargo's newer layout. Of those
 /// found, the newest is this run's.
 fn built_library() -> PathBuf {
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_voltra-platformer"));
+    let binary = PathBuf::from(env!("CARGO_BIN_EXE_fanalor-platformer"));
     let profile = binary.parent().expect("the binary is in a folder");
-    let file = library_file("voltra-platformer");
+    let file = library_file("fanalor-platformer");
     let mut found: Vec<PathBuf> = vec![profile.join(&file), profile.join("deps").join(&file)];
-    if let Ok(units) = std::fs::read_dir(profile.join("build").join("voltra-platformer")) {
+    if let Ok(units) = std::fs::read_dir(profile.join("build").join("fanalor-platformer")) {
         found.extend(
             units
                 .flatten()
@@ -69,7 +69,7 @@ fn the_library_is_accepted_and_registers_the_games_components() {
 fn the_game_from_the_library_takes_a_coin() {
     let library = GameLibrary::open(&built_library()).expect("a library this build can run");
     let mut app = App::default().with_game(library.new_game());
-    app.gravity = voltra_render::glam::Vec2::new(0.0, -9.81);
+    app.gravity = fanalor_render::glam::Vec2::new(0.0, -9.81);
     let mut session = Headless::open(app, &AssetPath::new(FIRST_LEVEL).expect("a path"))
         .expect("the level loads");
 
@@ -96,7 +96,7 @@ fn the_game_from_the_library_takes_a_coin() {
 fn reloading_the_library_mid_play_keeps_the_world_and_the_count() {
     let first = GameLibrary::open(&built_library()).expect("a library this build can run");
     let mut app = App::default().with_game(first.new_game());
-    app.gravity = voltra_render::glam::Vec2::new(0.0, -9.81);
+    app.gravity = fanalor_render::glam::Vec2::new(0.0, -9.81);
     let mut session = Headless::open(app, &AssetPath::new(FIRST_LEVEL).expect("a path"))
         .expect("the level loads");
     session.step(30, FRAME);
@@ -150,14 +150,14 @@ fn walker_x(session: &Headless) -> f32 {
     let named = |name: &str| {
         session
             .world()
-            .query::<voltra_scene::Name>()
+            .query::<fanalor_scene::Name>()
             .find(|(_, n)| n.as_str() == name)
             .map(|(e, _)| e)
     };
     let walker = named("Walker").expect("the level has a walker");
     session
         .world()
-        .get::<voltra_scene::Transform>(walker)
+        .get::<fanalor_scene::Transform>(walker)
         .expect("placed")
         .translation
         .x

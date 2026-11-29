@@ -15,20 +15,20 @@ use arena::{
     lobby_config, net_config, replication_config, Arena, Pilot, Round, Score, Session, FIRST_SCENE,
     GAME_ID,
 };
-use voltra_assets::AssetPath;
-use voltra_core::net::{
+use fanalor_assets::AssetPath;
+use fanalor_core::net::{
     Address, Conditioned, LanSearch, LinkConditions, LobbyPhase, SearchOptions, UdpTransport,
 };
-use voltra_core::replication::NetOwner;
-use voltra_core::{App, Headless, WindowConfig};
+use fanalor_core::replication::NetOwner;
+use fanalor_core::{App, Headless, WindowConfig};
 
 /// The server process, killed however the test ends.
 struct Server {
     child: Child,
     log: PathBuf,
     /// The folder of its port file and log, removed with it (kept for a
-    /// failed test when `VOLTRA_KEEP_SCRATCH` is set, as
-    /// `voltra_testkit::Scratch` does: this crate has no dev-dependencies).
+    /// failed test when `FANALOR_KEEP_SCRATCH` is set, as
+    /// `fanalor_testkit::Scratch` does: this crate has no dev-dependencies).
     dir: PathBuf,
 }
 
@@ -42,7 +42,7 @@ impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        if std::thread::panicking() && std::env::var_os("VOLTRA_KEEP_SCRATCH").is_some() {
+        if std::thread::panicking() && std::env::var_os("FANALOR_KEEP_SCRATCH").is_some() {
             eprintln!(
                 "kept the failed test's server folder {}",
                 self.dir.display()
@@ -59,7 +59,7 @@ fn assets() -> PathBuf {
 
 /// The server, its UDP port and the port it answers LAN probes on.
 fn start_server() -> (Server, u16, u16) {
-    let dir = std::env::temp_dir().join(format!("voltra-arena-match-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fanalor-arena-match-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a folder");
     let ports = dir.join("ports");
     let _ = std::fs::remove_file(&ports);

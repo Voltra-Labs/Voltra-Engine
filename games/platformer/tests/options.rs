@@ -4,13 +4,13 @@
 
 use std::path::Path;
 
-use voltra_assets::AssetPath;
-use voltra_core::{App, Headless, KeyCode};
-use voltra_ecs::{Entity, World};
-use voltra_platformer::components::Walker;
-use voltra_platformer::{Platformer, FIRST_LEVEL};
-use voltra_render::glam::Vec2;
-use voltra_scene::{Name, Text, Transform};
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, Headless, KeyCode};
+use fanalor_ecs::{Entity, World};
+use fanalor_platformer::components::Walker;
+use fanalor_platformer::{Platformer, FIRST_LEVEL};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{Name, Text, Transform};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -85,7 +85,7 @@ fn rise(session: &mut Headless, key: KeyCode) -> f32 {
 
 #[test]
 fn jump_rebound_in_the_options_is_jump_in_the_next_session() {
-    let scratch = voltra_testkit_free_scratch();
+    let scratch = fanalor_testkit_free_scratch();
     let dir = scratch.0.clone();
     {
         let mut first = session(&dir);
@@ -104,7 +104,7 @@ fn jump_rebound_in_the_options_is_jump_in_the_next_session() {
         press(&mut first, "Binding: jump");
         tap(&mut first, KeyCode::KeyJ);
         let row = named(first.world(), "Binding: jump");
-        let shown = voltra_scene::hierarchy::descendants(first.world(), row)
+        let shown = fanalor_scene::hierarchy::descendants(first.world(), row)
             .into_iter()
             .find_map(|e| first.world().get::<Text>(e).map(|t| t.content.clone()));
         assert_eq!(shown.as_deref(), Some("Jump: J / Pad South"));
@@ -132,7 +132,7 @@ fn jump_rebound_in_the_options_is_jump_in_the_next_session() {
 
 #[test]
 fn the_level_stands_still_under_the_pause_menu() {
-    let scratch = voltra_testkit_free_scratch();
+    let scratch = fanalor_testkit_free_scratch();
     let mut paused = session(&scratch.0);
     tap(&mut paused, KeyCode::Escape);
     let start = height(&paused);
@@ -144,24 +144,24 @@ fn the_level_stands_still_under_the_pause_menu() {
 }
 
 /// A folder removed when dropped (kept for a failed test when
-/// `VOLTRA_KEEP_SCRATCH` is set), as `voltra_testkit::Scratch` is.
+/// `FANALOR_KEEP_SCRATCH` is set), as `fanalor_testkit::Scratch` is.
 struct Folder(std::path::PathBuf);
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        if !(std::thread::panicking() && std::env::var_os("VOLTRA_KEEP_SCRATCH").is_some()) {
+        if !(std::thread::panicking() && std::env::var_os("FANALOR_KEEP_SCRATCH").is_some()) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 }
 
 /// A fresh folder for the player's files. The crate has no dev-dependencies
-/// (see its manifest), so not `voltra_testkit::scratch_root`.
-fn voltra_testkit_free_scratch() -> Folder {
+/// (see its manifest), so not `fanalor_testkit::scratch_root`.
+fn fanalor_testkit_free_scratch() -> Folder {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "voltra-platformer-options-{}-{}",
+        "fanalor-platformer-options-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));

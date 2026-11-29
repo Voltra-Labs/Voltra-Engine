@@ -1,12 +1,15 @@
 # Architecture
 
+Fanalor was formerly called Voltra. The C++ engine this tree replaced is
+preserved under the git tag `v0-cpp-final`.
+
 ## Principles
 
 1. **One responsibility per crate.** If a subsystem can be described without
    mentioning another subsystem, it is its own crate.
 2. **Dependencies point one way.** Lower layers never know about higher ones.
-   `voltra-render` must never learn what a window or an entity is.
-3. **Depend on the abstraction wgpu already gives you.** `voltra-render` takes a
+   `fanalor-render` must never learn what a window or an entity is.
+3. **Depend on the abstraction wgpu already gives you.** `fanalor-render` takes a
    `wgpu::SurfaceTarget`, not a `winit::Window`. That single choice is what keeps
    the render layer testable and headless-capable.
 4. **Grow crates on demand.** A new crate is created when code exists to fill it,
@@ -16,61 +19,61 @@
 
 ```
   ┌──────────────┐  ┌──────────────┐  binaries — each wires its own front end
-  │voltra-editor │  │voltra-player │
+  │fanalor-editor│  │fanalor-player│
   └──────────────┘  └──────────────┘
                   │
         ┌─────────▼────────┐  platform: event loop, window, input, time
-        │   voltra-core    │
+        │   fanalor-core   │
         │   (owns winit)   │
         └──────────────────┘
                   │
         ┌─────────▼────────┐  components and the geometry they become
-        │   voltra-scene   │
+        │   fanalor-scene  │
         └──────────────────┘
                   │
          ┌────────┴────────┐
          │                 │
   ┌──────▼─────┐   ┌───────▼───────┐  identity, texture and clip caches
-  │ voltra-ecs │   │ voltra-assets │
+  │fanalor-ecs │   │fanalor-assets │
   │ (no deps)  │   └───────────────┘
   └────────────┘       │       │
        ┌───────────────┘       └───────────┐
 ┌──────▼────────┐                  ┌───────▼──────┐  owns cpal + symphonia
-│ voltra-render │  owns wgpu       │ voltra-audio │
+│fanalor-render │  owns wgpu       │fanalor-audio │
 └───────────────┘                  └──────────────┘
 ```
 
-`voltra-scene` is the only crate that knows about both entities and vertices.
-Keeping that knowledge in one place is what lets `voltra-ecs` stay free of
-rendering and `voltra-render` stay free of entities.
+`fanalor-scene` is the only crate that knows about both entities and vertices.
+Keeping that knowledge in one place is what lets `fanalor-ecs` stay free of
+rendering and `fanalor-render` stay free of entities.
 
-`voltra-assets` points into `voltra-render` because the thing it caches *is* a
+`fanalor-assets` points into `fanalor-render` because the thing it caches *is* a
 GPU texture — caching decoded bytes and re-uploading per sprite would cache the
-cheap half. It reaches `Device` and `Queue` through `voltra_render::wgpu` and
+cheap half. It reaches `Device` and `Queue` through `fanalor_render::wgpu` and
 declares no `wgpu` of its own, so the one-crate-per-backend rule holds.
 
 The diagram draws one path per crate, not the full dependency lattice: it omits
-`voltra-scene`'s own direct reach into `voltra-render` for `Vertex` and `Mesh`,
-the same way it already omitted `voltra-editor`'s direct reach into
-`voltra-scene`. `voltra-core` and `voltra-editor` are two more edges it leaves
-out on purpose — both depend on `voltra-assets` directly, not only through
-`voltra-scene`, because both own a `Textures` cache: `App` builds one and holds
+`fanalor-scene`'s own direct reach into `fanalor-render` for `Vertex` and `Mesh`,
+the same way it already omitted `fanalor-editor`'s direct reach into
+`fanalor-scene`. `fanalor-core` and `fanalor-editor` are two more edges it leaves
+out on purpose — both depend on `fanalor-assets` directly, not only through
+`fanalor-scene`, because both own a `Textures` cache: `App` builds one and holds
 it for the frame loop, and the inspector panel takes a `&mut Textures` to
 resolve a path the moment someone edits it. Drawing every real edge would bury
-the one this section exists to explain. `voltra-testkit` does not appear at
+the one this section exists to explain. `fanalor-testkit` does not appear at
 all: it is a dev-only crate, `publish = false` and never anything but a
 `[dev-dependencies]` entry, so it carries no edge a shipped binary's dependency
 graph — which this diagram is — would ever need to show.
 
-`voltra-assets` points into `voltra-audio` for the same reason it points into
-`voltra-render`: what it caches is a decoded `Clip`, and the crate that knows
+`fanalor-assets` points into `fanalor-audio` for the same reason it points into
+`fanalor-render`: what it caches is a decoded `Clip`, and the crate that knows
 how to make one is the crate that owns the decoder. `Clips` needs no device —
 decoding is arithmetic over a file — which is what keeps its tests headless on
 a machine with no sound card.
 
-**Rule:** exactly one crate may depend on `winit` (`voltra-core`), exactly one
-on `wgpu` (`voltra-render`), exactly one on `cpal` and `symphonia`
-(`voltra-audio`), and exactly one on `tungstenite` (`voltra-net`, which
+**Rule:** exactly one crate may depend on `winit` (`fanalor-core`), exactly one
+on `wgpu` (`fanalor-render`), exactly one on `cpal` and `symphonia`
+(`fanalor-audio`), and exactly one on `tungstenite` (`fanalor-net`, which
 opens every socket a game plays over; the editor bridge's loopback socket
 is a tool's, not a game's). Everything else consumes them through re-exports, so a
 version bump is a one-line change.
@@ -79,24 +82,24 @@ version bump is a one-line change.
 
 | Crate | Owns | Key types |
 | --- | --- | --- |
-| `voltra-ecs` | Entity handles and component storage. No dependencies at all | `World`, `Entity`, `SparseSet` |
-| `voltra-jobs` | The worker pool and scoped jobs that borrow from their caller. Standard library only | `JobPool`, `Scope` |
-| `voltra-profile` | Where a frame's time goes: named scopes and counters, recorded per thread, summarised as a tree. Standard library only | `scope`, `count`, `end_frame`, `Summary`, `Recorder` |
-| `voltra-assets` | Asset identity, the texture, atlas and clip caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips` |
-| `voltra-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
-| `voltra-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
-| `voltra-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
-| `voltra-physics` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld`, `PhysicsClock`, `candidate_pairs`, `Contact`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent`, `query::ray`, `QueryFilter`, `RayHit`, `PoseHistory`, `Rewound` |
-| `voltra-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
-| `voltra-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
-| `voltra-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
-| `voltra-mcp` | The MCP server binary: a project's scenes, assets and runs — and a running editor, through the bridge — for an AI client, over stdio | `VoltraMcp`, `Project`, `tools::*` |
-| `voltra-core` | Event loop, OS window, input, frame timing, the egui seam, the game's network session and its replication | `App`, `UiFrame`, `EguiLayer`, `Input`, `Clock`, `Net` |
-| `voltra-editor` | Editor binary and its panels | `main`, `Editor` |
-| `voltra-player` | Player binary: a scene, a window, no editor | `main`, `args::Args`, `scene::load` |
-| `voltra-replication` | The server's world sent to its clients: snapshots and deltas within a per-client budget, interpolation of remote entities, prediction of the owned one, the view time lag compensation rewinds to | `ReplicationServer`, `ReplicationClient`, `ReplicationConfig`, `Timeline`, `Prediction`, `NetOwner`, `LagCompensation`, `ViewTime` |
-| `voltra-server` | A dedicated server: a scene headless at a fixed tick, hosted over UDP and WebSockets; a library a game's own server binary is built on | `Server`, `ServerOptions`, `Pacer` |
-| `voltra-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
+| `fanalor-ecs` | Entity handles and component storage. No dependencies at all | `World`, `Entity`, `SparseSet` |
+| `fanalor-jobs` | The worker pool and scoped jobs that borrow from their caller. Standard library only | `JobPool`, `Scope` |
+| `fanalor-profile` | Where a frame's time goes: named scopes and counters, recorded per thread, summarised as a tree. Standard library only | `scope`, `count`, `end_frame`, `Summary`, `Recorder` |
+| `fanalor-assets` | Asset identity, the texture, atlas and clip caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips` |
+| `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
+| `fanalor-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
+| `fanalor-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
+| `fanalor-physics` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld`, `PhysicsClock`, `candidate_pairs`, `Contact`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent`, `query::ray`, `QueryFilter`, `RayHit`, `PoseHistory`, `Rewound` |
+| `fanalor-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
+| `fanalor-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
+| `fanalor-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
+| `fanalor-mcp` | The MCP server binary: a project's scenes, assets and runs — and a running editor, through the bridge — for an AI client, over stdio | `FanalorMcp`, `Project`, `tools::*` |
+| `fanalor-core` | Event loop, OS window, input, frame timing, the egui seam, the game's network session and its replication | `App`, `UiFrame`, `EguiLayer`, `Input`, `Clock`, `Net` |
+| `fanalor-editor` | Editor binary and its panels | `main`, `Editor` |
+| `fanalor-player` | Player binary: a scene, a window, no editor | `main`, `args::Args`, `scene::load` |
+| `fanalor-replication` | The server's world sent to its clients: snapshots and deltas within a per-client budget, interpolation of remote entities, prediction of the owned one, the view time lag compensation rewinds to | `ReplicationServer`, `ReplicationClient`, `ReplicationConfig`, `Timeline`, `Prediction`, `NetOwner`, `LagCompensation`, `ViewTime` |
+| `fanalor-server` | A dedicated server: a scene headless at a fixed tick, hosted over UDP and WebSockets; a library a game's own server binary is built on | `Server`, `ServerOptions`, `Pacer` |
+| `fanalor-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
 
 ### Planned crates
 
@@ -109,7 +112,7 @@ Added only when there is code to put in them:
 ## Frame flow
 
 ```
-winit event loop  (voltra-core::App)
+winit event loop  (fanalor-core::App)
   │
   ├─ Resumed          → create Window, build Renderer, EguiLayer, RenderTarget
   ├─ Resized(size)    → Renderer::resize → GpuContext reconfigures surface
@@ -147,7 +150,7 @@ Deliberate. Writing our own is the point of the project. The trap is that a
 Bevy-style archetype ECS in Rust needs `UnsafeCell`, `TypeId` erasure and manual
 aliasing proofs in every query — a subproject, not a module.
 
-**Therefore the first ECS is the simple one**, and it is what `voltra-ecs` now
+**Therefore the first ECS is the simple one**, and it is what `fanalor-ecs` now
 contains: generational `Entity` handles plus one sparse set per component type,
 zero `unsafe`. Insert, remove and lookup are O(1) and each component type
 iterates contiguously. The weak spot is multi-component queries, which walk one
@@ -164,7 +167,7 @@ Two invariants the tests pin down, both of which fail silently if broken:
   Bump first and every storage sees a stale handle, refuses to remove anything,
   and leaks one component per dead entity forever.
 
-### `glam` instead of a `voltra-math` crate
+### `glam` instead of a `fanalor-math` crate
 
 The no-frameworks rule targets engine architecture — ECS, scene graph, render
 graph — not leaf libraries. `glam` is a leaf: SIMD vectors and matrices with no
@@ -172,8 +175,8 @@ opinion about how a game is structured, so depending on it costs no design
 freedom. Hand-written matrix maths would teach nothing and is prime territory
 for silent sign and transpose errors.
 
-It is used directly in `voltra-render` and re-exported from there. A
-`voltra-math` facade wrapping it would be a crate with no code in it.
+It is used directly in `fanalor-render` and re-exported from there. A
+`fanalor-math` facade wrapping it would be a crate with no code in it.
 
 ### `egui` for the editor UI, with our own wgpu backend
 
@@ -184,12 +187,12 @@ one would be a project on its own for no lesson this repo is trying to teach.
 `egui-wgpu` — the official backend — is pinned to `wgpu = "29.0"`, so pulling it
 in would give the build two incompatible copies of wgpu, whose `Device` types
 are different types. The backend is therefore ours, in
-`voltra-render::egui_backend`, and it is only ~400 lines because egui hands a
+`fanalor-render::egui_backend`, and it is only ~400 lines because egui hands a
 backend nothing harder than a vertex buffer, an index buffer and texture deltas.
 
-`voltra-render` depends on `epaint`, not `egui`: the render layer deals in
+`fanalor-render` depends on `epaint`, not `egui`: the render layer deals in
 triangles and knows nothing about widgets or layout. `egui` itself is a
-`voltra-core` dependency, alongside `egui-winit`.
+`fanalor-core` dependency, alongside `egui-winit`.
 
 Two things a hand-written egui backend gets wrong silently, both pinned by
 tests in `tests/headless_egui.rs`:
@@ -204,7 +207,7 @@ tests in `tests/headless_egui.rs`:
 
 ### The editor owns the editor camera
 
-`voltra-core` used to read `WASD`, the wheel and `R` in `App::update` and fly
+`fanalor-core` used to read `WASD`, the wheel and `R` in `App::update` and fly
 `Renderer::camera` with them. That made the platform layer decide what a pan
 gesture is, and handed editor bindings to any game taking the no-UI path.
 
@@ -218,7 +221,7 @@ Checked against the engines that have already answered this:
 - Bevy ships no controller in `bevy_render`.
 
 Unanimous: **the render layer exposes a camera, the tool decides how it moves.**
-Navigation therefore lives in `voltra-editor::camera::ViewportCamera`, and
+Navigation therefore lives in `fanalor-editor::camera::ViewportCamera`, and
 `App::update` touches no camera at all.
 
 Two consequences worth stating:
@@ -281,7 +284,7 @@ picking bug.
   no relation to. `Sprite::sort_order`'s own doc comment already reserves the
   point: when a real Z eventually exists, the name has to still be free.
 
-Picking uses the same ordering, in `voltra_scene::pick::sprite_at`. One
+Picking uses the same ordering, in `fanalor_scene::pick::sprite_at`. One
 definition used twice: if they diverged, a click would select something other
 than the sprite whose pixels are visible.
 
@@ -336,16 +339,16 @@ per-pixel sorting versus a sort key.
 **Not unanimous: whether the scene model splits.** Godot duplicates it. Unity and
 Bevy share it and pay for 2D objects carrying a 3D transform they never use.
 
-#### What Voltra will do
+#### What Fanalor will do
 
 **One `World`, following Unity and Bevy.** Godot splits its *scene tree*; we do
 not have one, we have an ECS. Copying that split would mean two `World`s, and
 with it the duplication Godot lives with — two cameras, two physics, two of
-everything above the renderer. `voltra-ecs` will never learn that 3D exists.
+everything above the renderer. `fanalor-ecs` will never learn that 3D exists.
 
 **Separate render paths, following Godot.** The camera component selects the
 path: a 2D camera gets no depth buffer and draws in `sort_order`; a 3D camera
-gets a depth buffer and a frustum. `voltra-render` grows a second path, not a
+gets a depth buffer and a frustum. `fanalor-render` grows a second path, not a
 branch inside the first.
 
 **`Transform` and `Transform3D` as separate components in that one world.** This
@@ -386,18 +389,18 @@ separate components, which is the ECS-native form of the same idea.
 
 ### Scenes are RON, and unknown components survive
 
-**Serialization cannot live in `voltra-ecs`.** That crate stores components as
+**Serialization cannot live in `fanalor-ecs`.** That crate stores components as
 `HashMap<TypeId, Box<dyn ErasedStorage>>`, and `ErasedStorage` exposes only
 `remove_entity` and a downcast — there is no way to enumerate which types a
 `World` holds, or to serialize a storage without already knowing `T` at compile
-time. `voltra-ecs` also has zero dependencies on purpose; adding `serde` there
+time. `fanalor-ecs` also has zero dependencies on purpose; adding `serde` there
 would end that. The list of persistable types has to live somewhere that both
 knows concrete types and is allowed to depend on `serde`, which is
-`voltra-scene::format::ComponentRegistry`. `register::<T>("Name")` closes over
+`fanalor-scene::format::ComponentRegistry`. `register::<T>("Name")` closes over
 `T`, and saving walks the registry rather than the storages.
 
 **The registry is keyed by a chosen name, not a Rust path.** `register::<Sprite>
-("Sprite")` writes `"Sprite"` to the file, not `voltra_scene::sprite::Sprite`.
+("Sprite")` writes `"Sprite"` to the file, not `fanalor_scene::sprite::Sprite`.
 Renaming or moving the type in code then does not silently orphan every scene
 that already references it — the name on disk and the name in code are two
 things, deliberately, and only one of them is allowed to be free to change.
@@ -477,7 +480,7 @@ bytes.** A file this build already wrote is a fixed point.
 
 ### A scene save replaces the file or leaves it alone
 
-**`voltra_scene::format::save` used to end in `std::fs::write`, which
+**`fanalor_scene::format::save` used to end in `std::fs::write`, which
 truncates the destination and then writes into it.** Between those two steps
 the file on disk is shorter than both the old scene and the new one, so a
 crash, a process kill, a full disk or an I/O error inside that window leaves
@@ -563,7 +566,7 @@ the constructor and `Deserialize` routes through it by hand, because a
 derived impl would skip it on the only path that matters.
 
 **The handle is an index and a generation, not a refcount.** Same shape as
-`voltra_ecs::Entity`, so the engine has one idea of a handle. Bevy and Godot
+`fanalor_ecs::Entity`, so the engine has one idea of a handle. Bevy and Godot
 refcount and get eviction for it; here an `Arc` in `Sprite` would cost its
 `Copy`, which `batch.rs` and `pick.rs` rely on in per-frame loops, and no
 measured memory problem is asking for eviction. `Assets::remove` exists so
@@ -611,7 +614,7 @@ commit, and whenever code calls `Sprite::set_texture`. `from_world` never
 touches the disk, matching Bevy's `AssetServer` and Godot's `ResourceLoader`:
 both resolve off the draw loop. Loading inside `from_world` would stall every
 frame on a broken path until the miss got cached, and would couple scene
-geometry to GPU device lifetime, which nothing else in `voltra-scene` does.
+geometry to GPU device lifetime, which nothing else in `fanalor-scene` does.
 
 **`from_world` still sorts by `(sort_order, entity.index())` first, unchanged,
 and only then splits the sorted mesh into contiguous same-handle runs.** Unity
@@ -644,12 +647,12 @@ screen. `Renderer` keeps its own white bind group as the sentinel for a
 `None` range — the one bind group not cached on `Textures`, because it
 belongs to no texture.
 
-**`voltra-render` still does not depend on `voltra-assets`.** It receives
+**`fanalor-render` still does not depend on `fanalor-assets`.** It receives
 index ranges and bind groups from the caller and draws each range with the
 matching group; it has no idea a range came from resolving a path. The
-dependency direction is `voltra-scene → voltra-assets → voltra-render`; the
+dependency direction is `fanalor-scene → fanalor-assets → fanalor-render`; the
 layers diagram in `## Layers` was corrected in the same stage that added this
-paragraph, which had drawn that chain as a stray arrow into `voltra-render`
+paragraph, which had drawn that chain as a stray arrow into `fanalor-render`
 rather than the edge it actually is.
 
 #### Rejected
@@ -669,8 +672,8 @@ rather than the edge it actually is.
 ### The asset root is resolved, never assumed
 
 **The directory `AssetPath`s are joined onto comes from
-`voltra_assets::default_root()`, or from `App::with_asset_root`.** The
-resolution order is `VOLTRA_ASSET_ROOT`, then the nearest `assets` directory at
+`fanalor_assets::default_root()`, or from `App::with_asset_root`.** The
+resolution order is `FANALOR_ASSET_ROOT`, then the nearest `assets` directory at
 or above `CARGO_MANIFEST_DIR`, then the nearest one at or above the
 executable's directory, then `<cwd>/assets`.
 
@@ -684,7 +687,7 @@ and `<exe>_Data` in a player build. Godot's `res://` is the project directory
 in the editor and the PCK beside the executable once exported.
 
 The walk *upwards* is the one place this differs from Bevy: `cargo run -p
-voltra-editor` sets `CARGO_MANIFEST_DIR` to `crates/voltra-editor`, not the
+fanalor-editor` sets `CARGO_MANIFEST_DIR` to `crates/fanalor-editor`, not the
 workspace root, so joining `assets` onto it directly would resolve to a
 directory that does not exist. The walk is bounded at six levels, because an
 unbounded one started in a temp directory would adopt any `assets` sitting near
@@ -708,26 +711,26 @@ base index wraps and the next sprite silently draws over the first, with no
 validation error anywhere. Bevy binds its sprite index buffer as `Uint32` for
 the same reason. The cost is two extra bytes per index.
 
-### Headless test scaffolding lives in `voltra-testkit`
+### Headless test scaffolding lives in `fanalor-testkit`
 
 **Adapter acquisition, texture readback, scratch directories and PNG writing
 are one dev-only crate, not one copy per crate's `tests/` tree.** Each
 integration test is its own binary and each crate its own tree, so the
 alternative is the same 120 lines copied per crate — it was already at two
-copies with a third due. `voltra-testkit` is `publish = false` and appears only
+copies with a third due. `fanalor-testkit` is `publish = false` and appears only
 under `[dev-dependencies]`, so it is not part of the shipped dependency graph.
 
 **A scratch folder goes with its test (stage 130).** `scratch_root()` answers
 a `Scratch` guard that dereferences to its `Path` and removes the folder when
 dropped — they had piled up under the temp dir until a workspace's test runs
-filled the disk. Every folder sits under `voltra-scratch/<pid>-<nanos>/`, and
+filled the disk. Every folder sits under `fanalor-scratch/<pid>-<nanos>/`, and
 each test process holds a lock on its own `.lock` there for its life (a
 `File::try_lock` in a static, released by the system at exit); the first
 scratch folder a process makes sweeps the folders of processes whose lock it
 can take — but for one under a minute old (by the time in its name), whose
 process may have made it and not yet locked it. That catches what no guard can: a test binary killed mid-run, and a
 helper that hands its folder to a store outliving it (`Scratch::keep`). Set
-`VOLTRA_KEEP_SCRATCH` (any value) to keep a failed test's folder — the guard
+`FANALOR_KEEP_SCRATCH` (any value) to keep a failed test's folder — the guard
 then leaves it and says where on stderr — and to sweep nothing. The editor's,
 player's, server's and xtask's test helpers use `Scratch::new(prefix)`; the
 game crates have no dev-dependencies, so their two folders clean up by hand
@@ -811,7 +814,7 @@ the shape of a second is not known.
 
 ### A line is a quad the shader widens
 
-**WebGPU has no line width, so `voltra_render::lines` uploads each segment as a
+**WebGPU has no line width, so `fanalor_render::lines` uploads each segment as a
 quad carrying both endpoints, and `shaders/lines.wgsl` gives it its thickness
 after projection.** Verified against the vendored source rather than recalled:
 `PrimitiveState` in `wgpu-types-30.0.0/src/render.rs:385` has `topology`,
@@ -924,7 +927,7 @@ divide by. A scale component is kept clear of exact zero, because zero is a
 one-way door — every later factor multiplies it and stays zero — while negative
 stays reachable, since a mirrored sprite is a legitimate thing to author.
 
-### Physics is in-house, and its components live in `voltra-scene`
+### Physics is in-house, and its components live in `fanalor-scene`
 
 **Written here rather than adopted from Rapier2D.** The reason is the ECS, not
 the maths. `bevy_rapier` *"has to maintain a separate physics world and
@@ -935,37 +938,37 @@ problem `avian` was written to remove. A body is a `RigidBody` component in the
 one `World`, integration reads and writes it in place, and there is no second
 world to synchronise.
 
-**`RigidBody` and `Collider` are `voltra-scene` components; `voltra-physics`
+**`RigidBody` and `Collider` are `fanalor-scene` components; `fanalor-physics`
 owns no component at all.** This is forced rather than preferred.
-`ComponentRegistry::with_defaults` lives in `voltra-scene`, and it is what makes
-a scene file round-trip. Putting the components in `voltra-physics` gives two
+`ComponentRegistry::with_defaults` lives in `fanalor-scene`, and it is what makes
+a scene file round-trip. Putting the components in `fanalor-physics` gives two
 options and both are worse:
 
-- `voltra-scene` registers them, so `voltra-scene → voltra-physics`. Integration
-  needs `Transform`, so `voltra-physics → voltra-scene`. A cycle.
+- `fanalor-scene` registers them, so `fanalor-scene → fanalor-physics`. Integration
+  needs `Transform`, so `fanalor-physics → fanalor-scene`. A cycle.
 - Or the registry stops being complete on its own and every caller has to
   remember a second `register` call. Forgetting one does not fail — it silently
   drops the component from that save, and a format that loses data when a caller
   forgets a line is not a format.
 
-So the split is the one the repo already has: `voltra-scene` is components and
+So the split is the one the repo already has: `fanalor-scene` is components and
 the geometry they turn into, and the crate that *acts* on them is separate.
-`voltra-physics` owns `PhysicsWorld`, `PhysicsClock`, `Contact`, the solver and
+`fanalor-physics` owns `PhysicsWorld`, `PhysicsClock`, `Contact`, the solver and
 its tuning, and nothing a scene file contains. Nothing depends on it but
-`voltra-core` and `voltra-editor`, so the cycle cannot reappear.
+`fanalor-core` and `fanalor-editor`, so the cycle cannot reappear.
 
 `step` **returns** its contacts rather than storing them in a resource, and
 `PhysicsWorld` holds the last step's list for whoever asks — today the debug
 overlay. A `Contacts` resource would be the same data behind a concept
-`voltra-ecs` does not have, invented for one reader.
+`fanalor-ecs` does not have, invented for one reader.
 
 #### Rejected
 
 - **Rapier2D or `avian`.** Above. `avian` additionally is `bevy_ecs`, which is
   the crate this project exists to not depend on.
-- **Components in `voltra-physics`.** The cycle, or a registry that silently
+- **Components in `fanalor-physics`.** The cycle, or a registry that silently
   loses data.
-- **A `Contacts` resource.** No reader; `voltra-ecs` has no resource concept and
+- **A `Contacts` resource.** No reader; `fanalor-ecs` has no resource concept and
   inventing one for a single unbuilt caller is the shortcut the hard rules
   forbid.
 
@@ -1032,7 +1035,7 @@ impulse the solver applies. The same bound is what stops a body pairing with
 itself.
 
 **Stage 11b-1 detected contacts without resolving them, deliberately.**
-Detection is *visible*: `voltra-physics`'s debug draw puts collider outlines and
+Detection is *visible*: `fanalor-physics`'s debug draw puts collider outlines and
 contact normals through stage 11a's line pipeline, so a wrong normal is a line
 pointing the wrong way rather than a number nobody reads. The solver was then
 built against contacts someone had already looked at — it is the next section,
@@ -1331,7 +1334,7 @@ grip from a heavily loaded one.
 
 The editor has an edit state and a play state. Play snapshots the scene, Stop
 puts the snapshot back, and everything done in between is discarded. Before it,
-`voltra-editor` called `App::with_physics()` unconditionally and a box placed
+`fanalor-editor` called `App::with_physics()` unconditionally and a box placed
 with the gizmo started falling while it was being placed.
 
 **The snapshot is a `SceneFile`**, taken with `to_scene_file` when Play is
@@ -1374,7 +1377,7 @@ Rejected:
 
 - **Duplicating the `World` (Unreal's PIE).** The most faithful answer: play
   simulates a copy and the editor's world cannot be lost at all. It needs a
-  type-erased clone in `voltra-ecs` — every component type registering a clone
+  type-erased clone in `fanalor-ecs` — every component type registering a clone
   fn — and a second world for the renderer and every panel to be told about.
   Revisit if snapshot cost ever shows up in a frame; the scenes here are tens of
   entities.
@@ -1578,9 +1581,9 @@ tiles: it is a second tree next to the hierarchy, and Unreal's path bar reaches
 the same directories in one row. And a directory is not scanned recursively into
 one flat "all assets" view; the tree on disk is the tree on screen.
 
-The listing lives in `voltra-assets` (`browse::list`) and the panel in the
+The listing lives in `fanalor-assets` (`browse::list`) and the panel in the
 editor, on the seam this crate already has — `AssetWatcher` produces paths and
-`Textures` consumes them, with `voltra_core::App` joining the two. `browse`
+`Textures` consumes them, with `fanalor_core::App` joining the two. `browse`
 knows about names, directories and extensions, and nothing about the GPU.
 
 Everything under the root is listed, including files no loader claims. Those are
@@ -1698,7 +1701,7 @@ Rejected:
 
 ### The player is a second binary, and the command line is what a build is told
 
-A shipped game is `voltra-player`, not `voltra-editor --game`. Unity builds a
+A shipped game is `fanalor-player`, not `fanalor-editor --game`. Unity builds a
 Player, Godot exports against a template that has no editor in it, and Unreal
 ships without the editor module — all three separate the two *binaries* rather
 than branching inside one, because the guarantee wanted here is a compile-time
@@ -1711,7 +1714,7 @@ everything it needs already exists one layer down. That is the test the split
 was worth making: if the player had needed engine code the editor already had,
 that code was in the wrong crate.
 
-**The scene's camera is applied by `voltra-core`, not by the player.** The
+**The scene's camera is applied by `fanalor-core`, not by the player.** The
 no-UI draw path frames through `camera::active_view` before it builds the
 batch, so the `Camera` component means the same thing in a build as it does in
 the editor's game view. Leaving it to the binary would make every game written
@@ -1719,7 +1722,7 @@ against this engine re-implement it, and would leave the editor as the only
 thing that ever read a component authored for the opposite case. The editor
 keeps its own answer — `View::show_game_camera` — because it has a second
 camera to fall back to and a panel to say so in; both now go through one
-lookup in `voltra-scene`, and only the "no active camera" answer differs: the
+lookup in `fanalor-scene`, and only the "no active camera" answer differs: the
 editor keeps the last framing and writes it into the viewport, the player keeps
 the default framing and logs it once, latched, so a sixty-a-second complaint
 does not bury the log.
@@ -1756,7 +1759,7 @@ Rejected:
   scene boots, window size, title — and it is a stage of its own, with an
   editor UI to author it and an export step to write it. The command line is
   what that stage will read *into*, so nothing here has to be undone.
-- **A `voltra-runtime` library between `voltra-core` and the player**, holding
+- **A `fanalor-runtime` library between `fanalor-core` and the player**, holding
   the wiring "any game" needs. The wiring is sixty lines with one caller; a
   crate for it would be an abstraction invented before its second user.
 - **Loading several scenes into one world.** Additive loading is real — Unity
@@ -1805,7 +1808,7 @@ two places to forget the hook.
 `PhysicsWorld::owed_steps` exists because of the interleaving: `advance` runs
 the whole loop internally, and a caller that must do something *between* steps
 cannot use it. Splitting the count out keeps `step_once` the one place in
-`voltra-physics` where a step happens, and stops `voltra-core` from owning a
+`fanalor-physics` where a step happens, and stops `fanalor-core` from owning a
 second clock to work the count out for itself.
 
 **`with_physics` became `with_simulation`.** The switch was never only about
@@ -1815,7 +1818,7 @@ to ask for physics to get its logic ticking. The runtime names (`set_simulating`
 
 The platformer was the API's first user: walk with `A`/`D`, jump with
 `Space` when there is something flat underfoot, and a camera that eases
-after the walker. It began as an example of `voltra-core`, and became the
+after the walker. It began as an example of `fanalor-core`, and became the
 `games/platformer` crate in stage 76, when a game became a crate the editor
 loads.
 
@@ -2047,11 +2050,11 @@ is a unit test that runs on a build machine with no sound card, which is the
 property a wrapped mixer cannot give and the one that made the missing-device
 question easy to answer.
 
-**The layering.** `voltra-audio` owns `cpal` and `symphonia`, the way
-`voltra-render` owns `wgpu` and `voltra-core` owns `winit`. Inside it, `mixer`
+**The layering.** `fanalor-audio` owns `cpal` and `symphonia`, the way
+`fanalor-render` owns `wgpu` and `fanalor-core` owns `winit`. Inside it, `mixer`
 and `voice` are pure arithmetic, `decode` is the only file reader, `device` is
 the thin `cpal` shell with no tests of its own — what could be tested there is
-`cpal` — and `audio` is the seam the engine holds. `voltra-assets::Clips` is
+`cpal` — and `audio` is the seam the engine holds. `fanalor-assets::Clips` is
 the cache, beside `Textures` and `Atlases` and shaped like them.
 
 **Nothing shared, nothing locked.** The device callback runs on a thread the OS
@@ -2199,7 +2202,7 @@ instance, and all three have paid for override propagation.
 **The asset is the format that already exists.** A prefab is a `SceneFile` —
 one or more roots, the same `.ron`, read through the same `ComponentRegistry`
 — so nothing new has to read one and any scene can be instanced. `Prefabs`
-lives in `voltra-scene`, not beside the other stores in `voltra-assets`,
+lives in `fanalor-scene`, not beside the other stores in `fanalor-assets`,
 because parsing one is this crate's format and depends on its components.
 Version is checked once at read, not per spawn.
 
@@ -2421,7 +2424,7 @@ yet — that is 26b.
 
 - **`fontdue` rasterizes; the layout is ours.** `fontdue::layout::Layout`
   applies no kerning and aligns only inside a `max_width` box. Our
-  `voltra_assets::fonts::layout` is pens along `
+  `fanalor_assets::fonts::layout` is pens along `
 `-split lines with
   `horizontal_kern_indexed`, plus each line's width; the scene aligns about the
   entity's origin. Origin is the first baseline at the aligned end.
@@ -2438,7 +2441,7 @@ yet — that is 26b.
   vertex colour tints white. Starts 256², doubles and repacks (keeping each
   glyph's coverage, no re-raster) up to 4096²; a glyph that cannot fit is
   logged once and remembered with no rect. Pinned by
-  `voltra-scene/tests/headless_text.rs`.
+  `fanalor-scene/tests/headless_text.rs`.
 - **Prepare, upload, then batch.** A growth moves every glyph, so UVs are only
   valid after the frame's last insertion. `text::prepare` rasterizes every
   text's misses, `Fonts::upload` replaces dirty atlases through
@@ -2477,12 +2480,12 @@ Stage 26b. Display-only — a HUD; input, buttons and focus are later.
 - **UI text is rasterized at its on-screen size** (`ui_px` = size × scale,
   `pixels_per_em` ignored) and its origin snapped to a whole pixel, so glyph
   texels map 1:1. `text::prepare` takes the scale for exactly this.
-- **Render:** `voltra_render::screen_projection(w, h)` — not a `Camera2D`,
+- **Render:** `fanalor_render::screen_projection(w, h)` — not a `Camera2D`,
   whose zoom floor cannot reach pixel units — in a second `CameraBinding`
   (`sharing_layout`, its own buffer: two `write_buffer`s to one buffer before
   a submit keep only the last). `draw_mesh_batches_over` loads instead of
   clearing. `Renderer::render_mesh` / `render_scene` take a `Layer` drawn after
-  the world in the same encoder. Pinned by `voltra-scene/tests/headless_ui.rs`.
+  the world in the same encoder. Pinned by `fanalor-scene/tests/headless_ui.rs`.
 - The editor draws the HUD over its viewport (what a build shows) and picks it
   before the world.
 
@@ -2491,7 +2494,7 @@ Stage 26b. Display-only — a HUD; input, buttons and focus are later.
 Stage 27a. Godot's `InputMap` (named actions, each a list of bindings) with
 Unity's rule that edges belong to the action, not the key.
 
-- **`ActionMap`** in `voltra-core` (it names `winit` types, which only core
+- **`ActionMap`** in `fanalor-core` (it names `winit` types, which only core
   may): `BTreeMap<String, Action { bindings: Vec<Binding> }>`, `Binding =
   Key(KeyCode) | Mouse(MouseButton)` — physical keys, so WASD survives AZERTY.
   RON with a `version`; a `BTreeMap` so a saved map diffs by the line that
@@ -2522,7 +2525,7 @@ Unity's rule that edges belong to the action, not the key.
 
 ### Gamepads are bindings, merged across pads, analog through a dead zone
 
-Stage 27b. `gilrs` 0.11 in `voltra-core` only, in one file
+Stage 27b. `gilrs` 0.11 in `fanalor-core` only, in one file
 (`app/gamepads.rs`) that turns its events into `Input`'s mutators —
 `on_pad_button`, `on_pad_button_value`, `on_pad_axis`,
 `on_pad_disconnected` — so everything else is tested without a pad.
@@ -2555,7 +2558,7 @@ Stage 27b. `gilrs` 0.11 in `voltra-core` only, in one file
 ### The broad phase is sweep-and-prune, and settled islands sleep
 
 Stage 28, measured before and after with `cargo run --release -p
-voltra-physics --example stress` (10 simulated seconds, this machine):
+fanalor-physics --example stress` (10 simulated seconds, this machine):
 
 | Scene | Before (O(n²)) | Sweep-and-prune | + sleeping |
 | --- | --- | --- | --- |
@@ -2615,7 +2618,7 @@ Unity's build settings).
 
 - **`build.ron`** — `version`, `name`, `scene` (an `AssetPath`, relative to
   the asset root), `window`, `assets` (relative to the manifest, never
-  absolute, so a build folder can move). Parsed in `voltra_player::manifest`,
+  absolute, so a build folder can move). Parsed in `fanalor_player::manifest`,
   the player's one library module, because the player and `xtask` both read
   it: one parser, not two. Checked before use: version, a name that survives
   as a file name, a scene that cannot climb out of the root, a window with a
@@ -2635,7 +2638,7 @@ Unity's build settings).
 - **`windowed`** (a player feature only `dist` turns on): no console window
   on Windows, and the log goes to `log.txt` beside the executable, so a build
   that fails on a double-click says why somewhere findable. `cargo run -p
-  voltra-player` is unchanged.
+  fanalor-player` is unchanged.
 - **Scene-only games**, until stage 36 added `game:` for a game's own
   binary. Windows first; Linux and macOS take the same task with no suffix and
   are untested.
@@ -2681,7 +2684,7 @@ whether to trust it.
 - **Where**: `%APPDATA%/<game>/saves` (Windows), `~/Library/Application
   Support/<game>/saves` (macOS), `$XDG_DATA_HOME` or `~/.local/share` (other
   Unixes) — Godot's `user://`, resolved from the environment rather than a
-  dependency. `VOLTRA_SAVE_DIR` overrides everything; relative environment
+  dependency. `FANALOR_SAVE_DIR` overrides everything; relative environment
   paths are ignored, as XDG requires. `<game>` is `App::with_game_name`, the
   window title by default, and the build manifest's name in the player —
   sanitised by the one `saves::dir::safe_file_name` the manifest also uses, so
@@ -2741,7 +2744,7 @@ camera, `0.3` is far hills.
 
 ### The batch draws what the camera sees, chunk by chunk for tilemaps
 
-Stage 33, measured with `cargo run --release -p voltra-scene --example
+Stage 33, measured with `cargo run --release -p fanalor-scene --example
 batch_stress` (a 512 × 64 tilemap and 5 000 sprites, a ~21 × 12 view):
 
 | | Before | Culled | + fast hashing |
@@ -2762,7 +2765,7 @@ batch_stress` (a 512 × 64 tilemap and 5 000 sprites, a ~21 × 12 view):
 - **Per chunk** for tilemaps: a 16 × 16 chunk whose transformed bounds are
   out of view is skipped without visiting its cells, which is what makes a
   level's size stop mattering.
-- **`voltra_ecs::hash::FastMap`** — the FxHash mix from stage 28, moved down
+- **`fanalor_ecs::hash::FastMap`** — the FxHash mix from stage 28, moved down
   to the ECS so the scene can use it — now keys `WorldTransforms`. SipHash
   over every entity's matrix was most of what was left.
 - **Next, if a profile asks:** the 5 000 sprites are still sorted and their
@@ -2779,7 +2782,7 @@ documented as "not drawn". `Vertex::color` is now `[f32; 4]`
 (`Float32x4`, stride 32 bytes) and the fragment is `texture * colour`.
 Existing scenes all author alpha `1.0`, so nothing on disk changes look;
 a translucent sprite now draws translucent. Pinned by
-`voltra-render/tests/headless_alpha.rs` (half-alpha red over black blends
+`fanalor-render/tests/headless_alpha.rs` (half-alpha red over black blends
 half-way).
 
 **`ParticleEmitter`** — CPU, 2D, drawn by the sprite pipeline (Godot's
@@ -2815,7 +2818,7 @@ geometric focus neighbours, on this engine's pieces.
   focused), pressed and disabled, written into the entity's `Sprite` each
   frame. The label is a `Text` child; a hit on it reaches the nearest
   `UiButton` above it, as Godot's default `mouse_filter` passes a click on.
-- **The logic is a pure function** in `voltra-scene` —
+- **The logic is a pure function** in `fanalor-scene` —
   `UiButtons::update(world, layout, Pointer, Navigation)` (since stage 80
   `UiControls`) — so every rule is
   tested without a window. A click is a press and a release over the same
@@ -2853,7 +2856,7 @@ with code builds its own start.
   absent field is `None`.
 - **The player refuses a game build** (no scene, a game binary) with a message
   saying to run the game instead.
-- **`voltra_core::logging::init(to_file)`** is the player's terminal-or-
+- **`fanalor_core::logging::init(to_file)`** is the player's terminal-or-
   `log.txt` logger, moved where every game can call it; the player and the
   platformer both use it. A game opts out of the console itself, with
   `#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem =
@@ -3043,7 +3046,7 @@ one component, with the same parameters and look.
 
 ### A job pool of our own, and the batch's first use of it
 
-Stage 46. `voltra-jobs`: a fixed set of workers made with the window, and
+Stage 46. `fanalor-jobs`: a fixed set of workers made with the window, and
 `JobPool::scope` — `std::thread::scope`'s borrowing rule (a job may borrow
 anything that outlives the call) without a thread per job. The shape of
 Bevy's `ComputeTaskPool::scope` and Godot's `WorkerThreadPool` groups.
@@ -3268,7 +3271,7 @@ plaque's normal map (stage 57), an ember that casts none, pillars shadowing by t
 crate that shadows itself and a wire that is an open polygon with no
 collider. Generated through `save` like `demo.ron`, and drawn by
 `tests/lights_scene.rs` — with and without its casters — so a scene that
-loads but no longer casts is caught. `cargo test -p voltra-scene --test
+loads but no longer casts is caught. `cargo test -p fanalor-scene --test
 lights_scene -- --ignored write_the_lights_preview` renders it to
 `target/tmp/lights-preview.png` (Cargo's `CARGO_TARGET_TMPDIR`), for a
 look without a window.
@@ -3495,7 +3498,7 @@ outline of the sprite's opaque texels casts. **Traced, not rendered**: the
 outline becomes the same `Occluder` polygons a collider or a polygon gives,
 so the shadow map, culling, self-shadowing and softness need nothing new.
 
-- **`voltra_assets::Silhouettes`** decodes a texture once (from the asset
+- **`fanalor_assets::Silhouettes`** decodes a texture once (from the asset
   root, beside `Textures`, which keeps no pixels on the CPU) and traces each
   rectangle of it once: the sides between texels at or past half alpha and
   the rest become directed edges with the opaque side on the right, linked
@@ -3547,7 +3550,7 @@ texture or the frame it asks for). The shadow from an occluder is pinned by `hea
 Stage 60a. Until it, a spot light was its disc everywhere outside the
 fragment shader: gathered when the disc touched the view, drawn as the
 disc's square, and given four shadow-map rows when any edge came within its
-radius — even aimed away from all of it. `voltra_render::Reach` (from
+radius — even aimed away from all of it. `fanalor_render::Reach` (from
 `PointLight::reach`, `None` for a light that gives nothing) is the disc, or
 the sector between the cone's outer edges, and every one of those three
 asks it:
@@ -3599,7 +3602,7 @@ and the one ambient a scene without layers needs, and layers lift from it.
 A darker layer is had by lowering the camera's ambient and lifting the
 rest.
 
-- `voltra_render::GlobalLight` in `Lighting::globals`; `light::gather`
+- `fanalor_render::GlobalLight` in `Lighting::globals`; `light::gather`
   collects them (all of them — they are not in any view) only into a lit
   frame. One that gives nothing (no intensity, no colour, no layer) is
   left out.
@@ -3640,7 +3643,7 @@ a flashlight's ring, a lamp behind leaves. It multiplies a spot light's
 cone, shadows and normals alike.
 
 - **The frame numbers its cookies.** The render crate knows no asset
-  handles, so `voltra_render::Cookie { index, x, y }` points into
+  handles, so `fanalor_render::Cookie { index, x, y }` points into
   `Lighting::cookies: Vec<wgpu::BindGroup>` (reference-counted clones of
   the store's colour bind groups). `light::gather` takes the `Textures` and
   wears cookies after culling (`light/cookies.rs`), each image once; with
@@ -3695,7 +3698,7 @@ and what an undo or Stop puts back.
   empty ground clears unless a key is held.
 - **The box** (`editor::marquee`): a left drag that starts on nothing the
   gizmo takes draws a box, followed in world units, and on release takes
-  in `voltra_scene::pick::entities_within` — an entity whose drawn shape
+  in `fanalor_scene::pick::entities_within` — an entity whose drawn shape
   (quad, text box, a layer's tiles) lies **wholly** inside, or, with
   nothing drawn (a light, a camera, an empty parent), whose origin does.
   Figma's and Inkscape's rule rather than Unity's "touches": a box across
@@ -3746,7 +3749,7 @@ could put back a different one; **"touches" for the box** — see above.
   made. Ctrl+D, Ctrl+C, Ctrl+X (a copy, then a Delete) and Ctrl+V, and
   Duplicate / Copy / Delete in the Edit menu.
 - **The clipboard is the system's, as text**: a header line
-  (`voltra-entities 1`) then the copy as RON. egui hands over a paste only
+  (`fanalor-entities 1`) then the copy as RON. egui hands over a paste only
   as `Event::Paste` with the clipboard's text, and only when it has some
   (egui-winit 0.35 `lib.rs`: Ctrl+C/X/V become `Copy`/`Cut`/`Paste`, never
   key events), so a clipboard of the editor's own would never hear Ctrl+V.
@@ -4216,7 +4219,7 @@ Pinned by:
   edit reaching both branches, in the dependents' stable order.
 - `app::prefab_sync::tests`: a base changed on disk reaching an instance of
   its variant through the hot reload path; `SceneId::derived`'s test.
-- `voltra-editor/tests/prefab_variant.rs` (Xvfb, in CI): a variant made
+- `fanalor-editor/tests/prefab_variant.rs` (Xvfb, in CI): a variant made
   twice (numbered), edited in prefab mode into an override; the base's
   shine edited, and the plain coin's, the variant's and the one nested in
   an unsaved row prefab all following, the variant's colour kept.
@@ -4420,7 +4423,7 @@ and a static body grab nothing; a despawned body is let go).
 
 ### Property animation is clips of eased keys, bound by name from a player
 
-Stage 66. An `AnimationClip` (`voltra_scene::keyframes`, a `*.anim.ron`
+Stage 66. An `AnimationClip` (`fanalor_scene::keyframes`, a `*.anim.ron`
 file) is a `length`, `looping` and tracks; a `Track` is one `Property` of
 one entity — `target`, the path of `Name`s from the player down (`""` is the
 player, `"arm/hand"` a grandchild) — and `Key { time, value, ease }`s. An
@@ -4566,7 +4569,7 @@ Godot's `Animation` + `AnimationPlayer`, cut to what a 2D game keys.
   remembered (a sorted pose resolves each target once, no map), keeps a
   fade's last mix by copying into the names it already owns
   (`Pose::copy_from`: no `String` per fade frame in the steady state) and
-  formats a warning only when it warns. Measured with `voltra-bench run
+  formats a warning only when it warns. Measured with `fanalor-bench run
   --filter keyframes` (release; the median of 21 samples, after: the best
   of three runs; the bench's 8 named children × 3 tracks, 100 players):
 
@@ -4647,7 +4650,7 @@ Godot's `Animation` + `AnimationPlayer`, cut to what a 2D game keys.
     `keyframes/sample.rs` and the warnings to `keyframes/report.rs`, shared
     by both paths; the layered frame is `keyframes/layered.rs`. A missed
     value is warned of under the motion or layer it came from. Measured
-    with the same bench (release, best of three runs, `voltra-bench
+    with the same bench (release, best of three runs, `fanalor-bench
     compare` of before and after): the plain paths unchanged —
     `100-playing` 183 → 183 µs, `100-blending-3` 482 → 481 µs,
     `100-crossfading` 358 → 366 µs (+2.3%, within the run-to-run spread)
@@ -4902,7 +4905,7 @@ despawned mid-push and one stood on — `push.rs`; constant speed up and down
 a slope against off, on the flat the same, a jump off a slope not turned
 along it, with `stop_on_slope` off still sliding down and gathering speed —
 `slopes.rs`), `character/push.rs` (the contact point of two faces, a corner
-and a circle) and `character/slope.rs`. `cargo run -p voltra-core --example
+and a circle) and `character/slope.rs`. `cargo run -p fanalor-core --example
 character` walks it and pushes a crate; the platformer's walker pushes its
 crates and climbs its hill at constant speed (`tests/terrain.rs`).
 
@@ -4993,7 +4996,7 @@ one point and a manifold still has to be clipped, as before; **exact swept
 SAT for polygons** — it does not extend to rounded shapes, and conservative
 advancement is the time of impact the next stage needs anyway.
 
-Pinned by `voltra-scene`'s `collider/tests.rs`, `collider/polygon.rs`
+Pinned by `fanalor-scene`'s `collider/tests.rs`, `collider/polygon.rs`
 (hulled in any order, collinear and inner points dropped, eight enforced,
 `enclosing` covering a circle within 12 %, RON as a list, a file of no
 polygon an error) and `world_shape.rs` (a capsule's outline); physics'
@@ -5329,7 +5332,7 @@ upright view would; its own turn by default and its parents' with
 aspect), `batch/cull_tests.rs` and `light/tests.rs` (a view at 45° keeping
 a sprite and a light seen only because it is turned and leaving out one
 past its box; a pinned parallax layer centred on a turned screen),
-`camera/shots.rs` (a turned shot not snapped), `voltra-render`'s
+`camera/shots.rs` (a turned shot not snapped), `fanalor-render`'s
 `camera/turned_tests.rs` (matrix, pick and draw agree turned; the box at
 45°; upright unchanged to the bit) and the editor's `view/follow.rs` and
 `view/overlay.rs`; and `app::camera_rig` (following only while the game
@@ -5577,8 +5580,8 @@ it on landing.
 
 ### Navigation is a grid baked from colliders, in a crate of its own
 
-Stage 71. `voltra-nav` (above physics and scene, below core, re-exported as
-`voltra_core::nav`) bakes a `NavGrid` — cells over a rectangle, free or
+Stage 71. `fanalor-nav` (above physics and scene, below core, re-exported as
+`fanalor_core::nav`) bakes a `NavGrid` — cells over a rectangle, free or
 blocked — from the scene's static colliders, and finds paths through it.
 Godot's `AStarGrid2D`, Unity's 2D grid pathfinding packages.
 
@@ -5659,7 +5662,7 @@ type without a default registers).
 
 ### A headless session is the player without a window
 
-MCP M1b. `voltra_core::Headless` runs an `App` — built as a game builds it,
+MCP M1b. `fanalor_core::Headless` runs an `App` — built as a game builds it,
 registry and ticks included — with no window and no device: `open(app,
 scene)` loads a scene through the app's registry, `step(frames, delta)` runs
 `App::advance` and the end of the frame's input as the window would,
@@ -5701,7 +5704,7 @@ target and reads it back as RGBA (`Screenshot`, with `pixel`, `save_png`,
   is built the same. `acquire` answers `None` without a surface. `None` on a
   machine with no adapter: `ScreenshotError::NoDevice`, and a run without
   pictures carries on.
-- **`voltra_render::read_rgba8`** is the readback, out of the tests:
+- **`fanalor_render::read_rgba8`** is the readback, out of the tests:
   padded rows stepped over, BGRA swapped to RGBA, sRGB bytes as a screen
   shows them; a map that fails logs and answers black rather than panicking.
 - The device and the texture store are made on the first shot and reused;
@@ -5713,12 +5716,12 @@ target and reads it back as RGBA (`Screenshot`, with `pixel`, `save_png`,
   the stage 130 dogfood pass. The MCP `run_scene` lays its HUD out on the
   shot's size, or on the window its app is made with
   (`WindowConfig::default()`) when no shot is asked for: a player always
-  has a window to lay it out on (pinned by `voltra-mcp`'s `tools/run.rs`
+  has a window to lay it out on (pinned by `fanalor-mcp`'s `tools/run.rs`
   test).
 
 Pinned by `app/headless/tests.rs` (a red square in the middle of a 64×64
 shot through a camera, the clear colour at the corner, PNG bytes, a second
-shot at another size) and `voltra-render/tests/headless_renderer.rs` (a
+shot at another size) and `fanalor-render/tests/headless_renderer.rs` (a
 headless renderer with no surface clearing a target that reads back red).
 
 ### Logs are kept in a ring a run can read back
@@ -5744,7 +5747,7 @@ missing camera target's warning handed back by a session, once).
 
 ### The MCP server works on files, through the engine's own formats
 
-MCP M2a–b. `voltra-mcp` is a binary crate — `voltra-mcp
+MCP M2a–b. `fanalor-mcp` is a binary crate — `fanalor-mcp
 --project <dir> [--assets <dir>]` — serving MCP over stdio with `rmcp` 3.11
 (the official Rust SDK; `#[tool_router(router = …, vis = …)]` per group of
 tools, added together, and `#[tool_handler(router = self.tool_router)]`,
@@ -5789,7 +5792,7 @@ protocol's.
   game's own components are reached through a running editor built with
   them (M3), not by building the server against the game.
 
-Pinned by `voltra-mcp/tests/{discovery,scenes,run}.rs` — a real `rmcp` client
+Pinned by `fanalor-mcp/tests/{discovery,scenes,run}.rs` — a real `rmcp` client
 over an in-process pipe: the tool list, templates naming their fields,
 assets and scenes listed, a scene read as entities, a path out of the
 project refused; a scene made, filled from a template, renamed through a
@@ -5830,8 +5833,8 @@ selection and history together.
   egui's viewport commands have the same shape, and the window stays
   `App`'s.
 - **Pickers are the editor's own windows,** not native file dialogs: Open
-  lists every scene under the asset root (`voltra_assets::browse::find`,
-  also what `scenes_list` in `voltra-mcp` uses), Save As takes an asset
+  lists every scene under the asset root (`fanalor_assets::browse::find`,
+  also what `scenes_list` in `fanalor-mcp` uses), Save As takes an asset
   path. A path outside the asset root cannot be typed at all, and no
   platform dialog crate (GTK on Linux) joins the build — the shape Godot
   chose for the same reason.
@@ -5845,13 +5848,13 @@ new edit somewhere new), `document.rs`, `scene_file.rs` (scene paths),
 `main.rs` (the command line), `app/window_requests.rs` (a guarded close
 waiting for the UI, an unguarded one immediate, a guard with no UI not
 trapping), `browse/find.rs`, `bridge/edits/tests.rs` (unsaved changes
-kept unless dropped, clean again after undo) and `voltra-mcp/tests/editor.rs`.
+kept unless dropped, clean again after undo) and `fanalor-mcp/tests/editor.rs`.
 
 ### The profiler records scopes per thread, and summarises them as a tree
 
-Stage 73. `voltra-profile` (standard library only, at the bottom of the
+Stage 73. `fanalor-profile` (standard library only, at the bottom of the
 graph so any crate can time itself) records named scopes —
-`let _scope = voltra_profile::scope("solve");`, timed until dropped — and
+`let _scope = fanalor_profile::scope("solve");`, timed until dropped — and
 counters (`count("contacts", n)`), frame by frame, into a ring of the last
 600 frames. `Summary::of` turns a run of frames into the frame's time and a
 tree of scopes by path (`update/physics/step/solve`): calls per frame,
@@ -5879,7 +5882,7 @@ average and worst milliseconds, own time (outside nested scopes).
   `solve`, `settle`, asset reload; `draw`: ui, present or render) on the
   CPU, where `present` includes waiting for the display — and each render
   pass on the GPU (below).
-- **GPU time per pass** (stage 74). `voltra_render::GpuTimer` writes a
+- **GPU time per pass** (stage 74). `fanalor_render::GpuTimer` writes a
   timestamp into the encoder before and after each named pass
   (`CommandEncoder::write_timestamp`): every pass of the render graph by
   its name, plus `scene`, `normals`, `light layers`, `hud`, `overlay` and
@@ -5887,7 +5890,7 @@ average and worst milliseconds, own time (outside nested scopes).
   copied into one of eight readback buffers, mapped after the submit and
   read with a non-blocking poll when they land — a frame or a few later,
   since the GPU runs behind; nothing ever waits for it. Timings arrive in
-  the frame they land in (`voltra_profile::gpu`) and summarise per pass
+  the frame they land in (`fanalor_profile::gpu`) and summarise per pass
   (average, worst, samples). Timing needs `TIMESTAMP_QUERY` and
   `TIMESTAMP_QUERY_INSIDE_ENCODERS`, asked for when the adapter has both
   and never required; without them the timer times nothing. Encoder-level
@@ -5902,37 +5905,37 @@ average and worst milliseconds, own time (outside nested scopes).
   a child first seen in a later frame (the first physics step) after
   unrelated scopes.
 
-Pinned by `voltra-profile`'s tests (nesting and depths, the history cap,
+Pinned by `fanalor-profile`'s tests (nesting and depths, the history cap,
 threads kept apart, the tree with own time and calls, a late child under
 its parent), `app/headless/tests.rs` (a profiled session naming
 `update/physics/step/solve` and counting entities and contacts),
-`voltra-mcp/tests/run.rs` (a profiled run, and none unless asked) and
-`voltra-mcp/tests/editor.rs` (recording until the frames are there, and
+`fanalor-mcp/tests/run.rs` (a profiled run, and none unless asked) and
+`fanalor-mcp/tests/editor.rs` (recording until the frames are there, and
 left off as found).
 
 ### The engine builds for the web; every asset read goes through one funnel
 
-The first web stage. `cargo clippy -p voltra-player --target
+The first web stage. `cargo clippy -p fanalor-player --target
 wasm32-unknown-unknown` is clean and in CI; nothing native changed.
 
-- **`voltra_assets::fs`** is where asset bytes come from:
+- **`fanalor_assets::fs`** is where asset bytes come from:
   `read`/`read_to_string` answer from a pack [`mount`]ed in memory when one
   covers the path (a path inside a pack's root that the pack lacks is
   missing, not looked for on disk), and from the disk otherwise — natively;
   the web has none. Textures, atlases, fonts, clips
-  (`voltra_audio::decode_bytes`), scenes, prefabs, RON stores, the input
+  (`fanalor_audio::decode_bytes`), scenes, prefabs, RON stores, the input
   map, sorting layers and `build.ron` all read through it. A web build will
   fetch one pack before the game starts; a native test mounts one to test
   that path without a browser.
-- **`MaybeSend` / `MaybeSync`** (`voltra-jobs`): `Send`/`Sync` natively,
+- **`MaybeSend` / `MaybeSync`** (`fanalor-jobs`): `Send`/`Sync` natively,
   nothing on the web, where a job runs where it is spawned and GPU handles
   are not `Sync` — wgpu's `WasmNotSendSync`, for the same reason.
   `TextureSizes` is `MaybeSync`.
 - **`web-time`** stands in for `std::time::Instant`, which panics on
-  `wasm32-unknown-unknown`, in `voltra-core::time` and `voltra-profile`;
+  `wasm32-unknown-unknown`, in `fanalor-core::time` and `fanalor-profile`;
   it is a web-only dependency, so native builds keep `std`'s.
 - **`egui-winit` without its defaults** at the workspace, turned back on
-  natively by `voltra-core`: the web build leaves out the native clipboard
+  natively by `fanalor-core`: the web build leaves out the native clipboard
   (`arboard`), which does not build there.
 - **`uuid`'s `js` feature** on the web: ids need randomness, and the
   browser's crypto is the source there.
@@ -5944,9 +5947,9 @@ rest, gone when unmounted) and the `wasm32` CI job.
 
 The second web stage. The player builds for `wasm32-unknown-unknown`,
 fetches its game, and draws the sandbox on WebGPU and on WebGL2;
-`crates/voltra-player/web/test/first-frame.mjs` (Playwright) checks both.
+`crates/fanalor-player/web/test/first-frame.mjs` (Playwright) checks both.
 
-- **The game is one pack** (`voltra_assets::pack`, written by `cargo xtask
+- **The game is one pack** (`fanalor_assets::pack`, written by `cargo xtask
   pack`): the native build folder without the executable — the shipped
   `build.ron` and `assets/…` — as `"VPAK"`, a version, and length-prefixed
   paths and bytes. Godot's `.pck` and Unity's WebGL `.data` have the same
@@ -5954,7 +5957,7 @@ fetches its game, and draws the sandbox on WebGPU and on WebGL2;
   compression (the server gzips). `decode` trusts nothing — every length is
   checked against what is left before allocating, paths must stay inside
   the pack, duplicates and trailing bytes are refused. The web player mounts
-  it at `/game` (`voltra_assets::pack::PACK_ROOT`), where a native build's
+  it at `/game` (`fanalor_assets::pack::PACK_ROOT`), where a native build's
   executable would sit, and `launch::resolve` reads the manifest from there
   exactly as natively — so the launch rules have one implementation.
 - **The renderer is awaited** (`GpuContext::new_async`, `Renderer::new_async`;
@@ -5999,15 +6002,15 @@ fetches its game, and draws the sandbox on WebGPU and on WebGL2;
 
 The third web stage. The platformer example runs in a browser, is
 walked by the keyboard and makes its coin's sound;
-`crates/voltra-player/web/test/play.mjs` checks it on WebGPU and WebGL2.
+`crates/fanalor-player/web/test/play.mjs` checks it on WebGPU and WebGL2.
 
-- **`voltra_core::when_assets_ready(start)`** is how a game with its own
+- **`fanalor_core::when_assets_ready(start)`** is how a game with its own
   `main` starts on both targets: at once natively; on the web after
   `game.pak` beside the page is fetched and mounted at
-  `voltra_assets::pack::PACK_ROOT`. Its error, or the fetch's, is logged and
-  shown in the page's `#voltra-status`. The player's web entry uses it too,
+  `fanalor_assets::pack::PACK_ROOT`. Its error, or the fetch's, is logged and
+  shown in the page's `#fanalor-status`. The player's web entry uses it too,
   so the fetch has one implementation. On the web
-  `voltra_assets::default_root()` is the pack's asset folder (`/game/assets`,
+  `fanalor_assets::default_root()` is the pack's asset folder (`/game/assets`,
   `PACK_ASSETS`) — a pack's layout is fixed, so a game needs no root of its
   own. `cargo xtask pack` packs a game build like a scene build, and the page
   imports `game.js` (`wasm-bindgen --out-name game`) whichever binary it is.
@@ -6064,9 +6067,9 @@ The last web stage; how to use it is [WEB.md](WEB.md).
 ### A running editor is driven through a bridge, not by speaking MCP
 
 MCP M3. The editor, started with `--bridge [port]`, listens on
-`127.0.0.1` (port 47810 unless given) for `voltra-bridge` commands — one
+`127.0.0.1` (port 47810 unless given) for `fanalor-bridge` commands — one
 JSON object per line, a `Request { id, command }` in and a
-`Response { id, ok, error }` out. `voltra-mcp`'s `editor_*` tools are its
+`Response { id, ok, error }` out. `fanalor-mcp`'s `editor_*` tools are its
 client. Without the flag nothing is opened.
 
 - **Split as the established bridges split.** The Unity and Godot MCP
@@ -6082,7 +6085,7 @@ client. Without the flag nothing is opened.
   has watched, before any panel draws — and answers each request with what
   it did. A client's requests land one at a time, in order.
 - **An AI edit is a person's edit.** Spawn, delete, reparent, rename and
-  component set/remove go through `voltra_scene::edit` — the same
+  component set/remove go through `fanalor_scene::edit` — the same
   operations the file tools use — wrapped in `History::begin` /
   `commit_including`, one entry per call, labelled `AI: spawn`, `AI: set
   component`…: Ctrl+Z takes it back, and the Edit menu says what it would
@@ -6091,7 +6094,7 @@ client. Without the flag nothing is opened.
 - **Play through the toolbar's paths.** `play`, `pause`, `step` (pauses
   first; 1–600 fixed steps) and `stop` (the authored scene back) call what
   the toolbar calls. Input while playing holds an action for N frames
-  (`voltra_core::input::HeldActions`, ticked in `App::update` and shared
+  (`fanalor_core::input::HeldActions`, ticked in `App::update` and shared
   with `Headless` through `drive_action`), as a player would press it.
 - **Seeing is the viewport as drawn.** `UiFrame::capture_viewport` reads
   back the graded viewport target — the scene lit and post-processed, no
@@ -6104,20 +6107,20 @@ client. Without the flag nothing is opened.
 - **Local only.** Bound to loopback, and each peer is checked to be
   loopback all the same.
 
-Pinned by `voltra-bridge`'s `client.rs` and `protocol.rs` tests (a request
+Pinned by `fanalor-bridge`'s `client.rs` and `protocol.rs` tests (a request
 queued for the frame and its answer carried back, no editor listening an
 error, every command reading back from its line),
-`voltra-core/src/input/drive.rs` (an action held its frames then let go,
+`fanalor-core/src/input/drive.rs` (an action held its frames then let go,
 held again restarting the count) and
-`voltra-editor/src/bridge/edits/tests.rs` (a spawn and a component set by
+`fanalor-editor/src/bridge/edits/tests.rs` (a spawn and a component set by
 name path each one entry that undo restores; a refused edit records
-nothing) and `voltra-mcp/tests/editor.rs` (tools reach a stand-in editor
+nothing) and `fanalor-mcp/tests/editor.rs` (tools reach a stand-in editor
 and carry its answers, the screenshot as an image block; no editor is an
 answer naming the flag).
 
 ### The game is a crate the editor loads; its stamp decides whether it may
 
-Stage 76. A game is a crate exposing one value through `voltra_core::Game`:
+Stage 76. A game is a crate exposing one value through `fanalor_core::Game`:
 `register` names its components, `start` comes before its first turn,
 `update` and `fixed_update` are the two turns `with_update` and
 `with_fixed_update` already gave closures. Its own binary links it and
@@ -6133,14 +6136,14 @@ shipped build links it statically. `games/platformer` is the first: a
   file authored like any other. In the editor the scene is whatever the
   author made, and Play runs the game on it — the shape Unity's
   `MonoBehaviour`s and Godot's scripts have.
-- **Two symbols** (`voltra_core::export_game!`): `voltra_game_stamp`, a C
-  function answering a `#[repr(C)]` `Stamp`, and `voltra_game_new`, a Rust
+- **Two symbols** (`fanalor_core::export_game!`): `fanalor_game_stamp`, a C
+  function answering a `#[repr(C)]` `Stamp`, and `fanalor_game_new`, a Rust
   function answering a `Box<dyn Game>` — called only once the stamp
   matches. Rust has no stable ABI, and the world is keyed by `TypeId`,
   which hashes the compiler, the crate metadata and every feature in: a
   library whose `Transform` has another `TypeId` would find no transforms,
   silently. So the stamp carries the plugin protocol's version, `rustc -V`
-  (a build script of `voltra-core`), the engine version, the profile, and a
+  (a build script of `fanalor-core`), the engine version, the profile, and a
   fingerprint of the `TypeId`s and layouts of the types a game shares with
   its host; `Stamp::check` names the first that differs — the compiler
   before the types it changes. A `TypeId` moves with the crate's metadata,
@@ -6154,7 +6157,7 @@ shipped build links it statically. `games/platformer` is the first: a
   `Tilemap`. A component a new game reads joins the list; a change that
   keeps a type's size (a field retyped to one as large) still passes, which
   is why the editor and the game are built in one command. In practice: build the editor and the game
-  in **one** `cargo build -p voltra-editor -p <game>`, so features unify.
+  in **one** `cargo build -p fanalor-editor -p <game>`, so features unify.
   Each half otherwise carries its own copy of the engine, and that is
   sound exactly when the types are the same: `tests/plugin.rs` loads the
   library cargo built for the test run (which is why the crate has no
@@ -6191,7 +6194,7 @@ shipped build links it statically. `games/platformer` is the first: a
   over their unsaved edits. A read is now no change (`tests/watch.rs`).
 
 Not yet, and why: **the profiler inside a game** — the library's
-`voltra-profile` is its own copy, so its scopes are not in the editor's
+`fanalor-profile` is its own copy, so its scopes are not in the editor's
 profile; **a game's threads** — none may outlive its library, and nothing
 here starts any.
 
@@ -6204,12 +6207,12 @@ together, which the stamp already requires, at the price of shipping the
 toolchain's `libstd` beside the editor; **trusting a version string** —
 two builds of one version with different features are different types.
 
-Pinned by `voltra-core`'s `game.rs` (a game registers and starts before its
+Pinned by `fanalor-core`'s `game.rs` (a game registers and starts before its
 first turn; hooks before the game; a Step steps it), `game/stamp.rs` (each
 difference named, the compiler first), `game/plugin.rs` (a record crosses
 as its level, target and text), `game/library.rs` (a missing library says
 build it; a file that is no library is refused and leaves no copy),
-`voltra-ecs`'s `clear`, the editor's `game/project.rs`, `game/rebuild.rs`
+`fanalor-ecs`'s `clear`, the editor's `game/project.rs`, `game/rebuild.rs`
 (a game component unknown and back; a scene the game cannot read left as
 it was) and `inspector/game_components.rs`, and `games/platformer`'s
 `tests/level.rs` and `tests/plugin.rs`. Checked by hand: the editor under
@@ -6219,7 +6222,7 @@ through the bridge, Play, walked right — `Coins 5 / 15` — and Stop.
 ### A changed game is rebuilt and swapped in mid-play, through the registries
 
 Stage 77. The editor watches the game crate named by the manifest
-(`voltra_core::game::watch`, found with `cargo metadata`), and a change to
+(`fanalor_core::game::watch`, found with `cargo metadata`), and a change to
 a `.rs` file or the manifest — not under `target`, and not a read, which
 inotify reports too — queues a build. The build runs off the frame
 (`game::builder`, cargo's stderr read on its own thread); the old code keeps
@@ -6241,7 +6244,7 @@ one more, so the last edit is the one built.
   { taken, total }`, which a save, a play snapshot and a reload all carry;
   `start` sets the total only on a counter that has none.
 - **Built with the editor.** The build is `cargo build -p <game>` plus
-  `-p voltra-editor` when the editor is in the game's workspace, with the
+  `-p fanalor-editor` when the editor is in the game's workspace, with the
   editor's profile: every dependency then resolves the features the
   running editor was built with, or the stamp would refuse the result.
   When only the game changed, cargo relinks nothing of the editor; an
@@ -6402,7 +6405,7 @@ pad.
   this frame's `clicked`, `changed` and `submitted`.
   `update(world, layout, fonts, &UiInput)` takes the pointer (with the
   wheel and Shift), the navigation and the typing; it stays a pure
-  function in `voltra-scene`. A control is a `UiButton` (a toggle is one),
+  function in `fanalor-scene`. A control is a `UiButton` (a toggle is one),
   a `UiSlider` or a `UiTextField`; one with nothing drawn still takes the
   pointer — an invisible hit area — and a click on a child reaches the
   control above it.
@@ -6470,7 +6473,7 @@ the caret), `slider.rs`, `scroll.rs`, `layout/tests.rs` (a scroll moving
 and masking, nested masks, a stack inside a scroll), `mesh/clip.rs`,
 `mesh/tests.rs` (the caret after the text, the selection under it, a long
 text scrolled and cut to its box, the faint placeholder), core's
-`input/typing.rs`, and `voltra-core/tests/ui_options.rs`: the options
+`input/typing.rs`, and `fanalor-core/tests/ui_options.rs`: the options
 screen by the mouse (slider pressed and dragged, toggle by its label,
 the field clicked and typed in, the list wheeled and a row clicked), by
 the keyboard (arrows and Enter through the default map, typing, the list
@@ -6483,7 +6486,7 @@ Backspace, Shift+Home, the toggle, the slider and the wheel.
 Stage 81. A dialogue box whose words wrap to it, in the player's
 language, switched while the game runs.
 
-- **Wrapping is the layout's** (`voltra_assets::fonts::layout`, with a
+- **Wrapping is the layout's** (`fanalor_assets::fonts::layout`, with a
   `Wrap { max_width, line_spacing }` in pixels): greedy, as Godot's and
   Unity's are — as many words as fit, a break at the last space before
   the one that does not, the spaces at the break dropped; a word wider
@@ -6495,7 +6498,7 @@ language, switched while the game runs.
   width caps the wrap, so a large `max_width` means "wrap to the rect", as
   Godot's `autowrap` on a `Label`. A text field never wraps: one line.
 - **`Text::key`**: a string-table key, Godot's auto-translate and Unity's
-  localized string. The **`Locale`** (`voltra-scene`) holds the current
+  localized string. The **`Locale`** (`fanalor-scene`) holds the current
   language and its table, `locale/<language>.ron`
   (`(version: 1, strings: {key: string})` — version 2 adds `fonts`, stage
   91 — read through the asset funnel,
@@ -6526,7 +6529,7 @@ unchanged; line spacing; bad widths wrap nothing), `locale/tests.rs`
 (keys in the current language, a missing string and a missing table
 showing keys, keyed texts following the language and plain ones not, a
 saved table read again, a newer table refused) and
-`voltra-core/tests/dialogue.rs`: a dialogue box wrapped to 240 points,
+`fanalor-core/tests/dialogue.rs`: a dialogue box wrapped to 240 points,
 clicked from English to Spanish by a button the game's tick answers —
 the line re-wrapped within the box, a speaker name missing in Spanish
 showing its key — and back from code.
@@ -6537,7 +6540,7 @@ Stage 82. A game moving a property to a value over time, or waiting for a
 moment, from code — what a door sliding open or a power-up wearing off
 needs, without authoring a clip.
 
-- **`Tweens`** (`voltra-scene`): `tick.tween(entity, property, to,
+- **`Tweens`** (`fanalor-scene`): `tick.tween(entity, property, to,
   seconds, ease)` over the `keyframes::Property` list clips already
   animate, with their `Ease`s — one code path writes a property for both.
   `tweens.then(previous, …)` chains a tween to start when another
@@ -6569,7 +6572,7 @@ entity's tween and its chain stopped, not finished; a newer tween taking
 a property over and leaving others; cancel; a wrong-kind value refused
 with its chain still running; a missing component dropped), `timer.rs`
 (once; repeating with a long frame counted; owners; a zero period
-bounded) and `voltra-core/tests/tweens.rs`: a tick fading a sprite out
+bounded) and `fanalor-core/tests/tweens.rs`: a tick fading a sprite out
 while moving it right, then up in a chained tween, a timer at 0.75 s
 despawning a second entity mid-shrink — its tween stopped and its own
 timer never firing — and a repeating beat, all on the frames they are
@@ -6585,7 +6588,7 @@ second sprite pass.
   "materials/x.wgsl", uniforms: {"flash": Float(0.0), "tint":
   Color((1, 1, 1, 1))})` — naming a WGSL file that defines `fn
   fragment(in: Fragment) -> vec4<f32>`. The engine composes the whole
-  shader around it (`voltra_render::material::compose`): the sprite
+  shader around it (`fanalor_render::material::compose`): the sprite
   pipeline's camera (group 0) and texture (group 1, `albedo`,
   `albedo_sampler`), its vertex stage, `Fragment` (position, tint, UV),
   `sprite_color(in)` — what the plain shader would draw — and `struct
@@ -6626,13 +6629,13 @@ shader per material would make every material a batch of its own;
 Pinned by `material/uniforms.rs` (layout order and alignment; overrides
 of the right kind; too many or badly named uniforms refused),
 `material/compose.rs` (a material composes valid; a broken one says what
-and where), voltra-assets' `materials/tests.rs` (loaded, composed, laid
+and where), fanalor-assets' `materials/tests.rs` (loaded, composed, laid
 out; a broken shader a handle with an error; the shader's edit reloads
 the material naming it), `batch/material_tests.rs` (runs split only
 where a material or its values change; no store, no materials, batched
-as before), `voltra-core/tests/materials.rs` (the shipped hit flash and
+as before), `fanalor-core/tests/materials.rs` (the shipped hit flash and
 outline drawn through the engine's own frame, natively) and
-`crates/voltra-player/web/test/materials.mjs` (the same scene, built
+`crates/fanalor-player/web/test/materials.mjs` (the same scene, built
 with `dist --web`, on WebGPU and WebGL2, in CI).
 
 ### Several cameras draw a frame; one can draw into a texture
@@ -6685,7 +6688,7 @@ and an upscaled target can come later as a camera option.
 Pinned by `camera/shots.rs` (several full-screen cameras draw only the
 highest; split halves both drawn, a texture camera first; unresolved and
 inactive left out; pixel-perfect edges on whole pixels),
-`camera/viewport.rs`, and `voltra-core/tests/cameras.rs`: a split screen
+`camera/viewport.rs`, and `fanalor-core/tests/cameras.rs`: a split screen
 — red on the left only, blue on the right only — with a minimap drawn
 into a render texture and shown by a HUD image, both blocks in it; and a
 pixel-perfect camera off the pixel grid whose every pixel over a 4 × 4
@@ -6725,7 +6728,7 @@ Pinned by `snap.rs` (a move on the grid; off and Ctrl; turns and scales
 on steps; a sparse grid however far out), `console.rs` (levels and text
 filters), `project_settings.rs` (saved and read back; a file the engine
 would not read refused and not written; `build.ron` beside the assets)
-and `voltra-editor/tests/bridge.rs`: the editor launched on a scratch
+and `fanalor-editor/tests/bridge.rs`: the editor launched on a scratch
 project under Xvfb and driven through its bridge — a snapped move and
 turn and an unsnapped one, a missing texture's warning in the Console at
 warn and not at error, a bad layers file refused and a good one saved
@@ -6762,7 +6765,7 @@ frame; an unknown finger ignored), the touch bindings in `input/tests.rs`
 (a slide's strength by how far, through the dead zone; a finger down
 elsewhere drives nothing; a hold presses; read from a file),
 `app/ui_input.rs` (a finger is the pointer, a tap a click) and
-`crates/voltra-player/web/test/touch.mjs`: the platformer built for the
+`crates/fanalor-player/web/test/touch.mjs`: the platformer built for the
 web on a touch screen, a finger held and slid right on its stick through
 Chromium's touch input, and the walker walking right — on WebGPU and
 WebGL2, in CI.
@@ -6806,7 +6809,7 @@ Stage 88. A player's rebound keys survive a restart on every platform, the
 web included: before, `ActionMap::save` wrote through `std::fs`, which a
 browser does not have, while `Saves` already reached `localStorage`.
 
-- **One storage seam** (`voltra-core/src/storage.rs`, with `native.rs` and
+- **One storage seam** (`fanalor-core/src/storage.rs`, with `native.rs` and
   `web.rs` moved there from `saves/`): write whole (a temporary and a
   rename; one `localStorage` set), size, read, remove, list — by full
   path, so the folder rules stay in `saves::dir`. Three callers: save
@@ -6817,7 +6820,7 @@ browser does not have, while `Saves` already reached `localStorage`.
   `read_text` / `remove_file` / `save_file::<T>` / `load_file::<T>`, under
   the slot rules made for a file name — `[A-Za-z0-9._-]`, no leading dot,
   at most 96 bytes, reads bounded at 16 MiB. One folder for everything a
-  player owns, so `VOLTRA_SAVE_DIR` moves all of it; a file not named
+  player owns, so `FANALOR_SAVE_DIR` moves all of it; a file not named
   `*.save.ron` is never listed as a slot.
 - **Only what changed is kept** — Unity's binding overrides
   (`SaveBindingOverridesAsJson`), not Godot's whole `InputMap`: the App
@@ -6845,14 +6848,14 @@ round trip; names that would leave the folder refused), `input/player.rs`
 through a temporary user folder; a broken file an error),
 `app/tick_controls.rs` (a key rebound and saved in one headless session
 drives jump in the next, and the old key does not; a reset saved leaves no
-file) and `crates/voltra-player/web/test/rebind.mjs`: the platformer built
+file) and `crates/fanalor-player/web/test/rebind.mjs`: the platformer built
 for the web, jump rebound to J, the key read back from `localStorage`, the
 page reloaded, and J jumps the walker while Space does not — on WebGPU and
 WebGL2, in CI.
 
 ### A game's window requests are carried out between frames
 
-Stage 89. `tick.window` (`voltra-core/src/window/game_window.rs`,
+Stage 89. `tick.window` (`fanalor-core/src/window/game_window.rs`,
 `GameWindow`): how the window fills the screen (`Fullscreen::Windowed`,
 `Borderless`, `Exclusive(VideoMode)`), its inner size, vsync, and the
 monitors with their modes (`monitors()`, `monitor()`, `modes()`,
@@ -6880,7 +6883,7 @@ a game can list, compare and save.
   monitor's mode that matches exactly, else the size at its highest
   refresh, else borderless (with a warning) — Wayland has none, nor the
   web. A zero size is refused.
-- **Vsync is the surface's present mode**, in `voltra-render`
+- **Vsync is the surface's present mode**, in `fanalor-render`
   (`GpuContext::set_vsync` / `Renderer::set_vsync`, reconfiguring the
   surface): on is `Fifo`, which every surface has and which a context now
   starts with (before, the default config took the adapter's first listed
@@ -6910,15 +6913,15 @@ applied on leaving; a size and vsync; a zero size refused; a page takes
 only fullscreen; the editor drops them), `app/window_seam.rs` (every request
 from a tick reaching the fake window between frames, each frame reading
 what the last asked; the editor's window untouched),
-`voltra-render/tests/headless_vsync.rs` (vsync on from the start, off and
+`fanalor-render/tests/headless_vsync.rs` (vsync on from the start, off and
 on by asking), the platformer's `tests/level.rs` (F11 headless) and
-`crates/voltra-player/web/test/fullscreen.mjs`: the platformer built for the
+`crates/fanalor-player/web/test/fullscreen.mjs`: the platformer built for the
 web, its Fullscreen button clicked, the canvas the page's fullscreen
 element, clicked again and it is not — on WebGPU and WebGL2, in CI.
 
 ### The options screen is a prefab the engine's code fills by name
 
-Stage 90. `assets/prefabs/options.prefab.ron` and `voltra_core::options`:
+Stage 90. `assets/prefabs/options.prefab.ron` and `fanalor_core::options`:
 a display row (windowed, fullscreen, exclusive where the monitor has
 modes), a resolution slider, a vsync toggle, one volume slider per bus,
 a scrolling list with one row per action to rebind, Reset controls and
@@ -7019,7 +7022,7 @@ stereo). The ring is single-producer single-consumer over `AtomicU32` slots,
 no `unsafe`, no lock, nothing allocated after it is made; the voice's
 `StreamReader` keeps the two frames it interpolates between and pulls the
 next as the cursor crosses one. The device callback only copies out of it.
-Natively a `voltra-stream` thread (`Streamer`) tops every ring up every
+Natively a `fanalor-stream` thread (`Streamer`) tops every ring up every
 5 ms, asleep on a channel when nothing streams. `wasm32-unknown-unknown`
 has no threads, so there the same `Pump` runs from `Audio::end_frame` once
 a frame — the second of buffer covers a slow frame many times over. A
@@ -7113,7 +7116,7 @@ effect, Param::Cutoff, 4000.0, over)` slides the effect at that index
 (`Command::SetBusParam`, a `Ramp` per parameter; a duck's numbers move
 along its own attack and release). It answers `false` for an effect or a
 parameter that is not there, so a typo is told. `set_bus_effects` replaces
-a chain; `voltra_core::effect` re-exports the types for a game.
+a chain; `fanalor_core::effect` re-exports the types for a game.
 
 **Where bus config lives: `default.buses.ron`**, a new project file
 beside `default.layers.ron` (version 1), Godot's `default_bus_layout.tres`
@@ -7156,7 +7159,7 @@ conventional file, a broken one changing nothing, a reload, the shipped
 file reads) and `project_settings.rs` (saved, refused when it would not mix).
 ### The network is a polled datagram transport, written in-house
 
-Stage 111. A new crate, `voltra-net`, owns every socket a game plays over.
+Stage 111. A new crate, `fanalor-net`, owns every socket a game plays over.
 One trait, `Transport`, moves datagrams of at most `MAX_DATAGRAM` (1200)
 bytes: `update(now)` once a tick for the I/O that is neither a send nor a
 receive (accepting, handshakes, flushes, releasing delayed datagrams),
@@ -7211,10 +7214,10 @@ and the handshake would be ours, and what is left — channels, acks,
 fragmentation — is the part whose bounds on untrusted input we most want
 to own and test (stage 112). CLAUDE.md's rule against framework crates
 points the same way. `tungstenite` stays: it is a leaf (a protocol over any
-`Read + Write`), and only `voltra-net` may name it, as only `voltra-core`
+`Read + Write`), and only `fanalor-net` may name it, as only `fanalor-core`
 names `winit`.
 
-Pinned by `voltra-net/tests/udp.rs` (a client and server exchange
+Pinned by `fanalor-net/tests/udp.rs` (a client and server exchange
 datagrams; a datagram one byte over the limit, sent raw, is dropped and the
 next one arrives whole), `tests/websocket.rs` (an exchange; a closed client
 reported and then unreachable; a hand-made client's over-long frame ending
@@ -7222,13 +7225,13 @@ its stream with nothing taken; a connection that never shakes hands timed
 out while a real client still gets in), the unit tests of `memory.rs`,
 `conditions.rs` (latency held to the millisecond, loss near its share and
 counted, jitter reordering, duplicates, a seed replaying) and `multi.rs`,
-and `crates/voltra-player/web/test/net.mjs` in CI's web job: the wasm
+and `crates/fanalor-player/web/test/net.mjs` in CI's web job: the wasm
 `examples/web_probe.rs` in Chromium opens a `BrowserWebSocket` to the native
 `examples/echo_server.rs` and gets its datagram back.
 
 ### A connection is a stateless handshake, packet acks and per-channel windows
 
-Stage 112. `voltra_net::Endpoint` is a server or a client over any
+Stage 112. `fanalor_net::Endpoint` is a server or a client over any
 `Transport`: one type for both roles, because after the handshake both ends
 are the same — peers, messages on channels, events — as Godot's
 `MultiplayerPeer` and Unity's `NetworkDriver` are one type. Polled:
@@ -7288,7 +7291,7 @@ server gave it (what replication will name an owner by).
 - **Typed messages**: `encode(&value)` / `Message::decode::<T>()` (and
   `Endpoint::send_message`) are serde over `postcard` — varints, no field
   names. A message is one value; trailing bytes are an error.
-- **`tick.net`** in `voltra-core` (`app/tick_net.rs`, type `Net`): `host`,
+- **`tick.net`** in `fanalor-core` (`app/tick_net.rs`, type `Net`): `host`,
   `join`, `start(endpoint)` (the seam for a hand-built one), `stop`,
   `peers`, `send`, `send_message`, `broadcast`, `received`,
   `take_received`, `events`, `kick`, `disconnect`, `stats`, and
@@ -7299,9 +7302,9 @@ server gave it (what replication will name an owner by).
   frame, like collision events in the per-frame hook; `take_received`
   hands each message out once for a fixed tick that runs twice. A session
   `stop`ped is kept one more frame so the game hears its own goodbye.
-  `voltra_core::net` re-exports the crate.
+  `fanalor_core::net` re-exports the crate.
 
-Pinned by `voltra-net/tests/connections.rs`, over the memory network with
+Pinned by `fanalor-net/tests/connections.rs`, over the memory network with
 20 % loss, 30–70 ms latency (jitter reorders) and 5 % duplication: 1500
 messages up to five fragments long each way, every one delivered exactly
 once and the ordered ones in order, with resends counted; a sequenced
@@ -7315,7 +7318,7 @@ while an honest one carries on. `tests/sockets.rs`: one server on UDP and
 WebSockets at once, a client on each, a message each way. Unit tests of
 `acks.rs`, `channel/` (send, receive, assembly), `packet.rs` (every packet
 round-trips; padding; 50 000 random packets) and `message.rs` (10 000
-random byte strings decoded). `voltra-core/tests/net.rs`: two headless
+random byte strings decoded). `fanalor-core/tests/net.rs`: two headless
 games, one hosting and one joining over a lossy link, talking through
 their ticks. The web probe of stage 111 now runs the whole handshake from
 the browser and echoes a fragmented message.
@@ -7324,10 +7327,10 @@ the browser and echoes a fragmented message.
 
 Stage 113. Two ways to host, one session type underneath.
 
-- **Host and join from a game**: `voltra_net::host(&HostOptions)` opens a
+- **Host and join from a game**: `fanalor_net::host(&HostOptions)` opens a
   UDP socket for native players and a WebSocket listener for browser ones
   (`MultiTransport`; either may be `None`, port `0` picks a free one) and
-  hosts on both; `voltra_net::join("udp://host:port" | "ws://host:port")`
+  hosts on both; `fanalor_net::join("udp://host:port" | "ws://host:port")`
   makes the transport the address names (in a browser, `ws://`/`wss://`
   through `BrowserWebSocket`; hosting there is `SessionError::Unsupported`).
   `tick.net.host(&options)` and `tick.net.join(address, config)` are the
@@ -7342,7 +7345,7 @@ Stage 113. Two ways to host, one session type underneath.
   callback for the host's own client for the same reason; Godot's
   `peer_connected` is not emitted for the host, which a Godot game then
   spawns by hand. `players()` lists the host first, then clients.
-- **Dedicated server** (`voltra-server`, a library and a binary): `Server`
+- **Dedicated server** (`fanalor-server`, a library and a binary): `Server`
   wraps stage M1's `Headless` — the game minus its window — hosts it, and
   steps it one frame per tick at a fixed rate (`ServerOptions::tick_rate`,
   60 by default, the physics step's); each tick is the network received,
@@ -7351,26 +7354,26 @@ Stage 113. Two ways to host, one session type underneath.
   stall rather than bursting every client with a second's worth. Joins and
   leaves are logged and in `Server::events`; `kick`, `clients`,
   `addresses`, `shut_down` (every client told `Shutdown`). The binary runs
-  a scene with no game code — `voltra-server [SCENE] --asset-root DIR
+  a scene with no game code — `fanalor-server [SCENE] --asset-root DIR
   --udp PORT|off --ws PORT|off --tick HZ --max-clients N --protocol N
   --seconds N --port-file FILE`; a game with its own server logic builds
   its own binary on `Server::open(game_app, scene, options)`, as it builds
   its player, and its ticks run there unchanged (Unreal's dedicated server
   target and Godot's headless export are the same idea).
 
-Pinned by `voltra-server/tests/session.rs`: a server on UDP and WebSockets,
+Pinned by `fanalor-server/tests/session.rs`: a server on UDP and WebSockets,
 a client joining by `udp://` and one by `ws://` (as a browser would); both
 joins seen, one client leaving (`Closed` at the server, `Left` at the
 client) and the other kicked (`Kicked` at both); and the binary itself
 started on `sandbox.ron` with its ports written to a file and a client
-joining it. `voltra-core/tests/net.rs`: a listen server's own player
+joining it. `fanalor-core/tests/net.rs`: a listen server's own player
 joining first, a client by address after it, `players()` listing both,
 and `stop` ending them with the client told `Shutdown`. Unit tests of
-`Pacer` and the binary's arguments. `voltra-net/src/session.rs`: server
+`Pacer` and the binary's arguments. `fanalor-net/src/session.rs`: server
 addresses parsed by scheme.
 ### A folder packs into one sheet; a region keeps its index by its name
 
-Stage 95. `voltra_assets::packer`, run by `cargo xtask pack-atlas <folder>`
+Stage 95. `fanalor_assets::packer`, run by `cargo xtask pack-atlas <folder>`
 and by the editor (the asset browser's "Pack into atlas" on a folder, and
 the bridge's `PackAtlas`): every PNG under a folder, at any depth, into one
 sheet and the `.atlas.ron` that cuts it — `sprites/hero/` to
@@ -7427,7 +7430,7 @@ file's slot; the sheet inside its own folder is not re-packed; an
 unreadable previous atlas left alone), `atlas/tests.rs` (version 1 reads;
 names, trims and pivots round-trip), `sprite/quad.rs` (a trimmed frame
 where it was; a pivot on the origin; mirrored about it) and
-`voltra-scene/tests/headless_packed_atlas.rs`: the sample sprites and a
+`fanalor-scene/tests/headless_packed_atlas.rs`: the sample sprites and a
 bordered badge packed trimmed and drawn through the sprite batch beside
 the loose files, one texel to a pixel — every pixel identical, with nearest
 and with linear filtering.
@@ -7472,7 +7475,7 @@ Pinned by `atlas_doc/tests.rs` (a sheet opens empty beside its atlas; a
 grid slicing names its cells; every edit one undo entry, redo puts it back;
 a change made in place is one entry once settled; duplicate names and
 off-sheet regions refused; a saved atlas opens as it was), `slice.rs`,
-`canvas.rs`, `preview.rs`, and `voltra-editor/tests/authoring.rs`: the
+`canvas.rs`, `preview.rs`, and `fanalor-editor/tests/authoring.rs`: the
 editor launched under Xvfb, a folder packed through the bridge, the coin
 sheet sliced by 16, a region renamed, a pivot set, undone and redone, a
 duplicate name refused, the file saved and compared byte for byte with the
@@ -7524,7 +7527,7 @@ and horizontal flags), `fill.rs`, `palette.rs`, `paint/tests.rs` (a 3×2
 stamp; a rectangle of a pattern; the bucket inside walls only; the bucket
 with a terrain auto-tiled; the eyedropper picks and paints nothing),
 `tilemap/mesh_tests.rs` (a turned tile's UVs) and the bridge test in
-`voltra-editor/tests/authoring.rs`: a 3×2 block picked off the palette and
+`fanalor-editor/tests/authoring.rs`: a 3×2 block picked off the palette and
 stamped, undone in one step and redone; a ring drawn in one stroke and
 its inside filled, the ring and the outside left; the eyedropper picking
 a tile and adding no undo entry; a picked tile turned and painted turned.
@@ -7571,7 +7574,7 @@ Pinned by `tile_data.rs` (a mirrored slope, a turned half tile, values
 read as RON literals), `colliders_tests.rs` (a slope a polygon beside the
 merged full run, empty nothing; a shape change rebuilds; values by cell),
 `query.rs`, the platformer's `ladder.rs`, and
-`voltra-physics/tests/tile_slopes.rs`: a `CharacterBody2D` walked up a
+`fanalor-physics/tests/tile_slopes.rs`: a `CharacterBody2D` walked up a
 gentle slope of two tiles onto a platform, and up the same slope mirrored.
 
 ### A prefab is edited on its own while the scene waits; search is Unity's `t:`
@@ -7662,7 +7665,7 @@ reaching the scene, an override kept; a prefab dropped into itself found
 before saving; a broken prefab leaving the scene to come back), `search`
 tests (words and types, the parents kept, `t:` narrowing, kinds and their
 aliases across folders), `History::skip_frame`'s test, the registry's
-`has`, and `voltra-editor/tests/prefab_mode.rs`: the editor under Xvfb, a
+`has`, and `fanalor-editor/tests/prefab_mode.rs`: the editor under Xvfb, a
 level of two coin instances (one overriding its colour) searched by name
 and by component, the assets by name and kind; the coin opened from an
 instance, edited, undone, redone, given a child, refused a Save As and a
@@ -7678,7 +7681,7 @@ signs and builds conjuncts, `ffi` is one ligature — before this every
 character was one `fontdue` glyph, placed by kerning alone, from one font
 with one fallback (the default face for a file that would not parse).
 
-- **A layout is the HarfBuzz pipeline, in `voltra_assets::fonts`.** Per
+- **A layout is the HarfBuzz pipeline, in `fanalor_assets::fonts`.** Per
   paragraph (split at `\n`): bidi levels (`unicode-bidi`,
   `ParagraphBidiInfo`), runs of one span × one level × one script
   (`itemize.rs`; Common and Inherited characters join the script before
@@ -7745,9 +7748,9 @@ the next font and the rest in the text's; what no font has is the text
 font's box; kerning kept; a layout made once and again for a new chain;
 faux bold wider and thicker; each glyph rasterized from its own font),
 `locale/tests.rs` (a version 2 table's fonts, a version 1's none, applied as
-the chain) and `voltra-scene/tests/headless_shaping.rs`: Arabic, Devanagari
+the chain) and `fanalor-scene/tests/headless_shaping.rs`: Arabic, Devanagari
 and `office ffi` drawn headless and matched against
-`tests/references/*.png` (`VOLTRA_BLESS=1` rewrites them), and Arabic
+`tests/references/*.png` (`FANALOR_BLESS=1` rewrites them), and Arabic
 letters drawn joined against the same letters kept apart by zero-width
 non-joiners.
 
@@ -7869,7 +7872,7 @@ path), `text/rich_tests.rs` (plain is one span; `[size]`, `[b]` and
 `[font]` set their spans; a bold file instead of faux bold; rich off shows
 brackets; a run's colour and the text's alpha on the glyphs; a coloured run
 on two lines of a wrap; an icon's em box with the next letter after it; a
-keyed string's markup) and `voltra-scene/tests/headless_rich_text.rs`: a
+keyed string's markup) and `fanalor-scene/tests/headless_rich_text.rs`: a
 red word, a larger green one and an atlas coin on one line, matched against
 `tests/references/rich_text_line.png`, and a green run still green on the
 line it wraps onto.
@@ -7958,14 +7961,14 @@ the theme stands; a late element themed on its first frame; the shipped
 themes read; a newer version refused), `options/screen/tests.rs` (tabs,
 dropdowns reaching the window, Escape on an open list) and
 `games/platformer/tests/options.rs` (now through the Controls tab), and
-`voltra-scene/tests/headless_overlay.rs`: in pixels, an open list over a
+`fanalor-scene/tests/headless_overlay.rs`: in pixels, an open list over a
 panel sorted above everything, its highlighted item, and a tooltip under
 its element.
 
 ### The server sends what each client has not acknowledged, most important first
 
-Stage 114. A new crate, `voltra-replication`, between `voltra-net`'s
-connections and the scene; `voltra-core` drives it from the loop and
+Stage 114. A new crate, `fanalor-replication`, between `fanalor-net`'s
+connections and the scene; `fanalor-core` drives it from the loop and
 `tick.net` (`app/tick_replication.rs`).
 
 - **What is replicated** is chosen twice. A *type* opts in at registration:
@@ -8096,7 +8099,7 @@ connections and the scene; `voltra-core` drives it from the loop and
   will not decode changes nothing. A client whose game despawned a
   replicated entity asks for it whole again (`resync`).
 
-Pinned by `voltra-core/tests/replication.rs`: a server and two clients
+Pinned by `fanalor-core/tests/replication.rs`: a server and two clients
 over 20 % loss, 30–50 ms latency and 2 % duplication — a level entity
 adopted (not doubled) and a client-only one removed, 20 entities spawned,
 moved for two seconds, seven despawned and three spawned, and both
@@ -8149,7 +8152,7 @@ not opt in are applied as they arrive.
 - The predicted entity (stage 116) is not drawn this way: its world copy
   is the client's own.
 
-Pinned by `voltra-core/tests/interpolation.rs`: over 60 ms latency, up to
+Pinned by `fanalor-core/tests/interpolation.rs`: over 60 ms latency, up to
 50 ms of jitter and 5 % loss both ways, three seeds, a server entity
 going round a circle one server step at a time; seven seconds of the
 client's copy, frame by frame — the jitter measured above 20 ms and the
@@ -8207,7 +8210,7 @@ ahead on the client and reconciled with the server, through a
 - A listen server's own player needs none of this: its entity is the
   server's. `Net::owned_by(world, peer)` finds a peer's entity there.
 
-Pinned by `voltra-core/tests/prediction.rs`, 150 ms of latency each way
+Pinned by `fanalor-core/tests/prediction.rs`, 150 ms of latency each way
 (a 300 ms round trip): the player moves the very step it is pressed,
 while the server has not heard; held for two seconds with a turn, over
 60 corrections each replaying a round trip of inputs, every one landing
@@ -8250,7 +8253,7 @@ Play starts (up to three, beside the host) and how bad every link is;
   (the largest round trip), `net bytes out`/`in` and `net packets
   out`/`in` (this frame's, the connections' running totals differenced,
   so a counter's average is the rate) and `net peers` —
-  `voltra_core::NET_COUNTERS`. A session stepped inside another's frame
+  `fanalor_core::NET_COUNTERS`. A session stepped inside another's frame
   (`Headless::unprofiled`, the editor's clients) neither ends the
   profiler's frame nor sets the counters, which stay the host's.
   `UiFrame::net` reaches the session from the editor.
@@ -8260,7 +8263,7 @@ Play starts (up to three, beside the host) and how bad every link is;
   connection, replicated entities, snapshots and interpolation delay. The
   counters read back through `profile`. No MCP tool wraps it yet.
 
-Pinned by `voltra-editor/tests/netplay.rs` (ignored; CI's bridge step runs
+Pinned by `fanalor-editor/tests/netplay.rs` (ignored; CI's bridge step runs
 it under Xvfb): the editor on a scene with one replicated box, two clients
 at 100 ms each way; both join and replicate the box, the server's round
 trips read 180–400 ms, `profile`'s `net rtt ms` likewise, `net peers` 2,
@@ -8297,11 +8300,11 @@ One game value for every end; what it does depends on where it runs.
   a dedicated server's — is left alone. The arena's `NetConfig::protocol`
   keeps other games out at the handshake.
 - **A dedicated server binary of its own**, `arena-server`, on a seam
-  this stage added to `voltra-server`: `voltra_server::cli::main(name,
-  |args| app)` is the `voltra-server` command line and run, with the
+  this stage added to `fanalor-server`: `fanalor_server::cli::main(name,
+  |args| app)` is the `fanalor-server` command line and run, with the
   game's app and a chance to set defaults (its first scene, its protocol)
   on the parsed `args` — the way a game builds its player on `App::run`.
-  `voltra-server`'s own binary is now that call with no game. On the web
+  `fanalor-server`'s own binary is now that call with no game. On the web
   the server binary builds to nothing.
 - **Found by the match**: a predicted entity's non-interpolated
   components (its score) were being held back with its position; only the
@@ -8315,7 +8318,7 @@ won — both see the same winner, a client, at the target, the same scores,
 the server's log saying it decided it, and a second of each client's
 inputs simulated by the server. `tests/plugin.rs` (the template's): the
 library loaded as the editor loads it, the solo player spawned and walked.
-`crates/voltra-player/web/test/arena.mjs` in CI's web job: the arena's web
+`crates/fanalor-player/web/test/arena.mjs` in CI's web job: the arena's web
 build, on WebGPU and WebGL2, joins a native `arena-server` over WebSocket
 from its page's `?join=`; the server spawns the page's player and the page
 logs that it predicts it. Guide chapter `docs/guide/08-networking.md`,
@@ -8368,7 +8371,7 @@ replication message.
   an entity with its own radius larger than the session's is checked
   against every point, as no cell range covers it. Measured in release
   at 1000 entities over a 400-unit map, radius 30, one point per client
-  (`voltra-bench`, `interest/…`, two runs): at **8 clients** the grid's
+  (`fanalor-bench`, `interest/…`, two runs): at **8 clients** the grid's
   rebuild and queries take 22–33 µs and the per-pair check 14 µs — eight
   thousand distances are cheap, and the rebuild is a fixed cost; at **64
   clients** the grid is 60 µs and the pairs 124 µs, the grid flat in
@@ -8458,7 +8461,7 @@ replication message.
   so a game's interest applies to a dedicated or listen server it
   starts).
 
-Pinned by `voltra-core/tests/interest.rs`: entering at the radius and
+Pinned by `fanalor-core/tests/interest.rs`: entering at the radius and
 leaving past it under 20 % loss, back again where the server has it, and
 let go of once despawned while away; what a late joiner swept let go
 of at a scene change; a child the server moved off its culled parent
@@ -8487,12 +8490,12 @@ the world as it is now would make every player lead their target by
 their own latency. So the server keeps the recent past of what can be
 shot and tests each shot there.
 
-- **What is remembered**: entities marked `LagCompensated` (voltra-scene,
+- **What is remembered**: entities marked `LagCompensated` (fanalor-scene,
   a unit marker beside `Replicated`; registered, `"LagCompensated": ()`
   in a file; the inspector's checkbox under *Replicated*, shown on any
   replicated entity or one already marked). Each server tick, after the
   fixed step, the loop records every marked entity's `Collider` and
-  `Transform` (`PoseHistory::record`, `voltra-physics/src/rewind.rs`) as
+  `Transform` (`PoseHistory::record`, `fanalor-physics/src/rewind.rs`) as
   that tick — the tick the snapshot carries, so the history and what the
   client draws are the same values. The *shape* is recorded with the pose
   (a `Collider` is `Copy`; a crouch that swaps the box is tested at the box
@@ -8521,7 +8524,7 @@ shot and tests each shot there.
   than what the server *measured* of that client allows —
   `LagCompensation::allowed` of a `MeasuredLag`
   (`ReplicationServer::measured_lag`): `rtt + 4 × rtt_variation` (TCP's
-  RFC 6298 bound on a round trip; voltra-net's connection now keeps
+  RFC 6298 bound on a round trip; fanalor-net's connection now keeps
   `RTTVAR` beside the smoothed RTT, `ConnectionStats::rtt_variation`),
   plus two snapshot intervals (a client's jitter buffer is its worst
   staleness — up to an interval of waiting for the next snapshot, plus
@@ -8546,7 +8549,7 @@ shot and tests each shot there.
   Pinned: with `max_rewind` 50 ms, shots are tested three ticks back at
   most and the laggy shooter misses; a forged client claiming the full
   cap on a quick link is held under ten ticks.
-- **The query** (`voltra-physics/src/rewind/rewound.rs`): `Rewound` — the
+- **The query** (`fanalor-physics/src/rewind/rewound.rs`): `Rewound` — the
   same `ray`, `cast`, `point` and `overlap_aabb` as `query`, reading a
   table of past poses in place of the world's. Each marked collider is put
   between the two recorded ticks around the moment with the `Interpolate`
@@ -8577,7 +8580,7 @@ shot and tests each shot there.
 - **Moved in the fixed tick**: poses are recorded after each fixed step,
   so a lag-compensated entity moved in the per-frame `update` is in the
   history only from the next step, and the guide says so.
-- **Through `tick.net`** (`voltra-core/src/app/tick_lag.rs`):
+- **Through `tick.net`** (`fanalor-core/src/app/tick_lag.rs`):
   `rewound(world, peer)` in the server's fixed tick — the world as `peer`
   saw it when it made this step's input; the world as it is for a peer
   with no input this step, the listen host, off a server, or with lag
@@ -8594,7 +8597,7 @@ shot and tests each shot there.
   ray at the live world would have missed. Players gained a `Collider` and
   `LagCompensated` in their prefab (no body: statics never pair).
 
-Measured in release (`voltra-bench`, `lag/…`, 100 lag-compensated boxes
+Measured in release (`fanalor-bench`, `lag/…`, 100 lag-compensated boxes
 over a second of history, ten unmarked walls; two runs): a **rewound
 ray is 13–18 µs**, the same ray at the live world 5–7 µs — the table of
 a hundred past poses (two binary searches and an interpolation each, one
@@ -8615,7 +8618,7 @@ under 1 % of its time there.
   could be taken as valid from the moment it is first drawn); the editor
   drawing a rewound pose.
 
-Pinned by `voltra-core/tests/lag_compensation.rs`, 40 ms each way: a
+Pinned by `fanalor-core/tests/lag_compensation.rs`, 40 ms each way: a
 client aiming at a target moving up to 8 units a second where it draws
 it — every shot hits the rewound world, most miss the live one, rewound
 5–12 ticks; at least 99 % of perfectly aimed shots hitting at 40 ms each
@@ -8638,14 +8641,14 @@ going back), of `ViewTime` and `LagCompensation` (in the bound, the far
 past clamped at the cap, a quick link held to its measured lag and each
 measurement widening it, the future clamped to now), of the input queue
 (each input's own view time and wait; none without input), and of
-voltra-net's round-trip variation (measured on a jittery link).
+fanalor-net's round-trip variation (measured on a jittery link).
 
 ### Before the match the server holds a lobby; on a LAN a server answers a probe
 
-Stage 129. Two pieces in `voltra-net`, both optional, wired through
-`tick.net`, and a screen in `voltra-core` that drives them.
+Stage 129. Two pieces in `fanalor-net`, both optional, wired through
+`tick.net`, and a screen in `fanalor-core` that drives them.
 
-- **The lobby** (`voltra_net::lobby`): a `Lobby` — slots
+- **The lobby** (`fanalor_net::lobby`): a `Lobby` — slots
   (`max_players`), a minimum to start (`min_players`), entries in join
   order (`peer`, `name`, `ready`), a host, a phase (`Waiting`,
   `Playing`) — held by the server and changed only there, by its rules:
@@ -8747,7 +8750,7 @@ Stage 129. Two pieces in `voltra-net`, both optional, wired through
   because every networked game needs the same bounded, versioned
   protocol, and the names it shows are untrusted input; the game's part
   — what start loads, who spawns — stays the game's.
-- **LAN discovery** (`voltra_net::discovery`, native only): a host with
+- **LAN discovery** (`fanalor_net::discovery`, native only): a host with
   `HostOptions::discovery: Some(Advertise { port, name, game, limits })`
   answers probes on a socket of its own (`DEFAULT_DISCOVERY_PORT` 7779,
   one above the WebSocket port), polled with the session; a client's
@@ -8790,7 +8793,7 @@ Stage 129. Two pieces in `voltra-net`, both optional, wired through
   never crosses a router, so every probe a LAN game wants comes from
   those ranges; a public responder serves only strangers — scanners,
   and forged sources the rate limit alone would still answer a
-  trickle. `DiscoveryScope::Anyone` (`voltra-server
+  trickle. `DiscoveryScope::Anyone` (`fanalor-server
   --discovery-public`) answers everyone, for a server probed by
   address across networks; listen hosts from the lobby screen keep the
   default.
@@ -8804,7 +8807,7 @@ Stage 129. Two pieces in `voltra-net`, both optional, wired through
   `DiscoveryResponder::bind` are `DiscoveryError::Unsupported` there
   (the API compiles for `wasm32`); a page joins by address. The lobby
   works over the page's WebSocket as natively.
-- **The lobby screen** (`voltra_core::lobby`, the options screen's
+- **The lobby screen** (`fanalor_core::lobby`, the options screen's
   pattern): `assets/prefabs/lobby.prefab.ron` — a menu page (Name, Host,
   Find on LAN and its `Servers` list, Address, Join) and a room page
   (`Players`, Ready, Start, Leave), parts found by name
@@ -8827,7 +8830,7 @@ Stage 129. Two pieces in `voltra-net`, both optional, wired through
   changes. On the web Host and Find are greyed. `cargo xtask new-game`
   copies the prefab, with a test (`tests/lobby.rs`) that hosts, readies
   and starts from it.
-- **`voltra-server`**: answers probes by default (`--discovery
+- **`fanalor-server`**: answers probes by default (`--discovery
   PORT|off`, `--discovery-public`, `--name`, `--game`), holds a lobby
   with `--lobby`, `--min-players`, `--max-players`; both sets of flags
   are read in any order and laid over what a game's server sets
@@ -8850,7 +8853,7 @@ Stage 129. Two pieces in `voltra-net`, both optional, wired through
   confusable scripts in names (Cyrillic `а` for Latin `a`: UTS #39's
   skeletons would be the tool).
 
-Pinned by `voltra-net/tests/lobby.rs` over a lossy memory network: two
+Pinned by `fanalor-net/tests/lobby.rs` over a lossy memory network: two
 players joining (names cleaned and made unique), readying, the
 non-host's start refused, the host's started everywhere with every
 `Joined` before `Started`, `finish` back to waiting; a full lobby
@@ -8860,10 +8863,10 @@ host hosting and its shutdown closing a client's lobby; a client of
 another lobby version, and one with none, refused as `ProtocolMismatch`;
 a malformed lobby message getting its sender kicked; a match started
 and finished between two snapshots seen as both events.
-`voltra-net/tests/lobby_peers.rs`: a hello and a goodbye in one server
+`fanalor-net/tests/lobby_peers.rs`: a hello and a goodbye in one server
 receive, four times over a two-slot lobby, leaving no entry; a peer that
 never says hello cut off at its join deadline, its slot free.
-`voltra-net/tests/discovery.rs` over loopback (a directed probe — the
+`fanalor-net/tests/discovery.rs` over loopback (a directed probe — the
 same packet a broadcast carries): a server found with how to join it;
 another build listed incompatible and another game not listed; 200
 probes from one source answered 4–6 times, none larger than a probe;
@@ -8874,7 +8877,7 @@ refused, random bytes), the config (fingerprint moved, channel taken
 over, limits), the packets (round trip, the largest answer no larger
 than a probe, names cut on a character boundary, wrong size, magic,
 version, kind, random bytes) and the limiter (burst then rate, the
-total shared, the table bounded). `voltra-core/tests/lobby.rs`: a
+total shared, the table bounded). `fanalor-core/tests/lobby.rs`: a
 listen host and a client readying and starting through their ticks,
 no lobby message in the game's `received()`, the host's stop closing
 the client's lobby; a host found on the LAN by a client that can join
@@ -8884,7 +8887,7 @@ connected peer that never joined, which is then cut off at the join
 deadline. `lobby/screen/tests.rs`: the shipped prefab's pages and
 templates; hosting alone, Ready, Start → `Started`, Leave back to the
 menu; a second screen finding the first on loopback and joining from
-its row. `voltra-server/tests/session.rs`: the binary found by a probe
+its row. `fanalor-server/tests/session.rs`: the binary found by a probe
 under its `--name`. `games/arena/tests/match.rs`: the arena's server
 found on the LAN as a compatible arena with no one in, two bots readying
 up and the first in starting the match, then playing it as before.
@@ -8909,12 +8912,12 @@ to meet in throwaway probes — kept as tests where they found something.
   median of more is not moved by a few bursts slowed whole) and keep
   their limits. An A/A over six runs with nothing else running (the
   one-minute load average 4.1, 2.7 and 2.0 at the first three runs as the
-  build before it wound down, under 1.5 from the fourth; `voltra-bench
+  build before it wound down, under 1.5 from the fourth; `fanalor-bench
   noise`, best of three against best of three) found every benchmark's A/A under 10 %, each within its limit
   but `interest/server-frame-without` (7.5 %), raised from 15 to
   `noise::suggest`'s 20.
 - **Met and held** (probes; the first two kept as tests in
-  `voltra-editor`): a base's instance and its variant's multi-edited
+  `fanalor-editor`): a base's instance and its variant's multi-edited
   together, each overriding against its own prefab and the base's edit
   still reaching what neither overrides; a variant instance duplicated —
   numbered, still the variant's, its overrides copied; a lag-compensated
@@ -8959,7 +8962,7 @@ at their defaults, so every scene written before still loads as it was:
   sprite's does. Resolved with the sprites' atlases (`resolve_world_atlases`,
   `resolve_entity`).
 
-`Curve` (`voltra_scene::curve`) and `Gradient` (`voltra_scene::gradient`)
+`Curve` (`fanalor_scene::curve`) and `Gradient` (`fanalor_scene::gradient`)
 are general: keys at `t ∈ 0..=1`, read in order, broken ones skipped, flat
 past the ends; a curve's key carries the clip's `Ease` for the segment that
 leaves it (stage 66's vocabulary, so a curve and a clip read alike); an
@@ -8968,7 +8971,7 @@ empty curve is `1`, an empty gradient "none". A line's width curve
 
 **One look, two readers.** `particles::look` is the single answer —
 `size_at`, `speed_at`, `color_at` — that the CPU's quads use exactly and
-that `look::tables` samples into `voltra_render::ParticleTables`: four rows
+that `look::tables` samples into `fanalor_render::ParticleTables`: four rows
 of 64 RGBA32F texels (colour; size, speed, alpha; flipbook UV rects; the
 outline's corners with the fraction of the perimeter before each), one
 small texture per GPU ring, written only when it changes
@@ -8994,7 +8997,7 @@ turned square).
 drawing, as the window's draw does — a headless shot of a GPU emitter showed
 its particles where they were born.
 
-Pinned by `voltra-core/tests/particles_cpu_gpu.rs` — each feature
+Pinned by `fanalor-core/tests/particles_cpu_gpu.rs` — each feature
 screenshotted with the emitter on the CPU and on the GPU (lavapipe in CI):
 size curve, speed curve, alpha curve with a gradient, rotation with spin and
 flipbook frames (both timings) match pixel for pixel within an edge and
@@ -9002,7 +9005,7 @@ measure what they should; each shape covers the same box about as densely
 and nothing outside itself. Unit tests: `curve`, `gradient`,
 `particles::{shape, flipbook, look, format_tests}` (a stage-51 emitter
 loads as the default; every new field round-trips; a plain one writes
-none), `voltra-render` `particles::{tables, uniforms}`.
+none), `fanalor-render` `particles::{tables, uniforms}`.
 
 Not done: sub-emitters, sorting by age, a curve per axis (non-square
 particles), random-between-two-curves, and a flipbook's random start frame.
@@ -9050,7 +9053,7 @@ sorting.
   and the flipbook an atlas path field, a frame list typed as `0 1 2 5`
   (refused, and reverted, if a word is not an index) and its timing.
 
-Pinned by the bridge test (`voltra-editor/tests/bridge.rs`, under Xvfb in
+Pinned by the bridge test (`fanalor-editor/tests/bridge.rs`, under Xvfb in
 CI's bridge step): an emitter selected but not playing fills the viewport's
 screenshot with particles; its size curve set through the bridge more than
 triples the covered pixels in the next screenshot; the status shows one
@@ -9111,7 +9114,7 @@ Not done: picking a line or polygon by clicking its pixels (select it in
 the hierarchy), an exact inner join, a repeating texture on a polygon, a
 trail's texture tiled.
 
-Pinned by `voltra-core/tests/lines.rs` (headless screenshots: each joint
+Pinned by `fanalor-core/tests/lines.rs` (headless screenshots: each joint
 covers its corner as it should — the miter its point, the bevel not, the
 round between; each cap past an end; a ten-point star filled with its
 notches empty; a line over and under a sprite by sort order; a trail
@@ -9126,7 +9129,7 @@ targets).
 
 ### A bone is an entity; its pose is its transform, its rest and length a component
 
-Stage 102. `voltra_scene::skeleton`: **`Skeleton2D`** marks a root;
+Stage 102. `fanalor_scene::skeleton`: **`Skeleton2D`** marks a root;
 **`Bone2D { length, rest }`** goes on an entity in the hierarchy whose own
 `Transform` *is* the bone's pose relative to its parent bone, pointing along
 its +x; **`TwoBoneIk { target, flip, enabled }`** bends a limb. Godot's
@@ -9182,14 +9185,14 @@ Pinned by `skeleton/tests.rs` (the tip reaching a target in reach to 1e-4,
 left by default and right flipped; out of reach straight towards it; a
 mirrored skeleton still reaching; a limb with no target or no upper bone
 left alone with its reason; bones found, placed, picked and reset; round
-trips), and `voltra-core/tests/bones.rs` through the sample (the left foot
+trips), and `fanalor-core/tests/bones.rs` through the sample (the left foot
 strides more than 0.4 units and is back after the one-second loop, each
 sprite riding its bone; the hand on the IK goal within 1e-3 every frame;
 the picture changes as it walks).
 
 ### A skinned sprite stores its mesh and weights; the GPU blends its bones
 
-Stage 103. **`SkinnedSprite`** (`voltra_scene::skinned`) is a sprite cut
+Stage 103. **`SkinnedSprite`** (`fanalor_scene::skinned`) is a sprite cut
 into a mesh whose vertices are held by bones — Unity's `SpriteSkin` over a
 sprite mesh, Godot's `Polygon2D` bound to a `Skeleton2D`. The component
 holds everything the file needs: texture, tint, `pixels_per_unit`, the
@@ -9222,7 +9225,7 @@ data and round-trip through the file like any field.
   a vertex held by nothing is the mesh's own (`RIGID_SLOT`). `deformed`
   computes the same blend on the CPU for the batch's cull box and the
   editor's weight dots.
-- **GPU** (`voltra_render::skinning`): `SkinnedMesh` — a vertex buffer of
+- **GPU** (`fanalor_render::skinning`): `SkinnedMesh` — a vertex buffer of
   `SkinVertex { position, uv, bones: [u32; 4], weights: [f32; 4] }`
   (sanitised: indices clamped, weights finite and summing to one), an index
   buffer, and a uniform block of a tint plus 64 + 1 bone matrices (two
@@ -9253,7 +9256,7 @@ Not done: skinned meshes in the light-layer and normal-map passes (lit as
 if on every layer, flat); a skinned mesh repeated by parallax (drawn once);
 picking one by its pixels; editing the mesh's vertices by hand.
 
-Pinned by `voltra-core/tests/skinned.rs` (headless: an arm whose mesh is
+Pinned by `fanalor-core/tests/skinned.rs` (headless: an arm whose mesh is
 traced from a 32 × 64 texture with cut corners and weighted automatically
 hangs straight at rest; with the lower bone turned a quarter, the hand lands
 a unit to the right of the elbow, nothing hangs below, and the outside of
@@ -9263,11 +9266,11 @@ out most of the way to its apex, further than a hard-weighted mesh),
 lower bone carries the hand and shares the elbow; a missing bone holds
 rigid; the GPU mesh drops bad weights and broken triangles; **painted
 weights saved to a scene file and loaded back unchanged**),
-`skinned::{generate, weights}` and `voltra-render` `skinning::mesh`
+`skinned::{generate, weights}` and `fanalor-render` `skinning::mesh`
 (sanitising, the uniform's layout).
 ### Benchmarks are an in-house harness, compared base against head in one CI job
 
-Stage 107. `crates/voltra-bench`: the hot paths timed headless, the results
+Stage 107. `crates/fanalor-bench`: the hot paths timed headless, the results
 written as JSON, and a comparer that fails CI when one slows past its
 threshold. Nothing was optimized: the numbers below are what stage 108
 starts from.
@@ -9292,8 +9295,8 @@ moves only when the code it times does:
 | `frame/headless/sandbox-640x360` | `Headless::screenshot` of `sandbox.ron`: record, submit, lavapipe, read back |
 
 GPU benchmarks are recorded as skipped, and never compared, where there is
-no adapter. The older timing examples (`voltra-scene`'s `batch_stress`,
-`voltra-physics`'s `stress`) stay as exploratory tools; the suite is what
+no adapter. The older timing examples (`fanalor-scene`'s `batch_stress`,
+`fanalor-physics`'s `stress`) stay as exploratory tools; the suite is what
 is compared. Scenes are small (250 and 500 entities) because a large one
 takes seconds to parse — see the budgets.
 
@@ -9337,7 +9340,7 @@ change. `--threshold P` overrides every benchmark's own.
 **CLI.** `cargo xtask bench [--save FILE] [--compare FILE]… [--threshold P]
 [--filter TEXT] [--runs N] [--quick]` builds the suite in release, runs it
 (`target/bench/latest.json` by default) and compares. It fronts the
-`voltra-bench` binary (`run`, `compare`, `noise`, `list`), which CI calls
+`fanalor-bench` binary (`run`, `compare`, `noise`, `list`), which CI calls
 directly because it builds two of them.
 
 **CI** (the `bench` job): the base is the PR's merge base (for a push, the
@@ -9346,12 +9349,12 @@ in release in one target directory, so the dependencies build once, and
 run **on the same runner, interleaved three rounds** (base, head, base,
 head, …) so a slow minute of the machine lands on both sides; each side's
 best run is compared. The six JSON files are uploaded as the `benchmarks`
-artifact, which `voltra-bench noise` reads to re-measure the runner's own
+artifact, which `fanalor-bench noise` reads to re-measure the runner's own
 noise. A base from before the suite existed is noted and skipped; the head
 still runs. A PR that changes a benchmark's own definition is compared
 against the old definition — read its verdict with that in mind.
 
-**Noise, measured first.** `voltra-bench noise` over two sessions of 12
+**Noise, measured first.** `fanalor-bench noise` over two sessions of 12
 runs of identical code on the development machine (4-core Xeon @ 2.3 GHz,
 shared with other builds, load average 6–8). The *spread* is one run
 against one run (slowest median over fastest); the *A/A change* is what the
@@ -9382,7 +9385,7 @@ rounded up to 5 (`noise::suggest`):
 
 A hosted runner is another machine; its noise is in every run's artifact,
 and a threshold that proves too tight or too loose there is re-set from
-`voltra-bench noise` over those files, not guessed.
+`fanalor-bench noise` over those files, not guessed.
 
 **Budgets** — the targets stage 108 worked toward, on this machine's CPU
 (lavapipe for the GPU rows). "107" is the best of stage 107's second
@@ -9426,10 +9429,10 @@ benchmark runs once). In CI as the `bench` job.
 Stage 109. Stage 30's scene loads, made asynchronous, for two uses: a
 world cut into regions loaded and unloaded around the players, and a full
 scene change behind a loading screen. Both run through one pipeline
-(`voltra-core/src/app/loading/`), once a frame, after the frame's scene
+(`fanalor-core/src/app/loading/`), once a frame, after the frame's scene
 requests.
 
-- **Authoring: a `.world.ron`** (`voltra_scene::WorldRegions`) lists
+- **Authoring: a `.world.ron`** (`fanalor_scene::WorldRegions`) lists
   regions — each an ordinary scene, its entities at world positions, and
   the rectangle it covers — plus a default `load_radius`, an
   `unload_margin` (hysteresis) and an optional `base` scene. The shape of
@@ -9485,7 +9488,7 @@ requests.
   eviction is a change to every store and every holder of a handle, left
   for when a world needs it. Region scene files are **not** cached in the
   prefab store: parsed, spawned, dropped.
-- **Replication** (`voltra-replication` untouched): a server streams
+- **Replication** (`fanalor-replication` untouched): a server streams
   around every player — give each a `StreamingAnchor` — and a region's
   `Replicated` entities are the server's, spawned and despawned with the
   region, and so on every client. A client streams the same regions for
@@ -9508,7 +9511,7 @@ requests.
   per-frame tick runs throughout, to draw the bar. A `load_scene` drops a
   change underway; a `stream_world` asked during one waits for the new
   scene.
-- **The pool is the loader's own** (`JobPool::submit` → `voltra_jobs::Task`,
+- **The pool is the loader's own** (`JobPool::submit` → `fanalor_jobs::Task`,
   new): a background task a worker runs whenever free, polled each frame;
   workers take a scope's jobs first and a scope's waiting caller never
   takes a task, so a frame's own jobs never queue behind a parse. All
@@ -9522,7 +9525,7 @@ requests.
   unit, the overshoot bound on the web.
 - **Editor**: Scene ▸ Show region bounds draws the regions of every world
   file under the asset root naming the open scene (as base or region), the
-  open region brighter (`voltra-editor/src/view/regions.rs`). A world
+  open region brighter (`fanalor-editor/src/view/regions.rs`). A world
   editor proper — loading regions into the editor, a minimap, painting
   cells — is out of scope.
 
@@ -9544,7 +9547,7 @@ falling after; a missing file and a broken component (found on the
 worker) leave the old scene. `tests/streaming_replication.rs`: a server
 and a client streaming the same world — one crate on the client (fails
 with the skip off), gone when the server's player walks away while the
-client's scenery stays. `voltra-jobs/tests/task.rs`, `StagedScene` and
+client's scenery stays. `fanalor-jobs/tests/task.rs`, `StagedScene` and
 `Unload` unit tests.
 ### Sprites are drawn as instanced quads, and every speed-up is a measured one
 
@@ -9554,7 +9557,7 @@ side, the same shared machine, one session: `before` is merge-107 plus the
 text fix, `after` is this stage). The budgets table above has the result.
 
 **Quads are instances.** A `SpriteBatch` quad — sprite, tile, glyph, CPU
-particle, interface piece — is one `QuadInstance` (`voltra-render/quad.rs`):
+particle, interface piece — is one `QuadInstance` (`fanalor-render/quad.rs`):
 corner 0, the two edges leaving it, the same three for the UVs, and a
 colour, 64 bytes. The vertex stage makes the six corners from
 `@builtin(vertex_index)` (`shaders/quad.wgsl`, prepended to every
@@ -9621,7 +9624,7 @@ budgets, which were written for the old layout. Shaping is now cheaper per
 call (above) and the budgets say what each case costs: a changed text pays
 the uncached row once, and every frame after pays the cached row — a hash
 and a compare. The new `-cached` rows' thresholds (25 %) are a first guess,
-to be re-set from `voltra-bench noise` once CI has runs of them.
+to be re-set from `fanalor-bench noise` once CI has runs of them.
 
 **100k sprites at 60 fps, by hand.** This machine has no GPU, so the claim
 on the reference GPU stays unmeasured. What could be measured, headless on
@@ -9632,14 +9635,14 @@ The CPU's share of it — batch 6.3 ms plus upload 0.6 ms — is under half a
 60 fps frame; the rest is lavapipe running the vertex and fragment stages
 in software. A windowed run on the reference GPU is still owed.
 
-Pinned by `voltra-render`'s `quad.rs` tests (layout matches the struct,
+Pinned by `fanalor-render`'s `quad.rs` tests (layout matches the struct,
 corners round-trip, a turned tile's UVs, a kite refused) and
 `tests/headless_quads.rs` (an instance draws what its two triangles draw,
 texels and all; quads and triangles keep painter's order between them;
 kept buffers grow, are reused, shrink, and draw the last write), the scene
 batch, cull, material, tilemap-cache (cached and fresh are the same
 instances) and `placed.rs` tests, `transform.rs`'s bit-for-bit test, every
-headless screenshot test of `voltra-scene` and `voltra-render`, and the two
+headless screenshot test of `fanalor-scene` and `fanalor-render`, and the two
 Playwright tests on both backends.
 
 ### wgpu 30 API notes

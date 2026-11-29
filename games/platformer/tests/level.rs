@@ -1,19 +1,19 @@
 //! The first level played headless: walked right into a coin, the counter
 //! counting it, and a coin worth more counting for more.
 
-use voltra_assets::AssetPath;
-use voltra_core::{App, Headless};
-use voltra_ecs::World;
-use voltra_platformer::components::{Coin, CoinCounter};
-use voltra_platformer::{Platformer, FIRST_LEVEL};
-use voltra_scene::Text;
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, Headless};
+use fanalor_ecs::World;
+use fanalor_platformer::components::{Coin, CoinCounter};
+use fanalor_platformer::{Platformer, FIRST_LEVEL};
+use fanalor_scene::Text;
 
 const FRAME: f32 = 1.0 / 60.0;
 
 fn level(game: Platformer) -> Headless {
     let app = App::default().with_game(game);
     let mut app = app;
-    app.gravity = voltra_render::glam::Vec2::new(0.0, -9.81);
+    app.gravity = fanalor_render::glam::Vec2::new(0.0, -9.81);
     Headless::open(app, &AssetPath::new(FIRST_LEVEL).expect("a path")).expect("the level loads")
 }
 
@@ -75,7 +75,7 @@ fn a_coin_worth_more_counts_for_more() {
 
 #[test]
 fn f11_goes_fullscreen_and_back() {
-    use voltra_core::{Fullscreen, KeyCode};
+    use fanalor_core::{Fullscreen, KeyCode};
 
     let mut session = level(Platformer::default());
     session.step(2, FRAME);

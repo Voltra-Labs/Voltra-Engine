@@ -19,7 +19,7 @@ screen from host to start. Their passing means the game builds and plays.
 
 ## The game
 
-`src/lib.rs` holds one value implementing `voltra_core::Game`:
+`src/lib.rs` holds one value implementing `fanalor_core::Game`:
 
 ```rust
 #[derive(Default)]
@@ -41,7 +41,7 @@ impl Game for MyGame {
     }
 }
 
-voltra_core::export_game!(MyGame);
+fanalor_core::export_game!(MyGame);
 ```
 
 - **`register`** names the game's components, so scenes can hold them and
@@ -61,8 +61,8 @@ voltra_core::export_game!(MyGame);
 ## In the editor
 
 ```sh
-cargo build -p voltra-editor -p my-game
-cargo run -p voltra-editor -- --game games/my-game/build.ron scenes/main.ron
+cargo build -p fanalor-editor -p my-game
+cargo run -p fanalor-editor -- --game games/my-game/build.ron scenes/main.ron
 ```
 
 Press Play: the editor runs your game. Leave it playing, change a number in
@@ -70,7 +70,7 @@ Press Play: the editor runs your game. Leave it playing, change a number in
 code in mid-play, the scene carried across. A build error is shown in the
 Game menu, and the last good code keeps running.
 
-The editor and the game must be built together (`-p voltra-editor -p
+The editor and the game must be built together (`-p fanalor-editor -p
 my-game`): the editor checks a library was built by the same compiler,
 engine and settings before it loads it, and says why when it refuses.
 
@@ -83,6 +83,6 @@ cargo run -p my-game
 ## Test it
 
 `tests/plugin.rs` plays the scene headless with a key held and checks the
-player moved. `voltra_core::Headless` runs any scene without a window:
+player moved. `fanalor_core::Headless` runs any scene without a window:
 step it, press actions, feed it touches and a screen, read the world. The
 sample games' `tests/level.rs` show more.
