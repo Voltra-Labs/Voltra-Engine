@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fanalor Engine — un motor de juegos 2D en Rust</title>
+  <meta name="description" content="Fanalor (antes Voltra) es un motor de juegos 2D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Fanalor Engine — un motor de juegos 2D en Rust">
+  <meta property="og:description" content="Fanalor (antes Voltra) es un motor de juegos 2D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine (antes Voltra), un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fanalor Engine — un motor de juegos 2D en Rust">
+  <meta name="twitter:description" content="Fanalor (antes Voltra) es un motor de juegos 2D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "Fanalor Engine",
+    "description": "Fanalor (antes Voltra), un motor de juegos 2D de código abierto en Rust sobre wgpu, con editor, recarga en caliente y exportación nativa y web.",
+    "url": "https://fanalor.dev/Fanalor-Engine/es/",
+    "codeRepository": "https://github.com/Fanalor-Labs/Fanalor-Engine",
+    "programmingLanguage": "Rust",
+    "runtimePlatform": "wgpu",
+    "version": "0.4.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "isAccessibleForFree": true,
+    "inLanguage": "es-ES",
+    "author": { "@type": "Organization", "name": "Fanalor Labs", "url": "https://fanalor.dev" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html" aria-current="page">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html">Jugar</a>
+        <a href="guide.html">Guía</a>
+        <a href="changelog.html">Cambios</a>
+        <a href="roadmap.html">Hoja de ruta</a>
+        <a href="contribute.html">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../index.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="index.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="hero">
+      <div class="wrap">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span> Versión 0.4.0 · MIT · Rust · wgpu</p>
+        <div class="hero-lockup">
+          <img class="hero-logo" src="../assets/logo.png" alt="" width="153" height="208">
+          <h1>Fanalor</h1>
+        </div>
+        <p class="lede">Fanalor (antes Voltra) es un motor de juegos 2D de código abierto, escrito en Rust y construido sobre wgpu, con un editor que se recarga en caliente y una compilación que funciona en nativo y en el navegador.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/Fanalor-Labs/Fanalor-Engine">Repositorio en GitHub</a>
+          <a class="btn" href="guide.html">Leer la guía</a>
+          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión 0.4.0</a>
+        </div>
+        <p class="statusbar">2D ahora, dibujado en orden del pintor · sin búfer de profundidad · el 3D viene después</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">01</p>
+          <h2 id="features-title">Qué incluye la 0.4</h2>
+        </div>
+        <ul class="features">
+          <li>
+            <span class="idx">01</span>
+            <h3>Editor con recarga en caliente</h3>
+            <p>El editor carga un crate de juego y lo ejecuta. Al guardar un cambio en el Rust del juego, recompila y sustituye el código mientras la escena sigue en marcha.</p>
+          </li>
+          <li>
+            <span class="idx">02</span>
+            <h3>Exportación nativa y web</h3>
+            <p><code>cargo xtask dist</code> genera una compilación de escritorio. <code>cargo xtask dist --web</code> genera una página estática: WebGPU donde el navegador lo tiene, WebGL2 donde no.</p>
+          </li>
+          <li>
+            <span class="idx">03</span>
+            <h3>Multijugador por UDP y WebSocket</h3>
+            <p>Los juegos nativos hablan UDP. Los del navegador hablan WebSocket. Instantáneas y deltas, predicción, gestión de interés y pruebas de impacto con compensación de latencia.</p>
+          </li>
+          <li>
+            <span class="idx">04</span>
+            <h3>Árboles de mezcla de animación</h3>
+            <p>Las transiciones hacen un fundido cruzado. Los árboles de mezcla direccional en 1D y 2D mantienen los clips sincronizados. Las capas enmascaran, sustituyen o se suman.</p>
+          </li>
+          <li>
+            <span class="idx">05</span>
+            <h3>Articulaciones físicas</h3>
+            <p>Articulaciones de revolución, de distancia, de soldadura, de rueda, prismáticas y de ratón, con muelles, motores y una fuerza de rotura que se notifica una vez cuando la articulación cede.</p>
+          </li>
+          <li>
+            <span class="idx">06</span>
+            <h3>Variantes de prefabs</h3>
+            <p>Una variante es un prefab de otro prefab, con sus propias sobrescrituras. Un cambio en la base llega a la variante y a sus instancias, salvo lo que cada una haya cambiado.</p>
+          </li>
+          <li>
+            <span class="idx">07</span>
+            <h3>Sala y descubrimiento en la LAN</h3>
+            <p>Una sala alojada en el servidor: nombres, plazas, listo y un anfitrión que inicia la partida. Las compilaciones nativas encuentran servidores en la LAN. Un navegador se une por dirección.</p>
+          </li>
+          <li>
+            <span class="idx">08</span>
+            <h3>Un núcleo propio</h3>
+            <p>Sin framework de motor, sin ECS de terceros y sin crate de grafo de escena. El mundo, el bucle y el renderizador están escritos en este repositorio.</p>
+          </li>
+          <li>
+            <span class="idx">09</span>
+            <h3>Licencia MIT</h3>
+            <p>Úsalo, cámbialo y publica un juego. El motor y los juegos de ejemplo llevan licencia MIT.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="play-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">02</p>
+          <h2 id="play-title">Juega un ejemplo en el navegador</h2>
+        </div>
+        <ul class="cards">
+          <li>
+            <p class="kicker">Platformer</p>
+            <h3>Camina, salta, empuja</h3>
+            <p>Un nivel pequeño: monedas, cajas y una meta. El personaje es un cuerpo que empuja lo que se encuentra.</p>
+            <p class="keys">A D o flechas · Espacio salta</p>
+            <a class="btn" href="platformer.html">Jugar</a>
+          </li>
+          <li>
+            <p class="kicker">Breakout</p>
+            <h3>Física, en un muro de ladrillos</h3>
+            <p>Una pala, una bola y ladrillos que desaparecen con los eventos de colisión. El motor hace el rebote.</p>
+            <p class="keys">A D o flechas mueven la pala</p>
+            <a class="btn" href="breakout.html">Jugar</a>
+          </li>
+          <li>
+            <p class="kicker">Dodge</p>
+            <h3>Temporizadores, interpolaciones, sensores</h3>
+            <p>Esquiva las rocas que caen. Un temporizador las suelta, un sensor acaba la partida y una interpolación te desvanece.</p>
+            <p class="keys">WASD o flechas</p>
+            <a class="btn" href="dodge.html">Jugar</a>
+          </li>
+        </ul>
+        <aside class="note">
+          <h3>Arena no está incrustado</h3>
+          <p>El ejemplo en red se compila para la web y la CI lo une a un servidor nativo por WebSocket. Un navegador no puede alojar ni buscar en la LAN, y GitHub Pages no tiene servidor de juego, así que la página abriría una sala que no puede empezar la partida. <a href="play.html#arena">El motivo, al completo</a>.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="next-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">03</p>
+          <h2 id="next-title">Empieza por aquí</h2>
+        </div>
+        <ul class="paths">
+          <li>
+            <a href="guide.html">
+              <h3>Primeros pasos</h3>
+              <p>Instala la cadena de herramientas, abre el editor y sigue la guía hasta una compilación web.</p>
+            </a>
+          </li>
+          <li>
+            <a href="changelog.html">
+              <h3>Registro de cambios</h3>
+              <p>Qué publicaron la 0.4, la 0.3 y la 0.1, y la etiqueta de cada versión.</p>
+            </a>
+          </li>
+          <li>
+            <a href="roadmap.html">
+              <h3>Hoja de ruta</h3>
+              <p>La 0.4 cerró los huecos 2D con los que se encuentra primero quien escribe un juego. El 3D es lo siguiente, y todavía no está en el árbol.</p>
+            </a>
+          </li>
+          <li>
+            <a href="contribute.html">
+              <h3>Contribuir</h3>
+              <p>Ramifica desde main, deja clippy limpio y usa Conventional Commits.</p>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

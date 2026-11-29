@@ -14,7 +14,7 @@ environment variables.
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
   binaries follow them, and the public site is
-  <https://fanalor-labs.github.io/Fanalor-Engine/>. Environment variables
+  <https://fanalor.dev/Fanalor-Engine/>. Environment variables
   are `FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and
   `FANALOR_BLESS`. The git tag `v0-cpp-final` is unchanged, and LAN
   discovery packets still start with the magic `VLDS`.

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro de cambios — Fanalor Engine</title>
+  <meta name="description" content="Qué publicaron Fanalor 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Registro de cambios — Fanalor Engine">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html">Jugar</a>
+        <a href="guide.html">Guía</a>
+        <a href="changelog.html" aria-current="page">Cambios</a>
+        <a href="roadmap.html">Hoja de ruta</a>
+        <a href="contribute.html">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../changelog.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="changelog.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Versiones</p>
+        <h1>Registro de cambios</h1>
+        <p class="lede">Lo más destacado, de lo más nuevo a lo más antiguo. El proyecto se llamaba Voltra; las versiones hasta la 0.4.0 salieron con ese nombre. Antes de la 1.0, una versión menor puede romper la API. Las notas línea a línea, correcciones incluidas, están en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
+      </div>
+    </section>
+    <article class="section prose">
+      <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">0.4.0</a> — 2026-11-27</h2>
+          <p>Cierra los huecos de 2D y de red con los que se encuentra primero quien escribe un juego. El 3D no forma parte de esta versión.</p>
+          <ul>
+            <li><strong>Animación.</strong> Fundidos cruzados, árboles de mezcla direccional en 1D y 2D, y capas con máscaras y mezcla aditiva.</li>
+            <li><strong>Física.</strong> Articulaciones de rueda, prismáticas y de ratón, un muelle de retorno en la de revolución y límites de rotura. Los personajes empujan cuerpos dinámicos y mantienen la velocidad en las pendientes.</li>
+            <li><strong>Cámara.</strong> La vista gira con la cámara. Una cámara de seguimiento encuadra varios objetivos.</li>
+            <li><strong>Editor.</strong> Una edición del inspector puede escribir el campo que comparte una selección múltiple. Los duplicados van numerados.</li>
+            <li><strong>Prefabs.</strong> Variantes, y un prefab anidado en otro conserva su propio archivo.</li>
+            <li><strong>Red.</strong> Gestión de interés, consultas con compensación de latencia, una sala y descubrimiento en la LAN. El protocolo de replicación es la versión 3; un par de la 0.3 se rechaza.</li>
+          </ul>
+        </section>
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0">0.3.0</a> — 2026-11-24</h2>
+          <p>Pulido 2D y red, publicados juntos. Lo que estaba previsto como 0.2 está en esta versión.</p>
+          <ul>
+            <li><strong>Autoría.</strong> Reasignación guardada, una pantalla de opciones, texto con forma y bidireccional, temas, un empaquetador de texturas, un editor de atlas y una paleta de teselas con colisión por tesela.</li>
+            <li><strong>Efectos.</strong> Curvas y flipbooks de partículas, líneas, polígonos, estelas, huesos 2D con IK y sprites con skin. Música en streaming y efectos de bus.</li>
+            <li><strong>Escala.</strong> Una batería de benchmarks con comprobación de regresiones en la CI, y mundos transmitidos por región.</li>
+            <li><strong>Red.</strong> UDP y WebSocket, un servidor sin ventana, replicación con predicción y <code>games/arena</code>.</li>
+          </ul>
+        </section>
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0">0.1.0</a> — 2026-11-24</h2>
+          <p>La primera versión de la reescritura en Rust: un motor 2D con el que alguien de fuera puede hacer y publicar un juego. Sprites por lotes, mapas de teselas, luces y sombras 2D, un mundo propio, física, el editor, el reproductor y <code>cargo xtask dist --web</code>.</p>
+        </section>
+      </div>
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

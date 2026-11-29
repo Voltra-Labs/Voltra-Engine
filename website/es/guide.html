@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Primeros pasos — Fanalor Engine</title>
+  <meta name="description" content="Instala Fanalor, abre el editor y sigue la guía desde la primera escena hasta un juego en el navegador.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/guide.html">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/guide.html">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/guide.html">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/guide.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Primeros pasos — Fanalor Engine">
+  <meta property="og:description" content="Instala Fanalor, abre el editor y sigue la guía desde la primera escena hasta un juego en el navegador.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/guide.html">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Primeros pasos — Fanalor Engine">
+  <meta name="twitter:description" content="Instala Fanalor, abre el editor y sigue la guía desde la primera escena hasta un juego en el navegador.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html">Jugar</a>
+        <a href="guide.html" aria-current="page">Guía</a>
+        <a href="changelog.html">Cambios</a>
+        <a href="roadmap.html">Hoja de ruta</a>
+        <a href="contribute.html">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../guide.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="guide.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Guía</p>
+        <h1>Primeros pasos</h1>
+        <p class="lede">La guía vive en el repositorio, en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/README.md">docs/guide</a>. La CI ejecuta sus bloques de shell, así que un comando que deje de funcionar rompe la compilación. La primera vez, léela en orden. Esta página es el atajo.</p>
+      </div>
+    </section>
+    <article class="section prose">
+      <div class="wrap">
+        <h2>Instalar</h2>
+        <p>Fanalor es un workspace de Rust en stable. Necesitas Rust 1.97 o posterior, desde <a href="https://rustup.rs">rustup</a>. En Debian o Ubuntu, el audio y los gamepads también necesitan paquetes del sistema:</p>
+        <pre><code>sudo apt-get install -y libasound2-dev libudev-dev pkg-config</code></pre>
+        <p>macOS y Windows no necesitan nada más que Rust. El renderizador usa Vulkan, Metal, DirectX 12 u OpenGL, el que tenga la máquina.</p>
+        <h2>Abrir el editor</h2>
+        <pre><code>git clone https://github.com/Fanalor-Labs/Fanalor-Engine
+cd Fanalor-Engine
+cargo run -p fanalor-editor</code></pre>
+        <p>La primera compilación construye el motor y tarda un rato. Después, un cambio se recompila en segundos. El editor abre una escena pequeña: la jerarquía a la izquierda, la escena en el centro y el inspector a la derecha.</p>
+        <h2>Un juego propio</h2>
+        <pre><code>cargo xtask new-game my-game
+cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
+        <p>El botón Play ejecuta el juego. Guardar un cambio bajo su <code>src/</code> lo recompila y sustituye el código. <code>cargo xtask dist --manifest games/my-game/build.ron</code> lo empaqueta, y el mismo comando con <code>--web</code> escribe la compilación para el navegador. Las compilaciones web necesitan el target <code>wasm32-unknown-unknown</code> y una CLI de <code>wasm-bindgen</code> que coincida con el crate de <code>Cargo.lock</code>. El capítulo 7 tiene los comandos exactos.</p>
+        <h2>Capítulos</h2>
+        <ol class="chapters">
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/01-install.md">Instalar</a> — cadena de herramientas, paquetes del sistema, el editor.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/02-first-scene.md">Una primera escena</a> — sprites, el inspector, prefabs y variantes, mapas de teselas, cámaras.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/03-first-game.md">Un primer juego</a> — un crate de juego, componentes, turnos, recarga en caliente.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/04-physics.md">Física</a> — cuerpos, personajes que empujan, articulaciones que amortiguan y se rompen.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/05-ui.md">Interfaz</a> — HUD, opciones, texto, táctil.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/06-audio.md">Audio</a> — fuentes, buses, música en streaming.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/07-export.md">Exportar</a> — una compilación nativa y una web.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/08-networking.md">Red</a> — replicación, una sala, descubrimiento en la LAN.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/09-effects-and-animation.md">Efectos y animación</a> — partículas, árboles de mezcla, huesos.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/10-big-worlds.md">Mundos grandes</a> — regiones que se transmiten alrededor del jugador.</li>
+        </ol>
+        <p>Junto al motor hay cuatro juegos de ejemplo: <a href="platformer.html">platformer</a>, <a href="breakout.html">breakout</a>, <a href="dodge.html">dodge</a> y el <a href="play.html#arena">arena</a> en red.</p>
+      </div>
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

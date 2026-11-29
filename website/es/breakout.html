@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breakout — Fanalor Engine</title>
+  <meta name="description" content="Juega al ejemplo de breakout de Fanalor en el navegador. Mueve la pala y vacía los ladrillos.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/breakout.html">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/breakout.html">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/breakout.html">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/breakout.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Breakout — Fanalor Engine">
+  <meta property="og:description" content="Juega al ejemplo de breakout de Fanalor en el navegador. Mueve la pala y vacía los ladrillos.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/breakout.html">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Breakout — Fanalor Engine">
+  <meta name="twitter:description" content="Juega al ejemplo de breakout de Fanalor en el navegador. Mueve la pala y vacía los ladrillos.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html" aria-current="page">Jugar</a>
+        <a href="guide.html">Guía</a>
+        <a href="changelog.html">Cambios</a>
+        <a href="roadmap.html">Hoja de ruta</a>
+        <a href="contribute.html">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../breakout.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="breakout.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker"><a href="play.html">Jugar</a> · games/breakout</p>
+        <h1>Breakout</h1>
+        <p class="lede">A y D, o las flechas, mueven la pala. La bola es un cuerpo dinámico; los ladrillos desaparecen cuando empieza una colisión. Haz clic en el juego para que le lleguen las teclas. El sonido empieza con ese primer clic o tecla.</p>
+        <div class="stage" data-demo="../demos/breakout/">
+          <iframe title="Breakout" data-src="../demos/breakout/index.html" allow="autoplay; fullscreen; gamepad"></iframe>
+          <p class="demo-missing" hidden>Esta compilación todavía no está en la carpeta. El flujo de Pages la coloca al publicar. Para verla en local, compila con <code>cargo xtask dist --web --manifest games/breakout/build.ron</code> y ejecuta <code>website/assemble.sh</code>, como explica el README del sitio.</p>
+        </div>
+        <p class="keys">Código: <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/tree/main/games/breakout">games/breakout</a> · manifiesto <code>games/breakout/build.ron</code></p>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+  <script src="../js/site.js"></script>
+</body>
+</html>

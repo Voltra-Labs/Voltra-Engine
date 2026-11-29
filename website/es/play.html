@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jugar a los ejemplos — Fanalor Engine</title>
+  <meta name="description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout y dodge. Arena necesita un servidor de juego, así que no está alojado aquí.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/play.html">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/play.html">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/play.html">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/play.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Jugar a los ejemplos — Fanalor Engine">
+  <meta property="og:description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout y dodge. Arena necesita un servidor de juego, así que no está alojado aquí.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/play.html">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jugar a los ejemplos — Fanalor Engine">
+  <meta name="twitter:description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout y dodge. Arena necesita un servidor de juego, así que no está alojado aquí.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html" aria-current="page">Jugar</a>
+        <a href="guide.html">Guía</a>
+        <a href="changelog.html">Cambios</a>
+        <a href="roadmap.html">Hoja de ruta</a>
+        <a href="contribute.html">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../play.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="play.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Ejemplos</p>
+        <h1>Jugar en el navegador</h1>
+        <p class="lede">Tres juegos se exportan con <code>cargo xtask dist --web</code> a una carpeta estática: una página, un cargador, wasm y un paquete de recursos. Haz clic en el juego para darle el teclado. El sonido empieza con el primer clic, tecla o toque. WebGPU donde el navegador lo tiene, WebGL2 en caso contrario.</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        <ul class="cards">
+          <li>
+            <p class="kicker">games/platformer</p>
+            <h3>Platformer</h3>
+            <p>Camina, salta, empuja cajas, recoge las monedas y llega a la meta.</p>
+            <p class="keys">A D o flechas · Espacio, W o arriba para saltar · Escape pausa</p>
+            <a class="btn primary" href="platformer.html">Jugar a platformer</a>
+          </li>
+          <li>
+            <p class="kicker">games/breakout</p>
+            <h3>Breakout</h3>
+            <p>Mantén la bola en juego y vacía los ladrillos.</p>
+            <p class="keys">A D o flechas mueven la pala</p>
+            <a class="btn primary" href="breakout.html">Jugar a breakout</a>
+          </li>
+          <li>
+            <p class="kicker">games/dodge</p>
+            <h3>Dodge</h3>
+            <p>Esquiva las rocas que caen todo el tiempo que puedas.</p>
+            <p class="keys">WASD o flechas</p>
+            <a class="btn primary" href="dodge.html">Jugar a dodge</a>
+          </li>
+        </ul>
+        <aside class="note" id="arena">
+          <h3>Arena se queda fuera</h3>
+          <p>Arena es el ejemplo en red: de dos a cuatro jugadores, una sala y disparos comprobados donde el tirador los vio. Su cliente web sí se compila. <code>cargo xtask dist --web --manifest games/arena/build.ron</code> escribe una página, y la CI abre esa página y se une a un <code>arena-server</code> nativo por WebSocket (<code>crates/fanalor-player/web/test/arena.mjs</code>).</p>
+          <p>Ese cliente no puede jugar una partida en un alojamiento estático. Un navegador no tiene UDP, así que Alojar y Buscar en la LAN están apagados, y la página no puede ser el servidor. El juego en solitario es una opción nativa (<code>--solo</code>), no un parámetro de la página, así que la compilación abre una sala que espera una dirección <code>ws://</code> externa (<code>?join=ws://HOST:7778</code>). GitHub Pages solo sirve archivos. Publicar esa sala como demostración parecería rota, así que no está incrustada.</p>
+          <p>Lee <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/games/arena/README.md">games/arena</a> y el <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/08-networking.md">capítulo de red</a> para ejecutarlo tú. Lo que la compilación web puede y no puede hacer está en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/WEB.md">docs/WEB.md</a>.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

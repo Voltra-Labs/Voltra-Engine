@@ -21,8 +21,9 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  # Fast, on every pull request: the pages link to each other and carry the
-  # tags a shared link needs. The wasm demos are built only when publishing.
+  # Fast, on every pull request: English and Spanish pages link to each other
+  # and carry the tags a shared link needs. The wasm demos are built only
+  # when publishing. assemble.sh copies website/es/ into the Pages artifact.
   check:
     name: site links
     runs-on: ubuntu-latest
