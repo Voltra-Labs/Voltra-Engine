@@ -1,12 +1,112 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/play.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/platformer.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/breakout.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/dodge.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/guide.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/changelog.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/roadmap.html</loc></url>
-  <url><loc>https://fanalor-labs.github.io/Fanalor-Engine/contribute.html</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/play.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/play.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/play.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/play.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/play.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/play.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/play.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/play.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/platformer.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/platformer.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/platformer.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/platformer.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/platformer.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/platformer.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/platformer.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/platformer.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/breakout.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/breakout.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/breakout.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/breakout.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/breakout.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/breakout.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/breakout.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/breakout.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/dodge.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/dodge.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/dodge.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/dodge.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/dodge.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/dodge.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/dodge.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/dodge.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/guide.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/guide.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/changelog.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/changelog.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/changelog.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/changelog.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/changelog.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/changelog.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/roadmap.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/roadmap.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/roadmap.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/roadmap.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/roadmap.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/roadmap.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/contribute.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/contribute.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/contribute.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/contribute.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/contribute.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/contribute.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/contribute.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/contribute.html"/>
+  </url>
 </urlset>

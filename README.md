@@ -20,7 +20,7 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > networked games interest management, lag compensation, a lobby and LAN
 > discovery. 3D comes next, not yet in the tree. See [CHANGELOG.md](CHANGELOG.md).
 
-The project site is [fanalor-labs.github.io/Fanalor-Engine](https://fanalor-labs.github.io/Fanalor-Engine/) (`website/`).
+The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
 **New here? Start with [the guide](docs/guide/README.md)** — from install
 to a game in a browser. `games/` holds four sample games: `platformer`,
