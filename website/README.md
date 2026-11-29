@@ -1,6 +1,6 @@
 # Fanalor project site
 
-The project was formerly called Voltra. The public site for the engine: a landing page, the guide, the changelog, the roadmap, how to contribute, and the three single-player samples in the browser. It is static HTML, CSS, and a few lines of JavaScript. Nothing here is a Cargo crate.
+The public site for the engine: a landing page, the guide, the changelog, the roadmap, how to contribute, and the three single-player samples in the browser. It is static HTML, CSS, and a few lines of JavaScript. Nothing here is a Cargo crate.
 
 The pages live in this folder. GitHub Actions (`.github/workflows/pages.yml`) builds the web demos and publishes the result to GitHub Pages on every push to `main`. `assemble.sh` copies this folder, including `es/`, into the directory Pages serves.
 
