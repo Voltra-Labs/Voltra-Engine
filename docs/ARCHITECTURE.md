@@ -1,7 +1,6 @@
 # Architecture
 
-Fanalor was formerly called Voltra. The C++ engine this tree replaced is
-preserved under the git tag `v0-cpp-final`.
+Crate boundaries, API quirks, and the decisions behind them.
 
 ## Principles
 
@@ -256,10 +255,9 @@ will all want them.
 
 ### wgpu over raw Vulkan or OpenGL
 
-The C++ engine was OpenGL-only. wgpu gives Vulkan/DX12/Metal/GL/WebGPU from one
+wgpu gives Vulkan/DX12/Metal/GL/WebGPU from one
 codebase, enforces resource lifetimes through `Drop`, and validates at API level
-— which removes the whole class of "forgot to delete the GPU object" bugs that
-the C++ tree kept hitting.
+— which removes the whole class of "forgot to delete the GPU object" bugs.
 
 ### Draw order is a sort key on the sprite, not a Z
 

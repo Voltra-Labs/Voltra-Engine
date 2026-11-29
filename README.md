@@ -8,10 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.4 — a 2D engine with networking, its gaps closed.** Fanalor
-> (formerly Voltra) was originally a C++/OpenGL engine; the C++ tree is
-> preserved in the `main` branch history and tagged `v0-cpp-final`. The Rust
-> rewrite is a 2D engine with an
+> **Status: 0.4 — a 2D engine with networking, its gaps closed.** It has an
 > editor, a player, native and web export, multiplayer over UDP and WebSocket,
 > and games written as Rust crates the editor hot reloads. 0.4 adds animation
 > blending (crossfades, blend trees, layers), wheel, slider and mouse joints that

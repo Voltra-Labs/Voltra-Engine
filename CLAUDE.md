@@ -1,8 +1,6 @@
 # CLAUDE.md
 
-Fanalor Engine — a Rust game engine on `wgpu` + `winit`. Formerly called
-Voltra. Rewrite of a C++/OpenGL engine; the C++ tree survives in git history
-under the tag `v0-cpp-final`.
+Fanalor Engine — a Rust game engine on `wgpu` + `winit`.
 
 On demand (do not preload every task):
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — crate boundaries, API quirks, decisions
