@@ -28,7 +28,7 @@ use std::collections::{HashMap, HashSet};
 
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::format::{record_entity, spawn_records, EntityRecord};
-use fanalor_scene::hierarchy::Parent;
+use fanalor_scene::hierarchy::{ChildIndex, Parent};
 use fanalor_scene::{hierarchy, ComponentRegistry, Replicated, SceneId};
 
 use crate::NetId;
@@ -77,6 +77,9 @@ impl Stash {
         entity: Entity,
         ids: &KeepIds<'_>,
     ) {
+        // Links are read once: the walk below asks for every node's
+        // children, and changes no link until it is done.
+        let index = ChildIndex::new(world);
         let mut staying = Vec::new();
         let mut groups: Vec<Entity> = vec![entity];
         while let Some(top) = groups.pop() {
@@ -104,7 +107,7 @@ impl Stash {
                     // under it goes with it.
                     break;
                 }
-                for child in hierarchy::children_of(world, current) {
+                for &child in index.children(current) {
                     if world.get::<Replicated>(child).is_none() {
                         frontier.push(child);
                     } else if (ids.stays)(child) {

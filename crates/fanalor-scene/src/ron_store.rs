@@ -147,7 +147,7 @@ impl<T: RonAsset> RonStore<T> {
     /// Writes `value` to `path`'s file as [`save`](Self::save) does,
     /// leaving what is loaded as it is; the watcher's reload reads it back.
     pub fn write(&self, path: &AssetPath, value: &T) -> Result<(), RonAssetError> {
-        let text = ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default())
+        let text = ron::ser::to_string_pretty(value, fanalor_assets::pretty_ron())
             .map_err(RonAssetError::Serialize)?;
         let file = self.root.join(path.as_str());
         if let Some(parent) = file.parent() {
