@@ -16,6 +16,7 @@ mod depth;
 mod frustum;
 mod hdr;
 mod instance;
+mod instance_buffer;
 mod lighting;
 mod mesh;
 mod mesh_data;
