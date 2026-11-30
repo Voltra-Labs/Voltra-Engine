@@ -149,6 +149,11 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   them drawn on both.
 - `custom3d.mjs` requires the native frame's colours for a data texture
   read unlit and a dissolve's rim on both.
+- `lights3d.mjs` requires, on both, three point lights' glows and the
+  gradient sky in the native frame's colours: the 6 288-byte light block
+  binds within WebGL2's 16 KiB, an instance's flat `Uint32x3` list indexes
+  it in GLSL ES 300, and the sky lands at the far plane after GL's clip
+  remap.
 
 ## Checking a web build
 
@@ -162,6 +167,7 @@ node crates/voltra-player/web/test/shapes3d.mjs      # a 3D scene, and WebGL2's 
 node crates/voltra-player/web/test/mixed3d.mjs       # 3D through AgX, a 2D overlay and the HUD over it
 node crates/voltra-player/web/test/materials3d.mjs   # surface materials lit as natively, on both
 node crates/voltra-player/web/test/custom3d.mjs      # custom surface materials, on both
+node crates/voltra-player/web/test/lights3d.mjs      # point lights, the sky and fog, on both
 node crates/voltra-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 ```
 

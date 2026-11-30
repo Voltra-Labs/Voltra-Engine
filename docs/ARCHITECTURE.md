@@ -11245,9 +11245,10 @@ storage buffers for a clustered grid; one path on every backend.
   default, a `Sprite2D`'s rule). A light shines down its entity's −Z from
   its world position; the range is metres, not scaled with the entity
   (Unity's and Godot's). Defaults are not written. `problem()` on each —
-  a negative or non-finite colour, energy, range or cone angle — is shown
-  by the inspector and warned once by the frame, and the light lights
-  nothing; one that gives nothing (energy 0, range 0, no layers) is
+  a negative or non-finite colour, energy or range, a non-finite cone
+  angle — is shown by the inspector and warned once by the frame, and the
+  light lights nothing (a cone angle past 90°, below 0 or an inner past
+  the outer is drawn clamped); one that gives nothing (energy 0, range 0, no layers) is
   skipped quietly. Shared colour/energy rules live in `light3d.rs`.
 - **Falloff** (`render3d/lighting/falloff.rs`, `surface3d_light.wgsl`,
   number for number): Filament's `w / max(d², 1 cm²)` with the smooth
@@ -11282,8 +11283,8 @@ storage buffers for a clustered grid; one path on every backend.
   instance attribute, so lights never split an instanced draw. An
   instance reached by more than 8 is counted; the frame warns once a
   session with the count and the most reached. Past 65 536
-  instance × light pairs the choosing runs on the job pool, 256 instances
-  a chunk.
+  instance × light pairs the choosing runs on the job pool, in chunks of
+  at least 256 instances.
 - **The environment** (`Environment3D`, `frame_uniform.rs`,
   `environment3d.wgsl`): `ambient × ambient_energy`; `background: Clear |
   Color | Gradient { top, horizon, bottom }` — `Clear` the camera's clear
@@ -11316,12 +11317,13 @@ storage buffers for a clustered grid; one path on every backend.
   camera moves, ties to the lower entity; layers, reach and cones bound
   it; the camera's environment wins. `world3d/lights.rs` — each cap said
   once with its count. `voltra-core/tests/lights3d.rs` — the shipped
-  `scenes/lights3d.ron` (dusk: three coloured lamps, a spot on a statue,
-  two suns, a gradient sky, a far pillar in fog, a sphere ringed by
-  twelve lamps): the lamps' colours, the cone, the sky, the pillar faded
-  into it, the crowded sphere lit by its eight (despawning the dimmest
+  `scenes/lights3d.ron` (dusk: three coloured lamps on a wall, a spot's
+  cone on the floor, two suns, a gradient sky, pillars receding into fog,
+  a sphere ringed by ten small lamps): the lamps' colours, the cone, the
+  sky, the farthest pillar faded into it, the crowded sphere lit by its eight (despawning the dimmest
   changes none of its pixels), each sun adding to the floor. Web:
-  `lights3d.mjs` on WebGPU and WebGL2 — the same pixel counts as native.
+  `lights3d.mjs` on WebGPU and WebGL2, in CI — the three lamps' glows
+  and the sky in the native frame's colours, the same counts on both.
 - **Bench** (`lights3d`, release, this container): 128 lights, 2 000
   visible instances, gather and pick:
 
