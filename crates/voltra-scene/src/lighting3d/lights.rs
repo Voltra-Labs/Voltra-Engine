@@ -34,6 +34,13 @@ fn down_minus_z(world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
         .then_some((position, direction))
 }
 
+/// Where `entity` is in the world, whatever its transform's scale or
+/// turn: all a point light needs. `None` when it is not a number.
+fn position_of(world: &World, entity: Entity) -> Option<Vec3> {
+    let position = Vec3::from(crate::hierarchy::world_matrix_3d(world, entity).translation);
+    position.is_finite().then_some(position)
+}
+
 /// Every light of `world` that lights `view`, in entity order within each
 /// kind, capped as [`gather`](super::gather) says.
 pub(super) fn gather(world: &World, view: &View3D) -> Lights {
@@ -44,6 +51,10 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
     for (entity, light) in world.query::<DirectionalLight3D>() {
         if let Some(problem) = light.problem() {
             out.broken.push((entity, problem));
+            continue;
+        }
+        // One that gives nothing takes no slot from one that does.
+        if intensity(&light.color, light.energy) <= 0.0 || light.layers == 0 {
             continue;
         }
         let Some((_, direction)) = down_minus_z(world, entity) else {
@@ -109,12 +120,22 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
         if strength <= 0.0 || lamp.range <= 0.0 || lamp.layers == 0 {
             continue;
         }
-        let Some((position, direction)) = down_minus_z(world, lamp.entity) else {
-            out.broken.push((
-                lamp.entity,
-                "its transform has no direction; it lights nothing",
-            ));
-            continue;
+        // A spot shines down its −Z; a point light needs only where it is,
+        // so a flattened or zero-scaled one still lights.
+        let placed = if lamp.cone.is_some() {
+            down_minus_z(world, lamp.entity)
+                .ok_or("its transform has no direction; it lights nothing")
+        } else {
+            position_of(world, lamp.entity)
+                .map(|position| (position, Vec3::NEG_Z))
+                .ok_or("its position is not a number; it lights nothing")
+        };
+        let (position, direction) = match placed {
+            Ok(placed) => placed,
+            Err(problem) => {
+                out.broken.push((lamp.entity, problem));
+                continue;
+            }
         };
         if !frustum.intersects_sphere(position, lamp.range) {
             continue;
