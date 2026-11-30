@@ -72,8 +72,8 @@ impl World3D {
 
 #[cfg(test)]
 mod tests {
-    use voltra_render::glam::Affine3A;
-    use voltra_scene::{DirectionalLight3D, SceneId};
+    use voltra_render::glam::{Affine3A, Vec3};
+    use voltra_scene::{DirectionalLight3D, PointLight3D, SceneId, Transform3D};
 
     use super::*;
 
@@ -92,6 +92,21 @@ mod tests {
         let first = frame.lighting(&world, camera, &view);
         assert_eq!(first.dropped_directional, 2);
         assert!(frame.light_warned.contains(&(camera, "directional")));
+        let said = frame.light_warned.len();
+        frame.lighting(&world, camera, &view);
+        assert_eq!(frame.light_warned.len(), said, "said once");
+        for _ in 0..MAX_PUNCTUAL + 3 {
+            let lamp = world.spawn();
+            world.insert(lamp, SceneId::new());
+            world.insert(
+                lamp,
+                Transform3D::from_translation(Vec3::new(0.0, 0.0, -5.0)),
+            );
+            world.insert(lamp, PointLight3D::default());
+        }
+        let crowded_view = frame.lighting(&world, camera, &view);
+        assert_eq!(crowded_view.dropped_punctual, 3);
+        assert!(frame.light_warned.contains(&(camera, "punctual")));
         let said = frame.light_warned.len();
         frame.lighting(&world, camera, &view);
         assert_eq!(frame.light_warned.len(), said, "said once");

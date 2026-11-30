@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 pub mod custom;
+pub mod lights;
 pub mod surface;
 
 use voltra_render::glam::{Affine3A, Quat, Vec3};
