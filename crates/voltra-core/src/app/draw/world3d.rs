@@ -1,6 +1,7 @@
 //! A 3D camera's shot: the world's meshes culled and grouped into the
 //! depth pass, each through its surface material and lit by the world's
-//! lights that matter most to it, the sky behind, the fog between, through
+//! lights that matter most to it — one sun's shadow cast by what reaches
+//! its cascades — the sky behind, the fog between, through
 //! the camera's curve and grade, into the window or a picture — the HUD
 //! over it when it is the frame's only screen shot.
 
@@ -10,7 +11,7 @@ use std::path::Path;
 use voltra_assets::{Materials, Meshes, Textures};
 use voltra_ecs::{Entity, World};
 use voltra_jobs::JobPool;
-use voltra_render::render3d::{MeshDraw3D, Scene3D};
+use voltra_render::render3d::{MeshDraw3D, Scene3D, ShadowCasters3D};
 use voltra_render::{wgpu, Layer, RenderTarget, Renderer};
 use voltra_scene::camera::{FrameShots, Shot3D};
 use voltra_scene::camera3d;
@@ -22,6 +23,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 mod clear;
 mod lights;
 mod previews;
+mod shadows;
 mod surfaces;
 
 use clear::clear;
@@ -63,7 +65,8 @@ pub(in crate::app) struct World3D {
 
 impl World3D {
     /// Reads `default.render.ron` under `root` the first time a frame has a
-    /// 3D camera, and hands the renderer its MSAA.
+    /// 3D camera, and hands the renderer its MSAA (the shadow resolution is
+    /// read by each shot).
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         let settings = *self
             .settings
@@ -182,7 +185,9 @@ impl World3D {
                 );
             }
         }
-        let gathered = self.lighting(world, camera, &view);
+        let mut gathered = self.lighting(world, camera, &view);
+        let asked = self.settings.unwrap_or_default().shadow_resolution;
+        gathered.fit_shadow(&view, renderer.shadow_resolution(asked));
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         meshes.upload(renderer.context().device());
         let count = world
@@ -203,13 +208,12 @@ impl World3D {
             .rebuild(world, &view, meshes, sources.materials, jobs);
         let crowded = self.list.light(&gathered, jobs);
         self.warn_crowded(crowded);
+        self.list.cast_shadows(gathered.lighting.shadow.as_ref());
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        self.surfaces.prepare(
-            renderer,
-            sources.materials,
-            sources.textures,
-            &self.list.draws,
-        );
+        for draws in [&self.list.draws, &self.list.caster_draws] {
+            self.surfaces
+                .prepare(renderer, sources.materials, sources.textures, draws);
+        }
         // One per mesh, material and winding, not per instance: made each
         // shot, as it borrows this frame's meshes and materials.
         let draws: Vec<MeshDraw3D<'_>> = self
@@ -225,6 +229,7 @@ impl World3D {
                 })
             })
             .collect();
+        let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
         let (clear, sky) = clear(
             shot.camera.clear,
             picture == Picture3D::Overlay,
@@ -240,7 +245,11 @@ impl World3D {
             draws: &draws,
             clear,
             time: sources.time,
-            casters: voltra_render::render3d::ShadowCasters3D::NONE,
+            casters: ShadowCasters3D {
+                instances: &self.list.casters,
+                draws: &caster_draws,
+                cascades,
+            },
         };
         let look = shot.camera.look();
         match (output, picture) {

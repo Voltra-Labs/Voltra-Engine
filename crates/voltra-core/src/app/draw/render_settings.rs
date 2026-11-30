@@ -7,7 +7,7 @@ use std::path::Path;
 /// root:
 ///
 /// ```ron
-/// (version: 1, msaa: 4)
+/// (version: 1, msaa: 4, shadow_resolution: 2048)
 /// ```
 ///
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
@@ -15,20 +15,31 @@ use std::path::Path;
 /// once a frame draws a 3D camera: a 2D game never opens it.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
-/// The format version this build reads.
+/// The format version this build reads. `shadow_resolution` (stage 140)
+/// came with a default, so a file written before it reads as it did: no
+/// new version.
 const VERSION: u32 = 1;
+
+/// The shadow map sides a project may ask for: powers of two from 256 to
+/// 8192. The device may still cut it to its own limit (2048 is all WebGL2
+/// guarantees), said once (`Renderer::shadow_resolution`).
+const SHADOW_RESOLUTIONS: std::ops::RangeInclusive<u32> = 256..=8192;
 
 /// What `default.render.ron` sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderSettings {
     /// Samples a pixel of a 3D shot: 1 (off) or 4, the default.
     pub msaa: u32,
+    /// The side, in texels, of each layer of the shadowed sun's map: 2048,
+    /// the default (Unity URP's).
+    pub shadow_resolution: u32,
 }
 
 impl Default for RenderSettings {
     fn default() -> Self {
         Self {
             msaa: voltra_render::render3d::Hdr3D::DEFAULT_SAMPLES,
+            shadow_resolution: 2048,
         }
     }
 }
@@ -39,15 +50,22 @@ struct RenderFile {
     version: u32,
     #[serde(default = "default_msaa")]
     msaa: u32,
+    #[serde(default = "default_shadow_resolution")]
+    shadow_resolution: u32,
 }
 
 fn default_msaa() -> u32 {
     RenderSettings::default().msaa
 }
 
+fn default_shadow_resolution() -> u32 {
+    RenderSettings::default().shadow_resolution
+}
+
 /// The settings a render file's `text` holds, or why it holds none: it
-/// does not parse, is of another version, or asks for an MSAA other than 1
-/// or 4. What Project Settings checks an edit with before saving it.
+/// does not parse, is of another version, asks for an MSAA other than 1
+/// or 4, or a shadow resolution that is no power of two from 256 to 8192.
+/// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
     let file: RenderFile =
         ron::from_str(text).map_err(|e| format!("not a render settings file: {e}"))?;
@@ -63,7 +81,18 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
             file.msaa
         ));
     }
-    Ok(RenderSettings { msaa: file.msaa })
+    let shadows = file.shadow_resolution;
+    if !(shadows.is_power_of_two() && SHADOW_RESOLUTIONS.contains(&shadows)) {
+        return Err(format!(
+            "shadow_resolution {shadows}: a power of two from {} to {}",
+            SHADOW_RESOLUTIONS.start(),
+            SHADOW_RESOLUTIONS.end()
+        ));
+    }
+    Ok(RenderSettings {
+        msaa: file.msaa,
+        shadow_resolution: shadows,
+    })
 }
 
 /// The settings under `root`: the defaults when there is no file, and when
@@ -96,7 +125,17 @@ mod tests {
     fn a_file_sets_msaa_and_a_missing_field_or_file_is_the_default() {
         assert_eq!(
             parse_render_settings("(version: 1, msaa: 1)"),
-            Ok(RenderSettings { msaa: 1 })
+            Ok(RenderSettings {
+                msaa: 1,
+                shadow_resolution: 2048
+            })
+        );
+        assert_eq!(
+            parse_render_settings("(version: 1, shadow_resolution: 1024)"),
+            Ok(RenderSettings {
+                msaa: 4,
+                shadow_resolution: 1024
+            })
         );
         assert_eq!(
             parse_render_settings("(version: 1)"),
@@ -117,6 +156,18 @@ mod tests {
             ("(version: 1, msaa: 8)", "msaa 8"),
             ("(version: 1, msaa: 0)", "msaa 0"),
             ("(version: 1, mssa: 4)", "not a render settings file"),
+            (
+                "(version: 1, shadow_resolution: 1000)",
+                "shadow_resolution 1000",
+            ),
+            (
+                "(version: 1, shadow_resolution: 128)",
+                "shadow_resolution 128",
+            ),
+            (
+                "(version: 1, shadow_resolution: 16384)",
+                "shadow_resolution 16384",
+            ),
         ] {
             let e = parse_render_settings(text).expect_err(text);
             assert!(e.contains(why), "{text}: {e}");

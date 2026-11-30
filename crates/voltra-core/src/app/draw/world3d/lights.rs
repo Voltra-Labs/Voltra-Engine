@@ -10,13 +10,29 @@ use super::World3D;
 
 impl World3D {
     /// What lights `camera`'s view of `world` through `view`, saying once
-    /// what is left out: a light or an environment that cannot draw,
-    /// lights past the caps, environments past the one used.
+    /// what is left out: a light or an environment that cannot draw, a
+    /// shadow that cannot or a second sun that would cast one, lights past
+    /// the caps, environments past the one used.
     pub(super) fn lighting(&mut self, world: &World, camera: Entity, view: &View3D) -> Gathered3D {
         let gathered = lighting3d::gather(world, camera, view);
         for &(entity, problem) in &gathered.broken {
             if self.light_warned.insert((entity, problem)) {
                 log::warn!("the 3D light on {entity:?}: {problem}");
+            }
+        }
+        for &(entity, problem) in &gathered.shadow_problems {
+            if self.light_warned.insert((entity, problem)) {
+                log::warn!("the DirectionalLight3D on {entity:?}: {problem}");
+            }
+        }
+        let caster = gathered
+            .shadow
+            .and_then(|(light, _)| gathered.directional.get(light).copied());
+        for &entity in &gathered.unshadowed {
+            if self.light_warned.insert((entity, "unshadowed")) {
+                log::warn!(
+                    "the DirectionalLight3D on {entity:?} has shadows, but one sun a view casts                      them — the one on {caster:?}, the lowest entity index: it is drawn                      unshadowed"
+                );
             }
         }
         if gathered.dropped_directional > 0 && self.light_warned.insert((camera, "directional")) {
@@ -73,7 +89,7 @@ impl World3D {
 #[cfg(test)]
 mod tests {
     use voltra_render::glam::{Affine3A, Vec3};
-    use voltra_scene::{DirectionalLight3D, PointLight3D, SceneId, Transform3D};
+    use voltra_scene::{DirectionalLight3D, PointLight3D, SceneId, Shadows3D, Transform3D};
 
     use super::*;
 
@@ -119,5 +135,46 @@ mod tests {
         frame.warn_crowded(crowded);
         frame.warn_crowded(Crowded3D::default());
         assert!(frame.crowded_warned);
+    }
+
+    #[test]
+    fn a_second_shadowed_sun_and_a_broken_shadow_are_said_once() {
+        let mut world = World::new();
+        let camera = world.spawn();
+        world.insert(camera, SceneId::new());
+        let mut suns = Vec::new();
+        for shadows in [
+            Shadows3D::default(),
+            Shadows3D::default(),
+            Shadows3D {
+                bias: -1.0,
+                ..Shadows3D::default()
+            },
+        ] {
+            let sun = world.spawn();
+            world.insert(sun, SceneId::new());
+            world.insert(
+                sun,
+                DirectionalLight3D {
+                    shadows: Some(shadows),
+                    ..DirectionalLight3D::default()
+                },
+            );
+            suns.push(sun);
+        }
+        let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 1.0, 0.1, None);
+        let mut frame = World3D::default();
+        let gathered = frame.lighting(&world, camera, &view);
+        assert_eq!(gathered.shadow.map(|(light, _)| light), Some(0));
+        assert!(frame.light_warned.contains(&(suns[1], "unshadowed")));
+        assert!(frame.light_warned.contains(&(suns[2], "unshadowed")));
+        assert!(frame
+            .light_warned
+            .iter()
+            .any(|(e, why)| *e == suns[2] && why.contains("bias")));
+        assert!(!frame.light_warned.iter().any(|(e, _)| *e == suns[0]));
+        let said = frame.light_warned.len();
+        frame.lighting(&world, camera, &view);
+        assert_eq!(frame.light_warned.len(), said, "said once");
     }
 }
