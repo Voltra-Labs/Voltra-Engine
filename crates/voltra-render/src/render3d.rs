@@ -7,12 +7,14 @@
 //! target, every instance of a mesh in one instanced draw, culled on the
 //! CPU against the view's [`Frustum`] by the scene side's draw list, each
 //! through its [`SurfaceMaterial3D`] — glTF's metallic-roughness inputs lit
-//! by Filament's BRDF under the frame's directional lights, the point and
-//! spot lights of each instance's list and an ambient, fogged, a sky drawn
+//! by Filament's BRDF under the frame's directional lights, one of them
+//! casting cascaded shadows ([`ShadowCascades3D`]), the point and spot
+//! lights of each instance's list and an ambient, fogged, a sky drawn
 //! behind ([`Lighting3D`]).
 
 mod bounds;
 mod depth;
+mod frame_group;
 mod frustum;
 mod hdr;
 mod instance;
@@ -22,6 +24,7 @@ mod mesh;
 mod mesh_data;
 mod pass;
 mod scene;
+mod shadow;
 mod sky;
 pub mod surface;
 mod targets;
@@ -44,6 +47,11 @@ pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
 pub use pass::Pass3D;
 pub use scene::{Look3D, MeshDraw3D, Scene3D};
+pub use shadow::{
+    cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowMap3D, ShadowPass3D,
+    ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION, SHADOW_CLEAR,
+    SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
+};
 pub use surface::{
     compose_surface, AlphaClass, AlphaMode, CustomImage, CustomShading, StandardSurface,
     SurfaceBank, SurfaceKey, SurfaceLayouts, SurfaceLighting, SurfaceMaterial3D, SurfacePass,

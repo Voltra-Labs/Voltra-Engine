@@ -25,6 +25,7 @@ mod layer;
 mod light_layers;
 mod normals;
 mod post_chain;
+mod shadow3d;
 mod world3d;
 
 pub use composite::Placed;

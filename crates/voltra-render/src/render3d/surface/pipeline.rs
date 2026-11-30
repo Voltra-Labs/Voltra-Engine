@@ -3,6 +3,7 @@
 use super::key::{AlphaClass, SurfaceKey, SurfacePass, SurfaceVertex};
 use crate::render3d::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 use crate::render3d::instance::Instance3D;
+use crate::render3d::shadow::{SHADOW_DEPTH_COMPARE, SHADOW_FORMAT};
 use crate::render3d::vertex::Vertex3D;
 use crate::render3d::winding::Winding;
 
@@ -31,8 +32,10 @@ pub(super) fn build(
     samples: u32,
     key: SurfaceKey,
 ) -> wgpu::RenderPipeline {
-    let SurfacePass::Main = key.pass;
     let SurfaceVertex::Plain = key.vertex;
+    if key.pass == SurfacePass::Shadow {
+        return build_shadow(device, layout, module, key);
+    }
     let coverage = samples > 1;
     let (entry, blend, write) = match key.alpha {
         AlphaClass::Opaque => ("fs_opaque", None, true),
@@ -44,13 +47,6 @@ pub(super) fn build(
             false,
         ),
     };
-    let front_face = match key.winding {
-        Winding::Clockwise => wgpu::FrontFace::Cw,
-        Winding::CounterClockwise | Winding::Flat => wgpu::FrontFace::Ccw,
-    };
-    // A flat model's fronts cannot be trusted, and a double-sided
-    // surface shows both: neither culls.
-    let cull_mode = (!key.double_sided && key.winding != Winding::Flat).then_some(wgpu::Face::Back);
     let label = format!("surface-3d-{key:?}");
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(&label),
@@ -71,12 +67,7 @@ pub(super) fn build(
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            front_face,
-            cull_mode,
-            ..Default::default()
-        },
+        primitive: primitive(key),
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
             depth_write_enabled: Some(write),
@@ -89,6 +80,67 @@ pub(super) fn build(
             mask: !0,
             alpha_to_coverage_enabled: key.alpha == AlphaClass::Mask && coverage,
         },
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Which way `key`'s fronts wind and which faces it culls: a flat model's
+/// fronts cannot be trusted, and a double-sided surface shows both —
+/// neither culls. The shadow pass culls as the main one does, so a
+/// one-sided surface casts from its front alone, as it is seen.
+fn primitive(key: SurfaceKey) -> wgpu::PrimitiveState {
+    let front_face = match key.winding {
+        Winding::Clockwise => wgpu::FrontFace::Cw,
+        Winding::CounterClockwise | Winding::Flat => wgpu::FrontFace::Ccw,
+    };
+    let cull_mode = (!key.double_sided && key.winding != Winding::Flat).then_some(wgpu::Face::Back);
+    wgpu::PrimitiveState {
+        topology: wgpu::PrimitiveTopology::TriangleList,
+        front_face,
+        cull_mode,
+        ..Default::default()
+    }
+}
+
+/// The shadow pass's pipeline for `key`: depth only into a cascade's
+/// layer, standard depth (nearest the light is 0), the vertex stage
+/// flattening casters in front of the cascade onto its near face. An
+/// opaque surface has no fragment stage; a masked one runs `surface()` for
+/// its alpha and is cut out (`fs_cutout`). A blended surface casts nothing
+/// and never asks.
+fn build_shadow(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    key: SurfaceKey,
+) -> wgpu::RenderPipeline {
+    let fragment = (key.alpha == AlphaClass::Mask).then(|| wgpu::FragmentState {
+        module,
+        entry_point: Some("fs_cutout"),
+        compilation_options: Default::default(),
+        targets: &[],
+    });
+    let label = format!("surface-3d-{key:?}");
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(&label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_shadow"),
+            compilation_options: Default::default(),
+            buffers: &[Some(Vertex3D::layout()), Some(Instance3D::layout())],
+        },
+        fragment,
+        primitive: primitive(key),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: SHADOW_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(SHADOW_DEPTH_COMPARE),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
     })

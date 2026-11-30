@@ -4,14 +4,17 @@ use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Weak};
 
-use super::key::SurfaceKey;
+use super::key::{SurfaceKey, SurfacePass};
 use super::layouts::SurfaceLayouts;
 use super::pipeline::build;
 use super::shader::SurfaceShader;
 use crate::gpu_check::GpuCheck;
 
-/// The surface pipelines into one colour format at one sample count, by
-/// [`SurfaceKey`]: made the first time a draw needs one.
+mod shadow;
+
+/// The surface pipelines of one pass — the main pass into one colour
+/// format at one sample count, or the shadow pass into a cascade's depth —
+/// by [`SurfaceKey`]: made the first time a draw needs one.
 ///
 /// **A custom shader is drawn only once the GPU has taken it.** Its module
 /// and each pipeline are made in a validation scope ([`GpuCheck`]); until
@@ -29,6 +32,7 @@ use crate::gpu_check::GpuCheck;
 /// sides × 3 windings) and kept for the bank's life.
 #[derive(Debug)]
 pub struct SurfaceBank {
+    pass: SurfacePass,
     layout: wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
     samples: u32,
@@ -66,6 +70,7 @@ impl SurfaceBank {
             immediate_size: 0,
         });
         Self {
+            pass: SurfacePass::Main,
             layout,
             format,
             samples: samples.max(1),
@@ -76,7 +81,13 @@ impl SurfaceBank {
         }
     }
 
-    /// The colour format it draws into.
+    /// The pass its pipelines draw for.
+    pub fn pass(&self) -> SurfacePass {
+        self.pass
+    }
+
+    /// The format it draws into: the colour target's, or the shadow map's
+    /// depth.
     pub fn format(&self) -> wgpu::TextureFormat {
         self.format
     }
@@ -134,6 +145,14 @@ impl SurfaceBank {
     /// revision `key` carries), if it is not made yet — and, for a custom
     /// shader, the standard pipeline its draws fall back on.
     pub fn prepare(&mut self, device: &wgpu::Device, key: SurfaceKey, shader: &Arc<SurfaceShader>) {
+        if key.pass != self.pass {
+            log::error!(
+                "a {:?} surface pipeline asked of the {:?} pass's bank; skipped (a renderer bug)",
+                key.pass,
+                self.pass
+            );
+            return;
+        }
         if key.shader != shader.revision() {
             log::error!(
                 "a surface pipeline keyed by shader {:x} asked for with shader {:x}; skipped \

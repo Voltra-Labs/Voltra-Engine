@@ -25,6 +25,8 @@ pub use list::LightList3D;
 
 use glam::Vec3;
 
+use super::shadow::ShadowCascades3D;
+
 /// The most directional lights a view is lit by.
 pub const MAX_DIRECTIONAL: usize = 4;
 
@@ -116,6 +118,9 @@ pub struct Lighting3D {
     pub sky: Option<SkyGradient>,
     /// The fog between the eye and what it sees; `None` for clear air.
     pub fog: Option<Fog>,
+    /// The one directional light casting shadows, its cascades fitted to
+    /// the view; `None` for no shadows.
+    pub shadow: Option<ShadowCascades3D>,
 }
 
 impl Lighting3D {
@@ -126,6 +131,7 @@ impl Lighting3D {
         ambient: [0.0; 3],
         sky: None,
         fog: None,
+        shadow: None,
     };
 
     /// One sun and an ambient: what stage 137 lit a frame with.

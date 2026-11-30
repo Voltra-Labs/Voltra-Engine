@@ -66,6 +66,7 @@ fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec
         clear: CLEAR,
         lighting: Lighting3D::DARK,
         time: 0.0,
+        casters: voltra_render::render3d::ShadowCasters3D::NONE,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);

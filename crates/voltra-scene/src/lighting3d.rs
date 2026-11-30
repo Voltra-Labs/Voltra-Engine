@@ -86,6 +86,7 @@ pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
             ambient: env.ambient_light(),
             sky: env.background.sky(),
             fog: env.fog.map(|fog| fog.fog()),
+            shadow: None,
         },
         directional: lights.directional_entities,
         directional_layers: lights.directional_layers,

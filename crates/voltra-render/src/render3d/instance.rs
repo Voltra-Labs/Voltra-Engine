@@ -15,7 +15,7 @@ use super::winding::Winding;
 /// is defined for a flattened model too — as another `3×vec4`, a linear
 /// RGBA tint, and its [`LightList3D`] as one `Uint32x3`: eight `u8`
 /// point and spot light indices in two words, the directional lights'
-/// bits in the third.
+/// bits in the third — and above them, [`RECEIVES_SHADOWS`](Self::RECEIVES_SHADOWS).
 ///
 /// **The WebGL2 attribute budget** (16 attributes, a 255-byte stride per
 /// buffer) is laid out for everything 0.5 adds: [`Vertex3D`]'s 4, these
@@ -35,11 +35,18 @@ pub struct Instance3D {
     pub normal: [[f32; 4]; 3],
     /// Multiplies what is drawn; linear, alpha last.
     pub tint: [f32; 4],
-    /// [`LightList3D::packed`]: which of the frame's lights reach it.
+    /// [`LightList3D::packed`]: which of the frame's lights reach it; the
+    /// third word's [`RECEIVES_SHADOWS`](Self::RECEIVES_SHADOWS) bit says
+    /// whether shadows fall on it.
     pub lights: [u32; 3],
 }
 
 impl Instance3D {
+    /// The bit of the light attribute's third word, above the directional
+    /// lights' bits, saying shadows fall on the instance: set unless
+    /// [`set_receives_shadows`](Self::set_receives_shadows) clears it.
+    pub const RECEIVES_SHADOWS: u32 = 1 << 8;
+
     /// The shader locations, 4 to 11: after [`Vertex3D`](super::Vertex3D)'s.
     pub const ATTRIBUTES: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
         4 => Float32x4,
@@ -110,13 +117,24 @@ impl Instance3D {
             model: rows(linear, [t.x, t.y, t.z]),
             normal: rows(normal, [sign, 0.0, 0.0]),
             tint,
-            lights: LightList3D::default().packed(),
+            lights: with_shadows(LightList3D::default().packed(), true),
         })
     }
 
     /// Lights it by `lights`: which of the frame's lights reach it.
+    /// Whether it receives shadows is kept.
     pub fn set_lights(&mut self, lights: &LightList3D) {
-        self.lights = lights.packed();
+        self.lights = with_shadows(lights.packed(), self.receives_shadows());
+    }
+
+    /// Lets shadows fall on it, or not (`MeshInstance3D::receive_shadows`).
+    pub fn set_receives_shadows(&mut self, receives: bool) {
+        self.lights = with_shadows(self.lights, receives);
+    }
+
+    /// Whether shadows fall on it.
+    pub fn receives_shadows(&self) -> bool {
+        self.lights[2] & Self::RECEIVES_SHADOWS != 0
     }
 
     /// Which way `model` turns a mesh's triangles on screen, and so which
@@ -124,6 +142,16 @@ impl Instance3D {
     pub fn winding(model: &Affine3A) -> Winding {
         Winding::of(model)
     }
+}
+
+/// `packed` with its receive bit set to `receives`.
+fn with_shadows(mut packed: [u32; 3], receives: bool) -> [u32; 3] {
+    if receives {
+        packed[2] |= Instance3D::RECEIVES_SHADOWS;
+    } else {
+        packed[2] &= !Instance3D::RECEIVES_SHADOWS;
+    }
+    packed
 }
 
 /// Why [`Instance3D::new`] drew nothing.
@@ -246,6 +274,21 @@ mod tests {
             Instance3D::new(overflowing, [1.0; 4]),
             Err(InstanceRefused::NotFinite)
         );
+    }
+
+    #[test]
+    fn receiving_shadows_is_a_bit_beside_the_lights_kept_as_they_change() {
+        let mut instance = Instance3D::new(Affine3A::IDENTITY, [1.0; 4]).expect("drawn");
+        assert!(instance.receives_shadows(), "by default");
+        instance.set_receives_shadows(false);
+        assert!(!instance.receives_shadows());
+        instance.set_lights(&LightList3D::new(0b11, &[2]));
+        assert!(!instance.receives_shadows(), "kept");
+        assert_eq!(instance.lights[2], 0b11);
+        instance.set_receives_shadows(true);
+        assert_eq!(instance.lights[2], 0b11 | Instance3D::RECEIVES_SHADOWS);
+        // Above every directional light's bit.
+        assert_eq!(Instance3D::RECEIVES_SHADOWS.trailing_zeros(), 8);
     }
 
     #[test]

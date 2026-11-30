@@ -2,11 +2,13 @@
 //! shot's [`Targets3D`].
 
 use super::depth::DEPTH_CLEAR;
+use super::frame_group::frame_group;
 use super::hdr::Hdr3D;
 use super::instance::Instance3D;
 use super::instance_buffer::upload_instances;
 use super::lighting::{FrameUniform3D, LightsUniform3D};
 use super::scene::Scene3D;
+use super::shadow::{ShadowMap3D, ShadowPass3D};
 use super::sky::SkyPipeline;
 use super::surface::{
     AlphaClass, SurfaceBank, SurfaceKey, SurfaceLayouts, SurfacePass, SurfaceVertex,
@@ -14,13 +16,15 @@ use super::surface::{
 use super::targets::Targets3D;
 use super::MeshDraw3D;
 
-/// Records a [`Scene3D`]: clears colour and depth, uploads the view, the
-/// lights and the instances, then one instanced draw per [`MeshDraw3D`],
-/// each through its material's pipeline variant — the sky, when there is
-/// one, after the opaque and masked and before the blended.
+/// Records a [`Scene3D`]: its shadow's cascades first ([`ShadowPass3D`]),
+/// then clears colour and depth, uploads the view, the lights and the
+/// instances, then one instanced draw per [`MeshDraw3D`], each through its
+/// material's pipeline variant — the sky, when there is one, after the
+/// opaque and masked and before the blended.
 ///
 /// Owns what persists between frames — the surface pipelines, the sky's,
-/// the frame's uniforms and the instance buffer (grown, never shrunk); the targets are
+/// the shadow pass and its map, the frame's uniforms and the instance
+/// buffer (grown, never shrunk); the targets are
 /// the shot's, the materials the caller's. Every call writes its buffers
 /// before its own submit, so one pass serves one shot per submit
 /// (`Queue::write_buffer` lands at the next submit, for every draw of it).
@@ -30,8 +34,11 @@ pub struct Pass3D {
     frame_buffer: wgpu::Buffer,
     lights_buffer: wgpu::Buffer,
     frame_group: wgpu::BindGroup,
-    /// The frame's group 0 layout, which the sky is built against.
-    frame_layout: wgpu::BindGroupLayout,
+    /// What group 0 and the shadow pass are made against: the frame's
+    /// layout the sky is built with too, the shadow sampler, the map bound
+    /// when there is no shadow.
+    layouts: SurfaceLayouts,
+    shadow: ShadowPass3D,
     /// Made the first time a scene has a sky.
     sky: Option<SkyPipeline>,
     instances: Option<wgpu::Buffer>,
@@ -54,26 +61,14 @@ impl Pass3D {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("frame-3d"),
-            layout: &layouts.frame,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: frame_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: lights_buffer.as_entire_binding(),
-                },
-            ],
-        });
+        let frame_group = frame_group(device, layouts, &frame_buffer, &lights_buffer, None);
         Self {
             bank,
             frame_buffer,
             lights_buffer,
             frame_group,
-            frame_layout: layouts.frame.clone(),
+            layouts: layouts.clone(),
+            shadow: ShadowPass3D::new(device, layouts),
             sky: None,
             instances: None,
         }
@@ -97,6 +92,12 @@ impl Pass3D {
         self.bank.shaders()
     }
 
+    /// The shadow map the last shot's cascades were drawn into, while it
+    /// is kept.
+    pub fn shadow_map(&self) -> Option<&ShadowMap3D> {
+        self.shadow.map()
+    }
+
     /// Records `scene` into `targets`, made for [`hdr`](Self::hdr): colour
     /// cleared to `scene.clear` and resolved when multisampled, depth
     /// cleared to the far plane.
@@ -115,6 +116,23 @@ impl Pass3D {
                 self.hdr()
             );
             return;
+        }
+        let remade = self.shadow.record(
+            device,
+            queue,
+            encoder,
+            scene.lighting.shadow.as_ref(),
+            &scene.casters,
+            scene.time,
+        );
+        if remade {
+            self.frame_group = frame_group(
+                device,
+                &self.layouts,
+                &self.frame_buffer,
+                &self.lights_buffer,
+                self.shadow.map(),
+            );
         }
         let clear = [scene.clear.r, scene.clear.g, scene.clear.b, scene.clear.a].map(|c| c as f32);
         queue.write_buffer(
@@ -136,12 +154,18 @@ impl Pass3D {
             let hdr = self.hdr();
             self.sky = Some(SkyPipeline::new(
                 device,
-                &self.frame_layout,
+                &self.layouts.frame,
                 hdr.format,
                 hdr.samples,
             ));
         }
-        let instances = upload_instances(device, queue, &mut self.instances, scene.instances);
+        let instances = upload_instances(
+            "instances-3d",
+            device,
+            queue,
+            &mut self.instances,
+            scene.instances,
+        );
         self.bank.begin();
         for draw in scene.draws {
             self.bank.prepare(device, key(draw), draw.material.shader());

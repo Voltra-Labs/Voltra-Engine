@@ -24,7 +24,7 @@ const KEPT_TARGETS: usize = 4;
 /// never builds a pass or a target.
 #[derive(Debug)]
 pub(super) struct State3D {
-    pass: Option<Pass3D>,
+    pub(super) pass: Option<Pass3D>,
     /// What surface pipelines and materials bind against; made with the
     /// first material.
     layouts: Option<SurfaceLayouts>,
@@ -37,6 +37,9 @@ pub(super) struct State3D {
     samples: u32,
     /// What has been said about the device falling short, once each.
     warned: HashSet<HdrDegraded>,
+    /// The shadow map sizes asked for past the device's limit, said once
+    /// each.
+    pub(super) shadow_warned: HashSet<u32>,
 }
 
 impl Default for State3D {
@@ -48,6 +51,7 @@ impl Default for State3D {
             frame: 0,
             samples: Hdr3D::DEFAULT_SAMPLES,
             warned: HashSet::new(),
+            shadow_warned: HashSet::new(),
         }
     }
 }

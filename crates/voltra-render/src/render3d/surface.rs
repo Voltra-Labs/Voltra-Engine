@@ -73,17 +73,22 @@ mod tests {
             .iter()
             .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Image { .. }))
             .count() as u32;
-        // Every slot the layout binds — five standard, four custom — and
-        // room for 140's shadow array and 141's cube and table.
-        let bound = SURFACE_TEXTURES + CUSTOM_TEXTURES as u32;
-        assert_eq!(textures, SURFACE_TEXTURES, "the standard samples its five");
-        assert_eq!(bound, 9);
-        assert!(bound + 3 <= PLANNED_TEXTURES, "room for 140 and 141");
+        // Every slot the layouts bind — five standard, four custom, 140's
+        // shadow array — and room for 141's cube and table.
+        let bound = SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 1;
+        assert_eq!(
+            textures,
+            SURFACE_TEXTURES + 1,
+            "the standard samples its five and the shadow map"
+        );
+        assert_eq!(bound, 10);
+        assert!(bound + 2 <= PLANNED_TEXTURES, "room for 141");
         let samplers = module
             .global_variables
             .iter()
             .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Sampler { .. }))
             .count() as u32;
+        assert_eq!(samplers, 2, "the surfaces' and the shadow's comparison");
         assert!(samplers <= limits.max_samplers_per_shader_stage);
         // The blocks, under a 16 KiB uniform block.
         for size in [
@@ -114,6 +119,7 @@ mod tests {
             .count() as u32;
         assert_eq!(locations, 6);
         assert!(locations <= limits.max_inter_stage_shader_variables);
+        assert!(module.entry_points.iter().any(|e| e.name == "vs_shadow"));
         for entry in SURFACE_ENTRIES {
             assert!(
                 module.entry_points.iter().any(|e| e.name == entry),

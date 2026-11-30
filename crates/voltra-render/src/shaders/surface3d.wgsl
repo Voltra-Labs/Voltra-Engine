@@ -78,8 +78,8 @@ struct VertexOut {
     @location(5) @interpolate(flat, either) lights: vec3<u32>,
 };
 
-@vertex
-fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
+// The vertex placed in the world and seen through the frame's view.
+fn vertex_out(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     let local = vec4<f32>(vertex.position, 1.0);
     let world = vec3<f32>(
         dot(instance.model_x, local),
@@ -104,6 +104,23 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     out.uv = vertex.uv;
     out.tint = instance.tint;
     out.lights = instance.lights;
+    return out;
+}
+
+@vertex
+fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
+    return vertex_out(vertex, instance);
+}
+
+// A shadow cascade's: the frame's view is the cascade's orthographic box,
+// standard depth (0 at its face toward the light). A caster in front of
+// the box is flattened onto that face ("pancaking") rather than clipped
+// away — `unclipped_depth` needs DEPTH_CLIP_CONTROL, which WebGL2 lacks.
+// Orthographic: w is 1.
+@vertex
+fn vs_shadow(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
+    var out = vertex_out(vertex, instance);
+    out.clip.z = max(out.clip.z, 0.0);
     return out;
 }
 

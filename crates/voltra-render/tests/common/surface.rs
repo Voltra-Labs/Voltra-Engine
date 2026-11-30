@@ -124,6 +124,7 @@ pub fn picture_at(
         clear: CLEAR,
         lighting,
         time,
+        casters: voltra_render::render3d::ShadowCasters3D::NONE,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);

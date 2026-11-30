@@ -2,7 +2,7 @@
 //! reads it: group 0, binding 0, shared by the surface and the sky.
 
 use bytemuck::{Pod, Zeroable};
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 
 use super::environment::SkyGradient;
 use super::Lighting3D;
@@ -67,14 +67,7 @@ impl FrameUniform3D {
             inverse_view_proj: inverse.to_cols_array_2d(),
             eye: view.eye.extend(perspective).to_array(),
             forward: view.forward.extend(0.0).to_array(),
-            ambient: rgb(
-                ambient,
-                if time.is_finite() {
-                    time.rem_euclid(Self::TIME_WRAP)
-                } else {
-                    0.0
-                },
-            ),
+            ambient: rgb(ambient, wrapped(time)),
             fog_color: rgb(fog_color, fog.map_or(0.0, |fog| fog.sky_tint)),
             fog: fog.map_or([0.0; 4], |fog| {
                 [fog.density, fog.height, fog.height_falloff, 0.0]
@@ -83,6 +76,32 @@ impl FrameUniform3D {
             sky_horizon: rgb(sky.horizon, 0.0),
             sky_bottom: rgb(sky.bottom, 0.0),
         }
+    }
+}
+
+impl FrameUniform3D {
+    /// What a shadow cascade is drawn with: `view_proj` its world to clip
+    /// space, an orthographic view along `direction` (the light's), at
+    /// `time` seconds — what a cut-out's `surface()` reads in the shadow
+    /// pass. No ambient, fog or sky: that pass writes depth alone.
+    pub fn shadow(view_proj: Mat4, direction: Vec3, time: f32) -> Self {
+        let direction = direction.normalize_or_zero();
+        Self {
+            view_proj: view_proj.to_cols_array_2d(),
+            inverse_view_proj: Mat4::IDENTITY.to_cols_array_2d(),
+            forward: direction.extend(0.0).to_array(),
+            ambient: [0.0, 0.0, 0.0, wrapped(time)],
+            ..Self::zeroed()
+        }
+    }
+}
+
+/// `time` wrapped at [`FrameUniform3D::TIME_WRAP`]; 0 when not finite.
+fn wrapped(time: f32) -> f32 {
+    if time.is_finite() {
+        time.rem_euclid(FrameUniform3D::TIME_WRAP)
+    } else {
+        0.0
     }
 }
 
@@ -145,5 +164,9 @@ mod tests {
             0.0
         );
         assert_eq!(size_of::<FrameUniform3D>(), 256);
+        let cascade = FrameUniform3D::shadow(Mat4::IDENTITY, Vec3::NEG_Y * 2.0, 3600.25);
+        assert_eq!(cascade.eye[3], 0.0, "orthographic");
+        assert_eq!(cascade.forward, [0.0, -1.0, 0.0, 0.0]);
+        assert_eq!(cascade.ambient, [0.0, 0.0, 0.0, 0.25]);
     }
 }

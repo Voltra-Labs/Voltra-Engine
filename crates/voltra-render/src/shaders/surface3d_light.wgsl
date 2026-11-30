@@ -21,11 +21,13 @@ struct PunctualGpu {
     spot: vec4<f32>,
 };
 
-// The frame's lights. counts.x directional, counts.y point and spot.
+// The frame's lights. counts.x directional, counts.y point and spot; the
+// shadowed directional light's cascades (shadow3d.wgsl).
 struct Lights3D {
     counts: vec4<u32>,
     directional: array<DirectionalGpu, 4>,
     punctual: array<PunctualGpu, 128>,
+    shadow: ShadowGpu,
 };
 
 @group(0) @binding(1) var<uniform> lights: Lights3D;
@@ -96,10 +98,11 @@ fn light_index(list: vec3<u32>, i: u32) -> u32 {
 }
 
 // `s` lit by the frame's lights — the directional ones whose bit the
-// instance's list sets, the point and spot lights it names — and ambient,
-// as the standard block's `unlit` says: Filament's BRDF, capped at
-// MAX_LIGHT. The loops have fixed bounds and no texture in them, so they
-// leave the uniformity of what follows alone.
+// instance's list sets, the shadowed one through its shadow, the point and
+// spot lights it names — and ambient, as the standard block's `unlit`
+// says: Filament's BRDF, capped at MAX_LIGHT. The loops have fixed bounds
+// and no texture in them, so they leave the uniformity of what follows
+// alone; the shadow is read before them, at an explicit level.
 fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
     let base = s.base_color;
     let metallic = clamp(s.metallic, 0.0, 1.0);
@@ -113,11 +116,14 @@ fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
     let n_dot_v = min(abs(dot(n, v)) + 1.0e-5, 1.0);
     let a = roughness * roughness;
 
+    let receives = (in.light_list.z & RECEIVES_SHADOWS) != 0u;
+    let shadow = sun_shadow(in.world, in.normal, receives);
     var direct = vec3<f32>(0.0);
     for (var i = 0u; i < 4u; i = i + 1u) {
         if i < lights.counts.x && ((in.light_list.z >> i) & 1u) == 1u {
             let sun = lights.directional[i];
-            direct = direct + direct_light(n, v, sun.toward.xyz, sun.color.rgb, diffuse_color, f0, a, n_dot_v);
+            let seen = select(1.0, shadow, i == lights.shadow.params.x);
+            direct = direct + direct_light(n, v, sun.toward.xyz, sun.color.rgb * seen, diffuse_color, f0, a, n_dot_v);
         }
     }
     for (var i = 0u; i < 8u; i = i + 1u) {

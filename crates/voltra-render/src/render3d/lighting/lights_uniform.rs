@@ -5,6 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
 use super::{Lighting3D, MAX_DIRECTIONAL, MAX_PUNCTUAL};
+use crate::render3d::shadow::ShadowGpu;
 
 /// One directional light: toward it (unit length) and its colour times
 /// its energy.
@@ -30,14 +31,16 @@ struct PunctualGpu {
 
 /// The uniform holding every light of a frame: how many of each, then up
 /// to [`MAX_DIRECTIONAL`] directional and [`MAX_PUNCTUAL`] point and spot
-/// lights. 6 288 bytes — under WebGL2's 16 KiB block with stage 140's
-/// cascades and 141's sky coefficients to come (a test holds it there).
+/// lights, then the shadowed light's cascades. 6 624 bytes — under
+/// WebGL2's 16 KiB block with 141's sky coefficients to come (a test holds
+/// it there).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct LightsUniform3D {
     counts: [u32; 4],
     directional: [DirectionalGpu; MAX_DIRECTIONAL],
     punctual: [PunctualGpu; MAX_PUNCTUAL],
+    shadow: ShadowGpu,
 }
 
 impl LightsUniform3D {
@@ -90,6 +93,7 @@ impl LightsUniform3D {
                 spot: direction.extend(offset).to_array(),
             };
         }
+        out.shadow = ShadowGpu::new(lighting.shadow.as_ref());
         out.counts = [
             lighting.directional.len().min(MAX_DIRECTIONAL) as u32,
             lighting.punctual.len().min(MAX_PUNCTUAL) as u32,
@@ -105,20 +109,26 @@ mod tests {
     use super::*;
     use crate::render3d::{DirectionalLight, PunctualLight, SpotCone};
 
-    /// What later stages put beside the lights in the same 16 KiB block:
-    /// 140's four cascades (a matrix each, their splits and the bias) and
-    /// 141's nine spherical-harmonic coefficients.
-    const CASCADES_140: usize = 4 * 64 + 16 + 16;
+    /// What a later stage puts beside the lights in the same 16 KiB
+    /// block: 141's nine spherical-harmonic coefficients.
     const SKY_SH_141: usize = 9 * 16;
 
     #[test]
     fn the_array_fits_webgl2_s_block_with_what_is_to_come() {
         assert_eq!(size_of::<PunctualGpu>(), 48);
         assert!(size_of::<PunctualGpu>() <= 64, "the plan's budget a light");
-        assert_eq!(size_of::<LightsUniform3D>(), 16 + 4 * 32 + 128 * 48);
+        // The lights, then 140's four cascades: a matrix each, their
+        // splits, both biases, the light and count, the fade and texel.
+        let cascades = size_of::<ShadowGpu>();
+        assert_eq!(cascades, 4 * 64 + 5 * 16);
+        assert_eq!(
+            size_of::<LightsUniform3D>(),
+            16 + 4 * 32 + 128 * 48 + cascades
+        );
+        assert_eq!(size_of::<LightsUniform3D>(), 6624);
         let limits = wgpu::Limits::downlevel_webgl2_defaults();
         assert_eq!(limits.max_uniform_buffer_binding_size, 16 << 10);
-        let planned = size_of::<LightsUniform3D>() + CASCADES_140 + SKY_SH_141;
+        let planned = size_of::<LightsUniform3D>() + SKY_SH_141;
         assert!(
             planned as u64 <= limits.max_uniform_buffer_binding_size,
             "{planned}"

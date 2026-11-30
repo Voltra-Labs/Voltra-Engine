@@ -28,13 +28,17 @@ impl AlphaClass {
     }
 }
 
-/// Which pass a surface pipeline draws for. The main colour pass now; the
-/// shadow (140) and picking (146) passes are its later variants.
+/// Which pass a surface pipeline draws for. The main colour pass and the
+/// shadow map's; picking (146) is its later variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SurfacePass {
     /// The camera's colour and depth.
     #[default]
     Main,
+    /// A shadow cascade's depth, from the light: no colour, casters in
+    /// front of the cascade flattened onto it (`vs_shadow`), an opaque
+    /// surface with no fragment stage, a masked one cut out (`fs_cutout`).
+    Shadow,
 }
 
 /// What a surface pipeline's vertex stage reads. A mesh's own vertices

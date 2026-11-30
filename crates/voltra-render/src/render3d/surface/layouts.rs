@@ -1,8 +1,9 @@
 //! What every surface pipeline and material binds against, made once per
-//! renderer: the two group layouts, the sampler and the white texture an
-//! empty slot binds.
+//! renderer: the group layouts, the samplers, the white texture an empty
+//! slot binds and the shadow map a frame with no shadow binds.
 
 use super::compose::CUSTOM_TEXTURES;
+use crate::render3d::shadow::ShadowMap3D;
 use crate::texture::Texture;
 
 /// How many textures a standard surface samples: base colour,
@@ -25,9 +26,13 @@ pub const CUSTOM_TEXTURE_BINDING: u32 = CUSTOM_BLOCK_BINDING + 1;
 /// Cheap to clone: every field is reference-counted.
 #[derive(Debug, Clone)]
 pub struct SurfaceLayouts {
-    /// Group 0: the frame's view, ambient, fog and sky (binding 0) and its
-    /// light array (binding 1).
+    /// Group 0: the frame's view, ambient, fog and sky (binding 0), its
+    /// light array (binding 1), the shadow map (binding 2, a depth array)
+    /// and its comparison sampler (binding 3).
     pub frame: wgpu::BindGroupLayout,
+    /// Group 0 of the shadow pass: a cascade's frame alone (binding 0) —
+    /// the shadow map is what it draws into.
+    pub shadow_frame: wgpu::BindGroupLayout,
     /// Group 1: a material's numbers, the sampler and its five textures,
     /// then a custom surface's uniform block and its four textures — bound
     /// by every material, a standard one's empty (a zeroed block, white).
@@ -37,6 +42,12 @@ pub struct SurfaceLayouts {
     /// 1 × 1 white: every factor's texture where none is named. White
     /// reads 1 through either view, so one stands for colour and data.
     pub white: wgpu::TextureView,
+    /// Compares a receiver's depth with the shadow map's, filtered
+    /// bilinearly: four texels' answers blended, the start of PCF.
+    pub shadow_sampler: wgpu::Sampler,
+    /// A 1 × 1 shadow map of two layers, bound when a frame casts no
+    /// shadow (the light uniform says so, and it is never read as one).
+    pub no_shadow: wgpu::TextureView,
 }
 
 impl SurfaceLayouts {
@@ -60,7 +71,28 @@ impl SurfaceLayouts {
                 uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
                 // The light array, read where a surface is lit.
                 uniform(1, wgpu::ShaderStages::FRAGMENT),
+                // The shadow map and the sampler comparing with it.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
             ],
+        });
+        let shadow_frame = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("surface-shadow-frame-layout"),
+            entries: &[uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT)],
         });
         let texture = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -119,9 +151,12 @@ impl SurfaceLayouts {
         });
         Self {
             frame,
+            shadow_frame,
             material,
             sampler,
             white: Texture::white(device, queue).view().clone(),
+            shadow_sampler: ShadowMap3D::sampler(device),
+            no_shadow: ShadowMap3D::new(device, 1, 1).array().clone(),
         }
     }
 }

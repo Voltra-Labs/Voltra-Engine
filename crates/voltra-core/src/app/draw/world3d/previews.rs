@@ -168,6 +168,7 @@ impl SurfacePreviews {
                 clear: wgpu::Color::TRANSPARENT,
                 lighting: preview_lighting(),
                 time: 0.0,
+                casters: voltra_render::render3d::ShadowCasters3D::NONE,
             };
             renderer.render_3d_into(&shown.target, &scene, &Look3D::default(), Layer::EMPTY);
             shown.drawn = Some(wanted);

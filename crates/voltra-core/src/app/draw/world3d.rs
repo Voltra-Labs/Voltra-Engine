@@ -240,6 +240,7 @@ impl World3D {
             draws: &draws,
             clear,
             time: sources.time,
+            casters: voltra_render::render3d::ShadowCasters3D::NONE,
         };
         let look = shot.camera.look();
         match (output, picture) {
