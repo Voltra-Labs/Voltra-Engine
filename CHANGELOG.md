@@ -75,6 +75,19 @@ stages land, for the 0.5 entry.
   its test; windowed and release, it is logged and counted. Distinct
   messages said are capped at 64.
 
+- **Point and spot lights, several suns, sky and fog** (stage 139):
+  every `DirectionalLight3D` now lights (up to four a view), not only the
+  lowest entity's; `PointLight3D` and `SpotLight3D` are new, each mesh lit
+  by the eight that matter most to it; every light has `layers` and
+  `MeshInstance3D` `light_layers`. `Environment3D` gains `ambient_energy`,
+  `background` (`Clear`, `Color`, `Gradient`) and `fog`. In
+  `voltra-render`, `Lighting3D::directional` is a `Vec` and gains
+  `punctual`, `sky` and `fog`; `Instance3D` gains `lights` (a `Uint32x3`
+  attribute at location 11); the frame's lights are a second uniform,
+  `LightsUniform3D`, at group 0 binding 1, and `FrameUniform3D::new` takes
+  the clear colour. `lighting3d::gather` answers a
+  `Gathered3D`, and `DrawList3D::light` gives each instance its list.
+
 ## [0.4.0] — 2026-11-27
 
 0.4 closes, stage by stage (119–131), the gaps `docs/ARCHITECTURE.md`
