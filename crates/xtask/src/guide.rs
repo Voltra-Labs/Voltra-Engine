@@ -157,7 +157,9 @@ mod tests {
             r"E:\later\bin",
         ]
         .map(PathBuf::from);
-        let has_bash = |p: &Path| !p.starts_with(r"C:\Tools");
+        // By text, not `Path::starts_with`: off Windows a `\` path is one
+        // component, so a component prefix never matches there.
+        let has_bash = |p: &Path| !p.to_string_lossy().starts_with(r"C:\Tools");
         let picked = pick_bash(dirs, Some(Path::new(r"C:\Windows")), has_bash);
         assert_eq!(
             picked,
