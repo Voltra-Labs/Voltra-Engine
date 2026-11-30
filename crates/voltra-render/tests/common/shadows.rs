@@ -206,3 +206,53 @@ pub fn darker(lit: &[[u8; 4]], shadowed: &[[u8; 4]], by: i32) -> (usize, usize) 
         .count();
     (dark, drawn.len())
 }
+
+pub const SIZE: u32 = 256;
+/// The top-down camera's view: over x = −1.5, 2 m to each side.
+pub const CENTER_X: f32 = -1.5;
+pub const HALF: f32 = 2.0;
+
+pub fn one_cascade() -> ShadowSettings3D {
+    ShadowSettings3D {
+        cascades: 1,
+        max_distance: 30.0,
+        ..ShadowSettings3D::default()
+    }
+}
+
+/// The world x of pixel column `px` of the top-down shot, and z of row
+/// `py`.
+pub fn world_of(p: f32) -> f32 {
+    -HALF + (p + 0.5) * (2.0 * HALF / SIZE as f32)
+}
+
+/// Where along `levels` (pixel centres at `world(i)`) brightness first
+/// falls below `threshold` from `from`, and where it rises again: the
+/// crossings, interpolated between pixels.
+pub fn crossings(levels: &[i32], threshold: f32, world: impl Fn(usize) -> f32) -> (f32, f32) {
+    let cross = |i: usize| {
+        let (a, b) = (levels[i - 1] as f32, levels[i] as f32);
+        let t = (threshold - a) / (b - a);
+        world(i - 1) + (world(i) - world(i - 1)) * t
+    };
+    let fall = (1..levels.len())
+        .find(|&i| (levels[i] as f32) < threshold && (levels[i - 1] as f32) >= threshold)
+        .expect("a shadow's edge");
+    let rise = (fall + 1..levels.len())
+        .find(|&i| (levels[i] as f32) >= threshold && (levels[i - 1] as f32) < threshold)
+        .expect("its far edge");
+    (cross(fall), cross(rise))
+}
+
+pub fn looking_down() -> View3D {
+    View3D::perspective(
+        Affine3A::from_rotation_translation(
+            Quat::from_rotation_x(-(2.0f32 / 5.0).atan()),
+            Vec3::new(0.0, 2.0, 5.0),
+        ),
+        60f32.to_radians(),
+        1.0,
+        0.1,
+        None,
+    )
+}
