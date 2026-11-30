@@ -87,6 +87,18 @@ stages land, for the 0.5 entry.
   `LightsUniform3D`, at group 0 binding 1, and `FrameUniform3D::new` takes
   the clear colour. `lighting3d::gather` answers a
   `Gathered3D`, and `DrawList3D::light` gives each instance its list.
+- **Directional shadows, cascaded** (stage 140): `DirectionalLight3D`
+  gains `shadows: Option<Shadows3D>` and `MeshInstance3D` `cast_shadows`
+  and `receive_shadows` (true), so a struct literal of either needs the
+  new fields; `default.render.ron` gains `shadow_resolution` (2048). In
+  `voltra-render`, `Lighting3D` gains `shadow` (`ShadowCascades3D`) and
+  `Scene3D` `casters` (`ShadowCasters3D::NONE` for none); group 0 of the
+  surface pipelines gains the shadow map and its comparison sampler
+  (bindings 2 and 3), `LightsUniform3D` the cascades (6 624 bytes);
+  `SurfacePass` gains `Shadow`; the third word of `Instance3D::lights`
+  carries `RECEIVES_SHADOWS` above the directional bits.
+  `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
+  `DrawList3D` the casters.
 
 ## [0.4.0] — 2026-11-27
 

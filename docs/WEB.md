@@ -154,6 +154,15 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   binds within WebGL2's 16 KiB, an instance's flat `Uint32x3` list indexes
   it in GLSL ES 300, and the sky lands at the far plane after GL's clip
   remap.
+- `shadows3d.mjs` requires, on both, the sun's shadows on the ground
+  (a floating box's and a grate's bars) and an unshadowed tile in the
+  native frame's colours: the shadow map is a `Depth32Float` array of two
+  layers at least (GL makes a one-layer texture a plain 2D one), each
+  layer drawn as a depth attachment with casters flattened in the vertex
+  stage (no unclipped depth on WebGL2), and read through a comparison
+  sampler at level 0 — `textureGrad` in GLSL ES 300. `shadow_resolution`
+  past the device's limit (2048 is what WebGL2 promises) is drawn at the
+  limit, said once.
 
 ## Checking a web build
 
@@ -168,6 +177,7 @@ node crates/voltra-player/web/test/mixed3d.mjs       # 3D through AgX, a 2D over
 node crates/voltra-player/web/test/materials3d.mjs   # surface materials lit as natively, on both
 node crates/voltra-player/web/test/custom3d.mjs      # custom surface materials, on both
 node crates/voltra-player/web/test/lights3d.mjs      # point lights, the sky and fog, on both
+node crates/voltra-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
 node crates/voltra-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 ```
 
