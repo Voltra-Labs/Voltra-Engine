@@ -264,9 +264,25 @@ fn a_quarter_texel_s_move_leaves_the_first_cascade_bit_identical() {
         8,
     );
     assert!(dark > 200, "{dark} pixels in shadow");
-    // A move of a texel and a half steps the box: the readback sees it.
-    let (_, stepped) = with(&mut gpu, start + texel * 1.5);
+    // A move of a texel and a half steps the box: the readback sees it…
+    let step = start + texel * 1.5;
+    assert_ne!(fit(step).cascades[0], fit(start).cascades[0], "it stepped");
+    let (stepped_pixels, stepped) = with(&mut gpu, step);
     assert!(layer != stepped, "a stepped cascade reads differently");
+    // …but it stepped by whole texels, so the map slid under the world
+    // and the shadow at every world point the camera sees is the same —
+    // what keeps a moving camera's shadows from shimmering. Allowed: a
+    // pixel or two of a depth rounded the other way at an edge.
+    let shimmered = pixels
+        .iter()
+        .zip(&stepped_pixels)
+        .filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) > 2))
+        .count();
+    assert!(
+        shimmered * 1000 <= pixels.len(),
+        "{shimmered} of {} pixels changed as the box stepped",
+        pixels.len()
+    );
 }
 
 fn shot_unshadowed(

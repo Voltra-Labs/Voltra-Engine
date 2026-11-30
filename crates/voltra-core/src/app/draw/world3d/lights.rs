@@ -31,7 +31,9 @@ impl World3D {
         for &entity in &gathered.unshadowed {
             if self.light_warned.insert((entity, "unshadowed")) {
                 log::warn!(
-                    "the DirectionalLight3D on {entity:?} has shadows, but one sun a view casts                      them — the one on {caster:?}, the lowest entity index: it is drawn                      unshadowed"
+                    "the DirectionalLight3D on {entity:?} has shadows, but one sun a view casts \
+                     them — the one on {caster:?}, the lowest entity index: it is drawn \
+                     unshadowed"
                 );
             }
         }

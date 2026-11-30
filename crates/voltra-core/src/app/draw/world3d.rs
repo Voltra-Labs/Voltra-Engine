@@ -186,8 +186,12 @@ impl World3D {
             }
         }
         let mut gathered = self.lighting(world, camera, &view);
-        let asked = self.settings.unwrap_or_default().shadow_resolution;
-        gathered.fit_shadow(&view, renderer.shadow_resolution(asked));
+        // Asked of the device only when a sun casts, so a project's size
+        // past the device's limit is said where a shadow would show it.
+        if gathered.shadow.is_some() {
+            let asked = self.settings.unwrap_or_default().shadow_resolution;
+            gathered.fit_shadow(&view, renderer.shadow_resolution(asked));
+        }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         meshes.upload(renderer.context().device());
         let count = world
