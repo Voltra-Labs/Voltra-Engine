@@ -1,9 +1,10 @@
 //! The sky's pipeline: one triangle over a 3D target at the far plane,
-//! drawn where nothing else was.
+//! drawn where nothing else was — a gradient, or a panorama.
 
 use super::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 
-/// Draws the frame's sky ([`Lighting3D::sky`](super::Lighting3D::sky)):
+/// Draws the frame's sky ([`Lighting3D::sky`](super::Lighting3D::sky)) —
+/// the gradient from the frame's uniform, or the panorama bound as group 1:
 /// a full-screen triangle at depth 0 — the far plane under reversed Z,
 /// what depth is cleared to — tested `GreaterEqual` without writing, so it
 /// lands only on pixels (and samples) nothing was drawn on. Drawn after the
@@ -15,10 +16,11 @@ pub(super) struct SkyPipeline {
 }
 
 impl SkyPipeline {
-    /// The pipeline into `format` at `samples`, its group 0 `frame`.
+    /// The pipeline into `format` at `samples`, its group 0 `frame`, its
+    /// group 1 `panorama`.
     pub fn new(
         device: &wgpu::Device,
-        frame: &wgpu::BindGroupLayout,
+        (frame, panorama): (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),
         format: wgpu::TextureFormat,
         samples: u32,
     ) -> Self {
@@ -28,7 +30,7 @@ impl SkyPipeline {
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sky-3d-layout"),
-            bind_group_layouts: &[Some(frame)],
+            bind_group_layouts: &[Some(frame), Some(panorama)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -69,9 +71,11 @@ impl SkyPipeline {
         Self { pipeline }
     }
 
-    /// Records the sky into `pass`, its group 0 already bound.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    /// Records the sky into `pass`, its group 0 already bound, `panorama`
+    /// as its group 1 (a stand-in under a gradient).
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, panorama: &wgpu::BindGroup) {
         pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(1, panorama, &[]);
         pass.draw(0..3, 0..1);
     }
 }

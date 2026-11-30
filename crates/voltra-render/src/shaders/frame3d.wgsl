@@ -1,5 +1,6 @@
 // The 3D frame's view, ambient, fog and sky: group 0 binding 0 of the
-// surface and the sky pipelines (`lighting::FrameUniform3D`).
+// surface and the sky pipelines (`lighting::FrameUniform3D`), and the
+// sky's light textures beside it (bindings 4–6).
 
 const PI: f32 = 3.14159265358979;
 // The most light a surface sends back, per channel. A mirror-smooth
@@ -26,10 +27,17 @@ struct Frame3D {
     // height; z: how fast it thins upward, per metre.
     fog: vec4<f32>,
     // The sky, straight up, level and straight down (rgb); a flat
-    // background is all three the same.
+    // background is all three the same. sky_top.w: 1 when the sky is a
+    // panorama (the gradient unused); sky_horizon.w: the panorama's
+    // energy; sky_bottom.w: the cube's last level, what fog reads.
     sky_top: vec4<f32>,
     sky_horizon: vec4<f32>,
     sky_bottom: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame3D;
+// The sky's prefiltered cube (a black stand-in with no sky), the split
+// sum's BRDF table, and the sampler both are read through.
+@group(0) @binding(4) var sky_cube: texture_cube<f32>;
+@group(0) @binding(5) var brdf_table: texture_2d<f32>;
+@group(0) @binding(6) var sky_sampler: sampler;

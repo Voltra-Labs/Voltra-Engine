@@ -142,7 +142,7 @@ fn the_sky_is_drawn_behind_the_geometry_only_and_under_what_blends() {
             (SIZE, SIZE),
             looking_down_minus_z(FOV, None),
             Lighting3D {
-                sky: Some(SKY),
+                sky: Some(SKY.into()),
                 ..Lighting3D::DARK
             },
             &[
@@ -227,7 +227,7 @@ fn fog_tinted_by_the_sky_fades_distant_things_into_it() {
         (SIZE, SIZE),
         looking_down_minus_z(FOV, None),
         Lighting3D {
-            sky: Some(SKY),
+            sky: Some(SKY.into()),
             fog: Some(fog),
             ..Lighting3D::DARK
         },

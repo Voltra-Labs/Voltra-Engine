@@ -121,6 +121,7 @@ pub fn shot(
             draws: &caster_draws,
             cascades,
         },
+        environment: None,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

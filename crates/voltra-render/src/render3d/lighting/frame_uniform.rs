@@ -5,7 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
 use super::environment::SkyGradient;
-use super::Lighting3D;
+use super::{Lighting3D, Sky3D};
 use crate::render3d::view::View3D;
 
 /// Group 0 binding 0 of the surface and sky pipelines: the view, its
@@ -40,15 +40,24 @@ impl FrameUniform3D {
     /// The sky the fog's tint reads is `lighting`'s, else the clear colour
     /// where it is opaque, else the fog's own colour — an overlay shows
     /// what drew before it, which the fog cannot know, so its tint does
-    /// nothing. Broken numbers draw as nothing rather than as NaN.
+    /// nothing. A panorama sky is marked, with its energy, for the sky and
+    /// the fog to read the environment map ([`with_sky_cube`](Self::with_sky_cube)
+    /// says how blurry the fog's read is). Broken numbers draw as nothing
+    /// rather than as NaN.
     pub fn new(view: &View3D, lighting: &Lighting3D, clear: [f32; 4], time: f32) -> Self {
         let finite3 = |c: [f32; 3]| c.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
         let ambient = finite3(lighting.ambient);
         let perspective = if view.is_orthographic() { 0.0 } else { 1.0 };
         let fog = lighting.fog.map(|fog| fog.sanitized());
         let fog_color = fog.map_or([0.0; 3], |fog| fog.color);
+        let panorama = match lighting.sky {
+            Some(Sky3D::Panorama { energy }) if energy.is_finite() => Some(energy.max(0.0)),
+            Some(Sky3D::Panorama { .. }) => Some(0.0),
+            _ => None,
+        };
         let sky = match lighting.sky {
-            Some(sky) => sky.sanitized(),
+            Some(Sky3D::Gradient(sky)) => sky.sanitized(),
+            Some(Sky3D::Panorama { .. }) => SkyGradient::flat(fog_color),
             None if clear[3] > 0.0 && clear.iter().all(|c| c.is_finite()) => SkyGradient::flat(
                 finite3([clear[0], clear[1], clear[2]].map(|c| c / clear[3])),
             ),
@@ -72,10 +81,21 @@ impl FrameUniform3D {
             fog: fog.map_or([0.0; 4], |fog| {
                 [fog.density, fog.height, fog.height_falloff, 0.0]
             }),
-            sky_top: rgb(sky.top, 0.0),
-            sky_horizon: rgb(sky.horizon, 0.0),
+            sky_top: rgb(sky.top, if panorama.is_some() { 1.0 } else { 0.0 }),
+            sky_horizon: rgb(sky.horizon, panorama.unwrap_or(0.0)),
             sky_bottom: rgb(sky.bottom, 0.0),
         }
+    }
+
+    /// Itself with the environment map's cube `last_level` deep: the level
+    /// a panorama sky's fog tint reads, its blurriest.
+    pub fn with_sky_cube(mut self, last_level: f32) -> Self {
+        self.sky_bottom[3] = if last_level.is_finite() {
+            last_level.max(0.0)
+        } else {
+            0.0
+        };
+        self
     }
 }
 
@@ -164,6 +184,26 @@ mod tests {
             0.0
         );
         assert_eq!(size_of::<FrameUniform3D>(), 256);
+        let panorama = FrameUniform3D::new(
+            &view,
+            &Lighting3D {
+                sky: Some(Sky3D::Panorama { energy: 2.5 }),
+                ..Lighting3D::DARK
+            },
+            [0.0; 4],
+            0.0,
+        )
+        .with_sky_cube(5.0);
+        assert_eq!(
+            (
+                panorama.sky_top[3],
+                panorama.sky_horizon[3],
+                panorama.sky_bottom[3]
+            ),
+            (1.0, 2.5, 5.0),
+            "marked, its energy, the fog's level"
+        );
+        assert_eq!(lit.sky_top[3], 0.0, "a flat sky is no panorama");
         let cascade = FrameUniform3D::shadow(Mat4::IDENTITY, Vec3::NEG_Y * 2.0, 3600.25);
         assert_eq!(cascade.eye[3], 0.0, "orthographic");
         assert_eq!(cascade.forward, [0.0, -1.0, 0.0, 0.0]);

@@ -5,10 +5,11 @@ use super::depth::DEPTH_CLEAR;
 use super::frame_group::frame_group;
 use super::hdr::Hdr3D;
 use super::instance_buffer::upload_instances;
-use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D};
+use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D, Sky3D};
 use super::scene::Scene3D;
 use super::shadow::{ShadowMap3D, ShadowPass3D};
 use super::sky::SkyPipeline;
+use super::sky_light::EnvironmentMap3D;
 use super::surface::{SurfaceBank, SurfaceLayouts};
 use super::targets::Targets3D;
 
@@ -20,12 +21,13 @@ use draws::{draw_meshes, key};
 /// then clears colour and depth, uploads the view, the lights and the
 /// instances, then one instanced draw per [`MeshDraw3D`], each through its
 /// material's pipeline variant — the sky, when there is one, after the
-/// opaque and masked and before the blended.
+/// opaque and masked and before the blended — lit by the scene's
+/// environment map when it has one.
 ///
 /// Owns what persists between frames — the surface pipelines, the sky's,
 /// the shadow pass and its map, the frame's uniforms and the instance
 /// buffer (grown, never shrunk); the targets are
-/// the shot's, the materials the caller's. Every call writes its buffers
+/// the shot's, the materials and the environment map the caller's. Every call writes its buffers
 /// before its own submit, so one pass serves one shot per submit
 /// (`Queue::write_buffer` lands at the next submit, for every draw of it).
 #[derive(Debug)]
@@ -34,6 +36,10 @@ pub struct Pass3D {
     frame_buffer: wgpu::Buffer,
     lights_buffer: wgpu::Buffer,
     frame_group: wgpu::BindGroup,
+    /// The environment map `frame_group` binds, by id.
+    bound_sky: Option<u64>,
+    /// Whether a panorama sky with no environment map was said.
+    panorama_warned: bool,
     /// What group 0 and the shadow pass are made against: the frame's
     /// layout the sky is built with too, the shadow sampler, the map bound
     /// when there is no shadow.
@@ -61,12 +67,14 @@ impl Pass3D {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let frame_group = frame_group(device, layouts, &frame_buffer, &lights_buffer, None);
+        let frame_group = frame_group(device, layouts, &frame_buffer, &lights_buffer, None, None);
         Self {
             bank,
             frame_buffer,
             lights_buffer,
             frame_group,
+            bound_sky: None,
+            panorama_warned: false,
             layouts: layouts.clone(),
             shadow: ShadowPass3D::new(device, layouts),
             sky: None,
@@ -125,26 +133,32 @@ impl Pass3D {
             &scene.casters,
             scene.time,
         );
-        if shadow.remade {
+        let environment = scene.environment;
+        let sky_id = environment.map(EnvironmentMap3D::id);
+        if shadow.remade || sky_id != self.bound_sky {
             self.frame_group = frame_group(
                 device,
                 &self.layouts,
                 &self.frame_buffer,
                 &self.lights_buffer,
                 self.shadow.map(),
+                environment,
             );
+            self.bound_sky = sky_id;
         }
+        // A panorama is drawn from the map; with none there is nothing to
+        // draw (a caller bug, said once).
+        let unmapped =
+            matches!(scene.lighting.sky, Some(Sky3D::Panorama { .. })) && environment.is_none();
+        if unmapped && !self.panorama_warned {
+            self.panorama_warned = true;
+            log::error!("a panorama sky with no environment map; no sky drawn (a caller bug)");
+        }
+        let last_level = environment.map(EnvironmentMap3D::last_level);
         let clear = [scene.clear.r, scene.clear.g, scene.clear.b, scene.clear.a].map(|c| c as f32);
-        queue.write_buffer(
-            &self.frame_buffer,
-            0,
-            bytemuck::bytes_of(&FrameUniform3D::new(
-                &scene.view,
-                &scene.lighting,
-                clear,
-                scene.time,
-            )),
-        );
+        let frame = FrameUniform3D::new(&scene.view, &scene.lighting, clear, scene.time)
+            .with_sky_cube(last_level.unwrap_or(0.0));
+        queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&frame));
         // Cascades that were not drawn are not read: the map bound may be
         // another shot's.
         let lights = if shadow.drawn || scene.lighting.shadow.is_none() {
@@ -155,12 +169,14 @@ impl Pass3D {
                 ..scene.lighting.clone()
             })
         };
+        let lights = lights.with_sky_cube(last_level);
         queue.write_buffer(&self.lights_buffer, 0, bytemuck::bytes_of(&lights));
-        if scene.lighting.sky.is_some() && self.sky.is_none() {
+        let drawn_sky = scene.lighting.sky.filter(|_| !unmapped);
+        if drawn_sky.is_some() && self.sky.is_none() {
             let hdr = self.hdr();
             self.sky = Some(SkyPipeline::new(
                 device,
-                &self.layouts.frame,
+                (&self.layouts.frame, &self.layouts.sky.panorama),
                 hdr.format,
                 hdr.samples,
             ));
@@ -207,7 +223,13 @@ impl Pass3D {
             multiview_mask: None,
         });
         pass.set_bind_group(0, &self.frame_group, &[]);
-        let sky = scene.lighting.sky.and(self.sky.as_ref());
+        let panorama = match (drawn_sky, environment) {
+            (Some(Sky3D::Panorama { .. }), Some(map)) => map.sky_group(),
+            _ => &self.layouts.sky.no_panorama,
+        };
+        let sky = drawn_sky
+            .and(self.sky.as_ref())
+            .map(|pipeline| (pipeline, panorama));
         draw_meshes(&mut pass, &self.bank, scene, instances, sky);
     }
 }

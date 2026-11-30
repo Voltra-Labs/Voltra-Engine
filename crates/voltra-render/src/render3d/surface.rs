@@ -74,21 +74,24 @@ mod tests {
             .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Image { .. }))
             .count() as u32;
         // Every slot the layouts bind — five standard, four custom, 140's
-        // shadow array — and room for 141's cube and table.
-        let bound = SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 1;
+        // shadow array, 141's sky cube and BRDF table: the plan's twelve.
+        let bound = SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 3;
         assert_eq!(
             textures,
-            SURFACE_TEXTURES + 1,
-            "the standard samples its five and the shadow map"
+            SURFACE_TEXTURES + 3,
+            "the standard samples its five, the shadow map, the cube and the table"
         );
-        assert_eq!(bound, 10);
-        assert!(bound + 2 <= PLANNED_TEXTURES, "room for 141");
+        assert_eq!(bound, PLANNED_TEXTURES);
+        assert!(bound <= limits.max_sampled_textures_per_shader_stage);
         let samplers = module
             .global_variables
             .iter()
             .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Sampler { .. }))
             .count() as u32;
-        assert_eq!(samplers, 2, "the surfaces' and the shadow's comparison");
+        assert_eq!(
+            samplers, 3,
+            "the surfaces', the shadow's comparison, the sky light's"
+        );
         assert!(samplers <= limits.max_samplers_per_shader_stage);
         // The blocks, under a 16 KiB uniform block.
         for size in [

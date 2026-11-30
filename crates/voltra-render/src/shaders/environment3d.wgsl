@@ -36,9 +36,17 @@ fn fog_amount(world: vec3<f32>) -> f32 {
     return clamp(1.0 - exp(-optical), 0.0, 1.0);
 }
 
+// The sky along `direction` as fog is tinted by it: the gradient, or a
+// panorama's prefiltered cube at its blurriest level (Godot's fog reads
+// its sky's radiance map so too), times the panorama's energy.
+fn fog_sky(direction: vec3<f32>) -> vec3<f32> {
+    let blurred = textureSampleLevel(sky_cube, sky_sampler, direction, frame.sky_bottom.w).rgb;
+    return select(sky_color(direction), blurred * frame.sky_horizon.w, frame.sky_top.w > 0.5);
+}
+
 // `color`, at `world`, seen through the fog: faded toward the fog's colour,
 // tinted by the sky the eye looks toward.
 fn apply_fog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
-    let tint = mix(frame.fog_color.rgb, sky_color(eye_ray(world)), frame.fog_color.w);
+    let tint = mix(frame.fog_color.rgb, fog_sky(eye_ray(world)), frame.fog_color.w);
     return mix(color, tint, fog_amount(world));
 }

@@ -84,12 +84,25 @@ pub fn picture(
 /// [`picture`] at `time` seconds, through `look`.
 pub fn picture_at(
     gpu: &mut Gpu,
-    (width, height): (u32, u32),
+    size: (u32, u32),
     view: View3D,
     lighting: Lighting3D,
     draws: &[Draw<'_>],
     time: f32,
     look: &Look3D,
+) -> Vec<[u8; 4]> {
+    picture_in(gpu, size, view, lighting, draws, (time, look), None)
+}
+
+/// [`picture_at`] with the scene's `environment` map.
+pub fn picture_in(
+    gpu: &mut Gpu,
+    (width, height): (u32, u32),
+    view: View3D,
+    lighting: Lighting3D,
+    draws: &[Draw<'_>],
+    (time, look): (f32, &Look3D),
+    environment: Option<&voltra_render::render3d::EnvironmentMap3D>,
 ) -> Vec<[u8; 4]> {
     let mut instances = Vec::new();
     let mut ranges = Vec::new();
@@ -125,6 +138,7 @@ pub fn picture_at(
         lighting,
         time,
         casters: voltra_render::render3d::ShadowCasters3D::NONE,
+        environment,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);

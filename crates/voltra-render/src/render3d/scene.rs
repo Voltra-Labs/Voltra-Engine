@@ -6,6 +6,7 @@ use super::instance::Instance3D;
 use super::lighting::Lighting3D;
 use super::mesh::Mesh3D;
 use super::shadow::ShadowCasters3D;
+use super::sky_light::EnvironmentMap3D;
 use super::surface::SurfaceMaterial3D;
 use super::tonemap::Tonemap;
 use super::view::View3D;
@@ -45,6 +46,11 @@ pub struct Scene3D<'a> {
     /// What casts into those cascades: [`ShadowCasters3D::NONE`] with no
     /// shadow, or none in reach.
     pub casters: ShadowCasters3D<'a>,
+    /// The sky's environment map: the panorama a
+    /// [`Sky3D::Panorama`](super::Sky3D::Panorama) draws, and the cube a
+    /// [`SkyLight3D`](super::SkyLight3D) lights the specular with. `None`
+    /// for neither.
+    pub environment: Option<&'a EnvironmentMap3D>,
     /// Seconds since the game started, what a surface's `in.time` reads:
     /// wrapped at an hour ([`FrameUniform3D::TIME_WRAP`](super::FrameUniform3D::TIME_WRAP)),
     /// so an `f32` keeps a quarter of a millisecond.

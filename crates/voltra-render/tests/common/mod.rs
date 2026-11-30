@@ -6,6 +6,7 @@
 pub mod custom;
 pub mod lights;
 pub mod shadows;
+pub mod sky;
 pub mod surface;
 
 use voltra_render::glam::{Affine3A, Quat, Vec3};
@@ -137,6 +138,7 @@ impl Gpu {
             lighting: Lighting3D::DARK,
             time: 0.0,
             casters: voltra_render::render3d::ShadowCasters3D::NONE,
+            environment: None,
         };
         self.renderer
             .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

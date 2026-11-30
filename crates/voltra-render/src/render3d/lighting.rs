@@ -16,12 +16,14 @@ mod falloff;
 mod frame_uniform;
 mod lights_uniform;
 mod list;
+mod sky;
 
 pub use environment::{Fog, SkyGradient};
 pub use falloff::{distance_attenuation, SpotCone, MIN_DISTANCE_SQUARED};
 pub use frame_uniform::FrameUniform3D;
 pub use lights_uniform::LightsUniform3D;
 pub use list::LightList3D;
+pub use sky::{Sky3D, SkyLight3D};
 
 use glam::Vec3;
 
@@ -111,11 +113,14 @@ pub struct Lighting3D {
     /// the first [`MAX_PUNCTUAL`] used.
     pub punctual: Vec<PunctualLight>,
     /// A uniform sky's light, linear RGB in the light units' energy: the
-    /// diffuse it gives a white surface.
+    /// diffuse it gives a white surface — unless `sky_light` lights.
     pub ambient: [f32; 3],
+    /// The ambient taken from a sky, in `ambient`'s place; `None` for the
+    /// uniform one.
+    pub sky_light: Option<SkyLight3D>,
     /// The sky drawn where nothing else is; `None` leaves the clear colour
     /// there.
-    pub sky: Option<SkyGradient>,
+    pub sky: Option<Sky3D>,
     /// The fog between the eye and what it sees; `None` for clear air.
     pub fog: Option<Fog>,
     /// The one directional light casting shadows, its cascades fitted to
@@ -129,6 +134,7 @@ impl Lighting3D {
         directional: Vec::new(),
         punctual: Vec::new(),
         ambient: [0.0; 3],
+        sky_light: None,
         sky: None,
         fog: None,
         shadow: None,

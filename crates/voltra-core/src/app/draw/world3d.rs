@@ -241,7 +241,7 @@ impl World3D {
             renderer.clear_color,
         );
         let mut lighting = gathered.lighting;
-        lighting.sky = sky;
+        lighting.sky = sky.map(Into::into);
         let scene = Scene3D {
             lighting,
             view,
@@ -254,6 +254,7 @@ impl World3D {
                 draws: &caster_draws,
                 cascades,
             },
+            environment: None,
         };
         let look = shot.camera.look();
         match (output, picture) {

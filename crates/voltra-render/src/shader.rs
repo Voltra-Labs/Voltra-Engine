@@ -33,17 +33,29 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/shadow3d.wgsl"),
     "\n",
+    include_str!("shaders/sky_light3d.wgsl"),
+    "\n",
     include_str!("shaders/environment3d.wgsl")
 );
 
-/// The 3D sky: a gradient by elevation drawn behind everything at the far
-/// plane. See `render3d::sky`.
+/// The 3D sky: a gradient by elevation, or a panorama, drawn behind
+/// everything at the far plane. See `render3d::sky`.
 pub const SKY_3D: &str = concat!(
     include_str!("shaders/frame3d.wgsl"),
     "\n",
     include_str!("shaders/environment3d.wgsl"),
     "\n",
+    include_str!("shaders/equirect3d.wgsl"),
+    "\n",
     include_str!("shaders/sky3d.wgsl")
+);
+
+/// A panorama prefiltered into a sky's specular cube, a face and a mip a
+/// pass. See `render3d::sky_light`.
+pub const SKY_PREFILTER_3D: &str = concat!(
+    include_str!("shaders/equirect3d.wgsl"),
+    "\n",
+    include_str!("shaders/sky_prefilter3d.wgsl")
 );
 
 /// Source of the shader that draws egui's tessellated triangles.

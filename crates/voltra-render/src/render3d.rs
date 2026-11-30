@@ -26,6 +26,7 @@ mod pass;
 mod scene;
 mod shadow;
 mod sky;
+mod sky_light;
 pub mod surface;
 mod targets;
 mod tonemap;
@@ -40,8 +41,8 @@ pub use hdr::{Hdr3D, HdrDegraded};
 pub use instance::{Instance3D, InstanceRefused};
 pub use lighting::{
     distance_attenuation, DirectionalLight, Fog, FrameUniform3D, LightList3D, Lighting3D,
-    LightsUniform3D, PunctualLight, SkyGradient, SpotCone, LIGHTS_PER_INSTANCE, MAX_DIRECTIONAL,
-    MAX_PUNCTUAL, MIN_DISTANCE_SQUARED,
+    LightsUniform3D, PunctualLight, Sky3D, SkyGradient, SkyLight3D, SpotCone, LIGHTS_PER_INSTANCE,
+    MAX_DIRECTIONAL, MAX_PUNCTUAL, MIN_DISTANCE_SQUARED,
 };
 pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
@@ -51,6 +52,11 @@ pub use shadow::{
     cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D,
     ShadowPass3D, ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION,
     SHADOW_CLEAR, SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
+};
+pub use sky_light::{
+    brdf_table, cube_mips, dfg, face_direction, half, mip_roughness, BrdfTable, EnvironmentMap3D,
+    Panorama, PanoramaError, Prefilter, SkyIrradiance, SkyLayouts, BRDF_TABLE_FORMAT,
+    BRDF_TABLE_SIZE, PANORAMA_FORMAT, PREFILTER_SAMPLES, PROJECTION_WIDTH,
 };
 pub use surface::{
     compose_surface, AlphaClass, AlphaMode, CustomImage, CustomShading, StandardSurface,

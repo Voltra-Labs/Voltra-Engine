@@ -29,11 +29,21 @@ struct PunctualGpu {
     spot: [f32; 4],
 }
 
+/// The sky's light (`sky_light3d.wgsl`'s `SkyLightGpu`): nine harmonic
+/// coefficients, energy multiplied in, then whether they light the
+/// diffuse, the cube's last level, the cube's energy, and whether the
+/// cube lights the specular.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+struct SkyLightGpu {
+    sh: [[f32; 4]; 9],
+    params: [f32; 4],
+}
+
 /// The uniform holding every light of a frame: how many of each, then up
 /// to [`MAX_DIRECTIONAL`] directional and [`MAX_PUNCTUAL`] point and spot
-/// lights, then the shadowed light's cascades. 6 624 bytes — under
-/// WebGL2's 16 KiB block with 141's sky coefficients to come (a test holds
-/// it there).
+/// lights, then the shadowed light's cascades and the sky's light.
+/// 6 784 bytes — under WebGL2's 16 KiB block (a test holds it there).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct LightsUniform3D {
@@ -41,6 +51,7 @@ pub struct LightsUniform3D {
     directional: [DirectionalGpu; MAX_DIRECTIONAL],
     punctual: [PunctualGpu; MAX_PUNCTUAL],
     shadow: ShadowGpu,
+    sky: SkyLightGpu,
 }
 
 impl LightsUniform3D {
@@ -94,6 +105,14 @@ impl LightsUniform3D {
             };
         }
         out.shadow = ShadowGpu::new(lighting.shadow.as_ref());
+        if let Some(sky) = &lighting.sky_light {
+            let energy = sky.sane_energy();
+            let sh = sky.irradiance.scaled(energy);
+            for (slot, c) in out.sky.sh.iter_mut().zip(sh.coefficients()) {
+                *slot = [c[0], c[1], c[2], 0.0];
+            }
+            out.sky.params = [1.0, 0.0, energy, 0.0];
+        }
         out.counts = [
             lighting.directional.len().min(MAX_DIRECTIONAL) as u32,
             lighting.punctual.len().min(MAX_PUNCTUAL) as u32,
@@ -102,6 +121,17 @@ impl LightsUniform3D {
         ];
         out
     }
+
+    /// Itself with the specular of a sky that lights read from an
+    /// environment map's cube `last_level` deep — `None` for no cube, the
+    /// harmonics standing in. Nothing without `sky_light`.
+    pub fn with_sky_cube(mut self, last_level: Option<f32>) -> Self {
+        let lit = self.sky.params[0] > 0.5;
+        let level = last_level.filter(|l| l.is_finite()).map(|l| l.max(0.0));
+        self.sky.params[1] = level.unwrap_or(0.0);
+        self.sky.params[3] = if lit && level.is_some() { 1.0 } else { 0.0 };
+        self
+    }
 }
 
 #[cfg(test)]
@@ -109,30 +139,25 @@ mod tests {
     use super::*;
     use crate::render3d::{DirectionalLight, PunctualLight, SpotCone};
 
-    /// What a later stage puts beside the lights in the same 16 KiB
-    /// block: 141's nine spherical-harmonic coefficients.
-    const SKY_SH_141: usize = 9 * 16;
-
     #[test]
     fn the_array_fits_webgl2_s_block_with_what_is_to_come() {
         assert_eq!(size_of::<PunctualGpu>(), 48);
         assert!(size_of::<PunctualGpu>() <= 64, "the plan's budget a light");
         // The lights, then 140's four cascades: a matrix each, their
-        // splits, both biases, the light and count, the fade and texel.
+        // splits, both biases, the light and count, the fade and texel;
+        // then 141's nine harmonics and the sky's numbers.
         let cascades = size_of::<ShadowGpu>();
         assert_eq!(cascades, 4 * 64 + 5 * 16);
+        let sky = size_of::<SkyLightGpu>();
+        assert_eq!(sky, 9 * 16 + 16);
         assert_eq!(
             size_of::<LightsUniform3D>(),
-            16 + 4 * 32 + 128 * 48 + cascades
+            16 + 4 * 32 + 128 * 48 + cascades + sky
         );
-        assert_eq!(size_of::<LightsUniform3D>(), 6624);
+        assert_eq!(size_of::<LightsUniform3D>(), 6784);
         let limits = wgpu::Limits::downlevel_webgl2_defaults();
         assert_eq!(limits.max_uniform_buffer_binding_size, 16 << 10);
-        let planned = size_of::<LightsUniform3D>() + SKY_SH_141;
-        assert!(
-            planned as u64 <= limits.max_uniform_buffer_binding_size,
-            "{planned}"
-        );
+        assert!(size_of::<LightsUniform3D>() as u64 <= limits.max_uniform_buffer_binding_size);
         assert_eq!(size_of::<LightsUniform3D>() % 16, 0);
     }
 
@@ -185,5 +210,37 @@ mod tests {
             ..Lighting3D::DARK
         };
         assert_eq!(LightsUniform3D::new(&many).counts[1], 128);
+    }
+
+    #[test]
+    fn a_sky_that_lights_carries_its_harmonics_at_its_energy() {
+        use crate::render3d::{SkyIrradiance, SkyLight3D};
+        let none = LightsUniform3D::new(&Lighting3D::DARK).with_sky_cube(Some(4.0));
+        assert_eq!(
+            none.sky.params,
+            [0.0, 4.0, 0.0, 0.0],
+            "no sky light: no cube"
+        );
+        let lit = Lighting3D {
+            sky_light: Some(SkyLight3D {
+                irradiance: SkyIrradiance::uniform([0.5, 1.0, 2.0]),
+                energy: 2.0,
+            }),
+            ..Lighting3D::DARK
+        };
+        let u = LightsUniform3D::new(&lit);
+        assert_eq!(u.sky.sh[0], [1.0, 2.0, 4.0, 0.0]);
+        assert_eq!(u.sky.sh[1], [0.0; 4]);
+        assert_eq!(u.sky.params, [1.0, 0.0, 2.0, 0.0], "harmonics, no cube yet");
+        assert_eq!(u.with_sky_cube(Some(5.0)).sky.params, [1.0, 5.0, 2.0, 1.0]);
+        assert_eq!(u.with_sky_cube(Some(f32::NAN)).sky.params[3], 0.0);
+        let broken = Lighting3D {
+            sky_light: Some(SkyLight3D {
+                irradiance: SkyIrradiance::uniform([1.0; 3]),
+                energy: f32::NAN,
+            }),
+            ..Lighting3D::DARK
+        };
+        assert_eq!(LightsUniform3D::new(&broken).sky.sh[0], [0.0; 4]);
     }
 }

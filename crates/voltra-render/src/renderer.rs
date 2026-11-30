@@ -26,10 +26,12 @@ mod light_layers;
 mod normals;
 mod post_chain;
 mod shadow3d;
+mod sky3d;
 mod world3d;
 
 pub use composite::Placed;
 pub use layer::Layer;
+pub use sky3d::{DEFAULT_RADIANCE_SIZE, DOWNLEVEL_RADIANCE_SIZE};
 
 /// Drives one frame at a time on top of a [`GpuContext`].
 pub struct Renderer {

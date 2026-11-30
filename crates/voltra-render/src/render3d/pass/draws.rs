@@ -9,14 +9,15 @@ use super::super::MeshDraw3D;
 
 /// Records `scene`'s draws into `pass`, group 0 already bound, through
 /// `bank`'s pipelines (prepared for them) over `instances` (the scene's,
-/// uploaded; `None` when there are none) — `sky`, when there is one, after
-/// the opaque and masked and before the blended.
+/// uploaded; `None` when there are none) — `sky`, when there is one (its
+/// pipeline and its panorama group), after the opaque and masked and
+/// before the blended.
 pub(super) fn draw_meshes(
     pass: &mut wgpu::RenderPass<'_>,
     bank: &SurfaceBank,
     scene: &Scene3D<'_>,
     instances: Option<&wgpu::Buffer>,
-    sky: Option<&SkyPipeline>,
+    sky: Option<(&SkyPipeline, &wgpu::BindGroup)>,
 ) {
     // The sky goes in before the first blended draw: the draws are in
     // order, the blended last.
@@ -26,8 +27,8 @@ pub(super) fn draw_meshes(
         .position(|draw| draw.material.alpha() == AlphaClass::Blend)
         .unwrap_or(scene.draws.len());
     let Some(instances) = instances else {
-        if let Some(sky) = sky {
-            sky.draw(pass);
+        if let Some((sky, panorama)) = sky {
+            sky.draw(pass, panorama);
         }
         return;
     };
@@ -37,8 +38,8 @@ pub(super) fn draw_meshes(
     let count = scene.instances.len() as u32;
     for (at, draw) in scene.draws.iter().enumerate() {
         if at == blended_from {
-            if let Some(sky) = sky {
-                sky.draw(pass);
+            if let Some((sky, panorama)) = sky {
+                sky.draw(pass, panorama);
                 bound_pipeline = None;
                 bound_material = None;
             }
@@ -76,8 +77,8 @@ pub(super) fn draw_meshes(
         pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..range.end - range.start);
     }
     if blended_from == scene.draws.len() {
-        if let Some(sky) = sky {
-            sky.draw(pass);
+        if let Some((sky, panorama)) = sky {
+            sky.draw(pass, panorama);
         }
     }
 }

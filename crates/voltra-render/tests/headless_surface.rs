@@ -194,6 +194,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
         lighting: light(),
         time: 0.0,
         casters: voltra_render::render3d::ShadowCasters3D::NONE,
+        environment: None,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

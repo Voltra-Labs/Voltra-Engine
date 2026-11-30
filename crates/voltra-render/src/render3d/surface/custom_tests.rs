@@ -120,10 +120,10 @@ fn a_fifth_texture_or_a_bad_name_is_refused() {
         .iter()
         .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Image { .. }))
         .count() as u32;
-    // Five standard, four of its own and 140's shadow array, of WebGL2's
-    // 16 — and room for 141's cube and table within the plan's 12.
-    assert_eq!(textures, SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 1);
-    assert!(textures + 2 <= 12);
+    // Five standard, four of its own, 140's shadow array and 141's sky
+    // cube and BRDF table: the plan's 12 of WebGL2's 16.
+    assert_eq!(textures, SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 3);
+    assert_eq!(textures, 12);
     assert!(
         textures <= wgpu::Limits::downlevel_webgl2_defaults().max_sampled_textures_per_shader_stage
     );

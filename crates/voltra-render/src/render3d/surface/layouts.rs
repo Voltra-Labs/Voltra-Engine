@@ -1,9 +1,11 @@
 //! What every surface pipeline and material binds against, made once per
 //! renderer: the group layouts, the samplers, the white texture an empty
-//! slot binds and the shadow map a frame with no shadow binds.
+//! slot binds, the shadow map a frame with no shadow binds and the sky
+//! light's table and stand-ins.
 
 use super::compose::CUSTOM_TEXTURES;
 use crate::render3d::shadow::ShadowMap3D;
+use crate::render3d::sky_light::SkyLayouts;
 use crate::texture::Texture;
 
 /// How many textures a standard surface samples: base colour,
@@ -28,7 +30,8 @@ pub const CUSTOM_TEXTURE_BINDING: u32 = CUSTOM_BLOCK_BINDING + 1;
 pub struct SurfaceLayouts {
     /// Group 0: the frame's view, ambient, fog and sky (binding 0), its
     /// light array (binding 1), the shadow map (binding 2, a depth array)
-    /// and its comparison sampler (binding 3).
+    /// and its comparison sampler (binding 3), the sky's prefiltered cube
+    /// (binding 4), the BRDF table (binding 5) and their sampler (6).
     pub frame: wgpu::BindGroupLayout,
     /// Group 0 of the shadow pass: a cascade's frame alone (binding 0) —
     /// the shadow map is what it draws into.
@@ -48,6 +51,9 @@ pub struct SurfaceLayouts {
     /// A 1 × 1 shadow map of two layers, bound when a frame casts no
     /// shadow (the light uniform says so, and it is never read as one).
     pub no_shadow: wgpu::TextureView,
+    /// The sky light's table, samplers, stand-ins and the sky pipeline's
+    /// panorama layout.
+    pub sky: SkyLayouts,
 }
 
 impl SurfaceLayouts {
@@ -86,6 +92,33 @@ impl SurfaceLayouts {
                     binding: 3,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+                // The sky's light: its cube, the BRDF table, their sampler.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::Cube,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],
@@ -157,6 +190,7 @@ impl SurfaceLayouts {
             white: Texture::white(device, queue).view().clone(),
             shadow_sampler: ShadowMap3D::sampler(device),
             no_shadow: ShadowMap3D::new(device, 1, 1).array().clone(),
+            sky: SkyLayouts::new(device, queue),
         }
     }
 }

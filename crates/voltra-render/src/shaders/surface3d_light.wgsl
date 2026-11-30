@@ -1,7 +1,8 @@
 // The surface prelude's lighting: Filament's BRDF — GGX, height-correlated
 // Smith, Schlick, Lambert diffuse — under the frame's directional lights,
 // the point and spot lights of the instance's list (Filament's windowed
-// inverse square and cone) and a uniform ambient, and the unlit
+// inverse square and cone) and an ambient — uniform, or a sky's
+// image-based light (sky_light3d.wgsl) — and the unlit
 // alternative. Follows surface3d.wgsl (`shader::SURFACE_3D`);
 // `render3d::surface::brdf` and `render3d::lighting` are the CPU twins.
 
@@ -22,12 +23,14 @@ struct PunctualGpu {
 };
 
 // The frame's lights. counts.x directional, counts.y point and spot; the
-// shadowed directional light's cascades (shadow3d.wgsl).
+// shadowed directional light's cascades (shadow3d.wgsl); the sky's light
+// (sky_light3d.wgsl).
 struct Lights3D {
     counts: vec4<u32>,
     directional: array<DirectionalGpu, 4>,
     punctual: array<PunctualGpu, 128>,
     shadow: ShadowGpu,
+    sky: SkyLightGpu,
 };
 
 @group(0) @binding(1) var<uniform> lights: Lights3D;
@@ -136,12 +139,27 @@ fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
         }
     }
 
-    // The ambient: a uniform sky, specular (the split sum's E = f0·A + B)
-    // and diffuse (its irradiance π·L times albedo / π) taking what the
-    // specular leaves, (1 − E) — Filament's — occluded.
-    let reflected = env_brdf(f0, roughness, n_dot_v);
-    let ambient = (diffuse_color * (vec3<f32>(1.0) - reflected) + reflected) * frame.ambient.rgb
-        * occlusion;
+    // The ambient: specular (the split sum's E = f0·A + B times the light
+    // along the reflection) and diffuse (irradiance over π times albedo)
+    // taking what the specular leaves, (1 − E) — Filament's — occluded.
+    // A sky that lights gives both: its harmonics the diffuse, its cube
+    // and table the specular; without its cube, the harmonics along the
+    // reflection and Karis's fit. Otherwise a uniform sky of the ambient.
+    // Both textures are read whatever is chosen.
+    let r = reflect(-v, n);
+    let prefiltered = sky_specular(r, roughness);
+    let dfg = sky_dfg(n_dot_v, roughness);
+    let sky_diffuse = lights.sky.params.x > 0.5;
+    let cube_lights = lights.sky.params.w > 0.5;
+    let reflected = select(env_brdf(f0, roughness, n_dot_v), f0 * dfg.x + dfg.y, cube_lights);
+    let diffuse_light = select(frame.ambient.rgb, sky_irradiance(n), sky_diffuse);
+    let specular_light = select(
+        select(frame.ambient.rgb, sky_irradiance(r), sky_diffuse),
+        prefiltered,
+        cube_lights,
+    );
+    let ambient = (diffuse_color * (vec3<f32>(1.0) - reflected) * diffuse_light
+        + reflected * specular_light) * occlusion;
 
     let lit = min(direct + ambient + max(s.emissive, vec3<f32>(0.0)), vec3<f32>(MAX_LIGHT));
     return select(lit, unlit_surface(s), standard.flags.y > 0.5);

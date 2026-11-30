@@ -40,6 +40,13 @@ pub(super) struct State3D {
     /// The shadow map sizes asked for past the device's limit, said once
     /// each.
     pub(super) shadow_warned: HashSet<u32>,
+    /// The sky cube sizes asked for past the device's limit, said once
+    /// each.
+    pub(super) radiance_warned: HashSet<u32>,
+    /// Whether sky cubes made in 8 bits were said.
+    pub(super) cube_degraded_warned: bool,
+    /// What prefilters a sky's cube; made with the first.
+    pub(super) prefilter: Option<crate::render3d::Prefilter>,
 }
 
 impl Default for State3D {
@@ -52,6 +59,9 @@ impl Default for State3D {
             samples: Hdr3D::DEFAULT_SAMPLES,
             warned: HashSet::new(),
             shadow_warned: HashSet::new(),
+            radiance_warned: HashSet::new(),
+            cube_degraded_warned: false,
+            prefilter: None,
         }
     }
 }

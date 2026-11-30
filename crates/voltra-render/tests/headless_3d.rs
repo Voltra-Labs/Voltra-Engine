@@ -110,6 +110,7 @@ fn the_depth_target_follows_the_colour_target_size() {
                 lighting: Lighting3D::DARK,
                 time: 0.0,
                 casters: voltra_render::render3d::ShadowCasters3D::NONE,
+                environment: None,
             };
             let mut encoder = gpu
                 .device
