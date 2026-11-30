@@ -40,6 +40,15 @@ pub fn is_texture(name: &str) -> bool {
     has_extension(name, TEXTURE_EXTENSIONS)
 }
 
+/// File extensions that can become a sky's panorama, lowercase, without the
+/// dot: Radiance `.hdr`, the one HDR format the workspace's `image` decodes.
+pub const PANORAMA_EXTENSIONS: &[&str] = &["hdr"];
+
+/// Whether a file name is something [`Panoramas`](crate::Panoramas) loads.
+pub fn is_panorama(name: &str) -> bool {
+    has_extension(name, PANORAMA_EXTENSIONS)
+}
+
 /// File extensions that can become a [`Clip`](voltra_audio::Clip), lowercase,
 /// without the dot.
 ///

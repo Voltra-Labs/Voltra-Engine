@@ -66,6 +66,14 @@ pub(super) fn tile(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
                 }
             });
         }
+        // Dragged onto an environment's panorama field.
+        EntryKind::Panorama => badge_tile(
+            ui,
+            entry,
+            &response,
+            "HDR",
+            ui.visuals().widgets.active.bg_fill,
+        ),
         EntryKind::Clip => clip_tile(ui, entry, &response),
         EntryKind::Font => font_tile(ui, entry, &response),
         // Loadable, so not dimmed; nothing to place, so no drag.

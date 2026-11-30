@@ -21,6 +21,7 @@ pub mod materials;
 pub mod meshes;
 pub mod pack;
 pub mod packer;
+pub mod panoramas;
 pub mod path;
 pub mod placeholder;
 pub mod root;
@@ -45,6 +46,7 @@ pub use material::{
 };
 pub use materials::{read_material_file, Materials};
 pub use meshes::{BuiltinMesh, MeshPath, Meshes, ResolvedMesh};
+pub use panoramas::Panoramas;
 pub use path::AssetPath;
 pub use root::{default_root, ROOT_ENV};
 pub use silhouette::Silhouettes;

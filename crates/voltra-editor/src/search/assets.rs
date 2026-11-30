@@ -30,6 +30,7 @@ impl KindTerm {
         let kind = match word {
             "texture" | "image" | "sprite" | "png" => EntryKind::Texture,
             "atlas" => EntryKind::Atlas,
+            "panorama" | "sky" | "hdr" => EntryKind::Panorama,
             "sound" | "audio" | "clip" | "music" => EntryKind::Clip,
             "font" => EntryKind::Font,
             "input" => EntryKind::InputMap,

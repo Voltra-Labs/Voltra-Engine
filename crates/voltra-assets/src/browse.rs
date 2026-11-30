@@ -19,8 +19,8 @@ use crate::error::AssetError;
 use crate::material::is_material;
 use crate::path::AssetPath;
 use crate::watch::{
-    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_render_settings,
-    is_scene, is_sorting_layers, is_texture,
+    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_panorama,
+    is_render_settings, is_scene, is_sorting_layers, is_texture,
 };
 
 /// What one row of a listing is.
@@ -37,6 +37,10 @@ pub enum EntryKind {
     Texture,
     /// A file named `*.atlas.ron`: a slicing of one of those.
     Atlas,
+    /// A file with an extension in
+    /// [`PANORAMA_EXTENSIONS`](crate::watch::PANORAMA_EXTENSIONS): a sky
+    /// an `Environment3D` draws and lights by, dragged onto its field.
+    Panorama,
     /// A file with an extension in
     /// [`CLIP_EXTENSIONS`](crate::watch::CLIP_EXTENSIONS): a sound, or a
     /// clip's settings (`*.clip.ron`) naming one.
@@ -162,6 +166,8 @@ pub fn list(root: &Path, dir: Option<&AssetPath>) -> Result<Vec<Entry>, AssetErr
             EntryKind::Directory
         } else if is_texture(&name) {
             EntryKind::Texture
+        } else if is_panorama(&name) {
+            EntryKind::Panorama
         } else if is_atlas(&name) {
             // Before `Other` and after `Texture`: the suffix is longer than an
             // extension, and only one of the two can match a given name.
