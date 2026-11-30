@@ -11379,7 +11379,10 @@ shadow map has no 2D twin — and changes no 2D type.
   practical split — each split `split_blend` of the way from the uniform
   `n + (f − n)·i/k` to the logarithmic `n·(f/n)^(i/k)` — over the view's
   near plane to `max_distance` (or its far plane, if nearer); three over
-  0.1–100 m split at 9.1 and 24 m, near Godot's 10/20/50 %.
+  0.1–100 m split at 9.1 and 24 m, near Godot's 10/20/50 %. The spec's
+  `split_blend` is read as this λ (Unity's and Bevy's split lambda), not
+  as Godot's `blend_splits`, which cross-fades neighbouring cascades —
+  that is under **Not yet**.
   `ShadowCascades3D::fit` covers each slice by **its bounding sphere**,
   computed in view space from the projection alone (the slice's corners
   unprojected along their rays, the centre on the axis where the far
@@ -11421,6 +11424,9 @@ shadow map has no 2D twin — and changes no 2D type.
   out as it is drawn. The shadow pipelines cull as the main ones do (a
   one-sided surface casts from its front), and a custom shader's go
   through the same error scope and standard fallback (stage 138). The
+  shadow pass's group 0 binds the frame alone, so a masked custom
+  surface whose `surface()` reads `lights` cannot be built for it: it
+  casts its standard block's cut-out, said once by the bank. The
   map is kept while shots draw shadows and let go after 120 shots
   without one (`KEEP_IDLE_SHOTS`); a new size or more cascades makes a
   new one and the frame's group 0 is made again. Cascades fitted for a
