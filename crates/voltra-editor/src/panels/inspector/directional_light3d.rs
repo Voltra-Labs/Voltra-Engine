@@ -1,4 +1,4 @@
-//! The 3D sun: its colour, energy and layers.
+//! The 3D sun: its colour, energy, layers and shadow.
 
 use voltra_core::egui::{self, DragValue, RichText, Ui};
 use voltra_scene::DirectionalLight3D;
@@ -6,8 +6,8 @@ use voltra_scene::DirectionalLight3D;
 use super::active;
 
 /// The light's colour (linear, picked in sRGB), its energy, in the light
-/// units' stored value, and its layers; what it cannot draw with, under
-/// them.
+/// units' stored value, its layers and its shadow; what it cannot draw
+/// with, under them.
 pub(super) fn show(ui: &mut Ui, light: &mut DirectionalLight3D) -> Option<&'static str> {
     ui.label(RichText::new(DirectionalLight3D::NAME).strong())
         .on_hover_text(
@@ -46,6 +46,7 @@ pub(super) fn show(ui: &mut Ui, light: &mut DirectionalLight3D) -> Option<&'stat
         "lights only meshes on one of these",
         &mut light.layers,
     ));
+    claim = claim.or(super::shadows3d::show(ui, &mut light.shadows));
     if let Some(problem) = light.problem() {
         ui.label(
             RichText::new(problem)

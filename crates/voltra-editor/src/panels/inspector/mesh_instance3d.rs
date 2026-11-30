@@ -1,5 +1,5 @@
-//! A 3D mesh: which one, its colour, its surface material and the light
-//! layers it is lit on.
+//! A 3D mesh: which one, its colour, its surface material, the light
+//! layers it is lit on and whether it casts and receives shadows.
 
 use std::path::Path;
 
@@ -89,6 +89,25 @@ pub(super) fn show(
                 }
                 _ => {}
             }
+            ui.end_row();
+
+            ui.label("shadows");
+            ui.horizontal(|ui| {
+                if ui
+                    .checkbox(&mut instance.cast_shadows, "cast")
+                    .on_hover_text("casts the shadowed sun's shadow; a blended material never does")
+                    .changed()
+                {
+                    claim = claim.or(Some("Set cast shadows"));
+                }
+                if ui
+                    .checkbox(&mut instance.receive_shadows, "receive")
+                    .on_hover_text("the shadowed sun's shadow falls on it")
+                    .changed()
+                {
+                    claim = claim.or(Some("Set receive shadows"));
+                }
+            });
             ui.end_row();
         });
     claim = claim.or(super::light_layers::show(

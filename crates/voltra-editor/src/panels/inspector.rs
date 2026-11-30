@@ -36,6 +36,7 @@ mod prefab;
 mod replicated;
 mod sections;
 mod shadow_caster;
+mod shadows3d;
 mod shapes2d;
 mod skeleton;
 mod skinned;
