@@ -9672,7 +9672,9 @@ fixed with a test that fails without the fix:
 - **The hierarchy was quadratic.** `children_of` scans every `Parent`
   link; the editor's panel and `descendants` asked it once per entity, so a
   parent of 100k children took 7 s a frame to draw (and deleting it would
-  have hung). `hierarchy::ChildIndex` reads the links once per walk.
+  have hung). `hierarchy::ChildIndex` reads the links once per walk; the
+  replication client's stash (0.4's interest management, written in
+  parallel) walks a tree going out of interest the same way.
 - **RON was written with CRLF on Windows** (`PrettyConfig::default()`'s
   `new_line`), so a file saved there differed from the same file saved
   elsewhere. Every writer starts from `fanalor_assets::pretty_ron()`.
