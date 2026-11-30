@@ -6,7 +6,7 @@ use super::frame_group::frame_group;
 use super::hdr::Hdr3D;
 use super::instance::Instance3D;
 use super::instance_buffer::upload_instances;
-use super::lighting::{FrameUniform3D, LightsUniform3D};
+use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D};
 use super::scene::Scene3D;
 use super::shadow::{ShadowMap3D, ShadowPass3D};
 use super::sky::SkyPipeline;
@@ -117,7 +117,7 @@ impl Pass3D {
             );
             return;
         }
-        let remade = self.shadow.record(
+        let shadow = self.shadow.record(
             device,
             queue,
             encoder,
@@ -125,7 +125,7 @@ impl Pass3D {
             &scene.casters,
             scene.time,
         );
-        if remade {
+        if shadow.remade {
             self.frame_group = frame_group(
                 device,
                 &self.layouts,
@@ -145,11 +145,17 @@ impl Pass3D {
                 scene.time,
             )),
         );
-        queue.write_buffer(
-            &self.lights_buffer,
-            0,
-            bytemuck::bytes_of(&LightsUniform3D::new(&scene.lighting)),
-        );
+        // Cascades that were not drawn are not read: the map bound may be
+        // another shot's.
+        let lights = if shadow.drawn || scene.lighting.shadow.is_none() {
+            LightsUniform3D::new(&scene.lighting)
+        } else {
+            LightsUniform3D::new(&Lighting3D {
+                shadow: None,
+                ..scene.lighting.clone()
+            })
+        };
+        queue.write_buffer(&self.lights_buffer, 0, bytemuck::bytes_of(&lights));
         if scene.lighting.sky.is_some() && self.sky.is_none() {
             let hdr = self.hdr();
             self.sky = Some(SkyPipeline::new(

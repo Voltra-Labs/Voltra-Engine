@@ -17,6 +17,16 @@ use crate::render3d::surface::{
 /// shot without them now and then (an overlay of another world) keeps it.
 pub const KEEP_IDLE_SHOTS: u32 = 120;
 
+/// What [`ShadowPass3D::record`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShadowDrawn {
+    /// Whether the cascades were drawn: the main pass may read them.
+    pub drawn: bool,
+    /// Whether the map was made, made again or let go: the frame's group
+    /// binding it must be made again.
+    pub remade: bool,
+}
+
 /// Draws a frame's cascades into its shadow map: owns the map, the shadow
 /// pipelines, a frame uniform per cascade and the casters' instances.
 #[derive(Debug)]
@@ -28,6 +38,8 @@ pub struct ShadowPass3D {
     map: Option<ShadowMap3D>,
     /// Shots since one last drew a shadow.
     idle: u32,
+    /// Whether a map past the device's limit was asked for and said.
+    oversized: bool,
 }
 
 impl ShadowPass3D {
@@ -58,6 +70,7 @@ impl ShadowPass3D {
             instances: None,
             map: None,
             idle: 0,
+            oversized: false,
         }
     }
 
@@ -70,9 +83,8 @@ impl ShadowPass3D {
     /// then its casters from `casters` — at `time` seconds (what a
     /// cut-out's `surface()` reads). With no shadow, draws nothing, and
     /// lets the map go after [`KEEP_IDLE_SHOTS`] such shots. A map of
-    /// another size, or too few layers, is made anew. Whether the map
-    /// changed — made, remade or let go — so the frame's group binding it
-    /// must be made again.
+    /// another size, or too few layers, is made anew; cascades fitted for
+    /// a map past the device's limit draw nothing, said once.
     pub fn record(
         &mut self,
         device: &wgpu::Device,
@@ -81,16 +93,34 @@ impl ShadowPass3D {
         shadow: Option<&ShadowCascades3D>,
         casters: &ShadowCasters3D<'_>,
         time: f32,
-    ) -> bool {
+    ) -> ShadowDrawn {
         let Some(shadow) = shadow.filter(|s| !s.cascades.is_empty()) else {
             self.idle = self.idle.saturating_add(1);
             let release = self.idle >= KEEP_IDLE_SHOTS && self.map.is_some();
             if release {
                 self.map = None;
             }
-            return release;
+            return ShadowDrawn {
+                drawn: false,
+                remade: release,
+            };
         };
         self.idle = 0;
+        let limit = device.limits().max_texture_dimension_2d;
+        if shadow.resolution > limit {
+            if !self.oversized {
+                self.oversized = true;
+                log::error!(
+                    "cascades fitted for a {}² shadow map, past this device's {limit}²; no \
+                     shadow drawn (fit them to `Renderer::shadow_resolution`; a caller bug)",
+                    shadow.resolution
+                );
+            }
+            return ShadowDrawn {
+                drawn: false,
+                remade: false,
+            };
+        }
         let count = shadow.cascades.len().min(MAX_CASCADES);
         let fits = self
             .map
@@ -191,7 +221,10 @@ impl ShadowPass3D {
                 pass.draw_indexed(0..draw.mesh.index_count(), 0, 0..run.end - run.start);
             }
         }
-        changed
+        ShadowDrawn {
+            drawn: true,
+            remade: changed,
+        }
     }
 }
 

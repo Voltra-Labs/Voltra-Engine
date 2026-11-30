@@ -19,7 +19,7 @@ pub use casters::ShadowCasters3D;
 pub use map::{
     ShadowMap3D, SHADOW_CLEAR, SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
 };
-pub use pass::{ShadowPass3D, KEEP_IDLE_SHOTS};
+pub use pass::{ShadowDrawn, ShadowPass3D, KEEP_IDLE_SHOTS};
 pub use settings::{ShadowSettings3D, MAX_CASCADES};
 pub use split::cascade_splits;
 pub(crate) use uniform::ShadowGpu;

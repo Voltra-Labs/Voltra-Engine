@@ -616,8 +616,52 @@ fn the_map_follows_the_resolution_and_is_let_go_once_unused() {
         &bodies,
     );
     assert!(pixels.iter().any(|p| level(*p) > 0));
-    assert_eq!(
-        gpu.renderer.shadow_resolution(1 << 20),
-        gpu.device.limits().max_texture_dimension_2d
+    let limit = gpu.device.limits().max_texture_dimension_2d;
+    assert_eq!(gpu.renderer.shadow_resolution(1 << 20), limit);
+    // Cascades fitted past the limit anyway draw no shadow — and the map
+    // of the shot before is not read through them.
+    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a mesh");
+    let with_box = [
+        Body {
+            mesh: &plane,
+            material: &white,
+            instances: vec![ground(Vec3::ZERO, 20.0)],
+            casts: true,
+        },
+        Body {
+            mesh: &cube,
+            material: &white,
+            instances: vec![instance(
+                Vec3::new(0.0, 1.0, 0.0),
+                Quat::IDENTITY,
+                1.0,
+                WHITE,
+            )],
+            casts: true,
+        },
+    ];
+    let top = top_down(CENTER_X, 0.0, 10.0, HALF);
+    let plain = shot(
+        &mut gpu,
+        64,
+        top,
+        sun(direction, &top, None, 256),
+        &with_box,
     );
+    let shadowed = shot(
+        &mut gpu,
+        64,
+        top,
+        sun(direction, &top, Some(one), 256),
+        &with_box,
+    );
+    assert!(darker(&plain, &shadowed, 8).0 > 20, "a shadow first");
+    let oversized = shot(
+        &mut gpu,
+        64,
+        top,
+        sun(direction, &top, Some(one), limit * 2),
+        &with_box,
+    );
+    assert_eq!(darker(&plain, &oversized, 1).0, 0, "none past the limit");
 }

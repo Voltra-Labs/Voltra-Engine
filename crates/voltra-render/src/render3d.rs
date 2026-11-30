@@ -48,9 +48,9 @@ pub use mesh_data::{MeshData3D, MeshDataError};
 pub use pass::Pass3D;
 pub use scene::{Look3D, MeshDraw3D, Scene3D};
 pub use shadow::{
-    cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowMap3D, ShadowPass3D,
-    ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION, SHADOW_CLEAR,
-    SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
+    cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D,
+    ShadowPass3D, ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION,
+    SHADOW_CLEAR, SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
 };
 pub use surface::{
     compose_surface, AlphaClass, AlphaMode, CustomImage, CustomShading, StandardSurface,
