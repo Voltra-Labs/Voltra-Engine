@@ -28,7 +28,7 @@ pub(super) fn benches() -> Vec<Bench> {
 /// A 100 × 100 field of meshes, every built-in one in turn, each turned
 /// and sized its own way, seen by a camera standing at one edge: about
 /// half are outside its view, so culling has work either way.
-fn field() -> World {
+pub(super) fn field() -> World {
     let mut world = World::new();
     let side = (INSTANCES as f32).sqrt().ceil() as usize;
     for i in 0..INSTANCES {
