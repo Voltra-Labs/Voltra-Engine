@@ -4,7 +4,8 @@
 use voltra_ecs::{Entity, World};
 use voltra_render::glam::Vec3;
 use voltra_render::render3d::{
-    DirectionalLight, PunctualLight, SpotCone, View3D, MAX_DIRECTIONAL, MAX_PUNCTUAL,
+    DirectionalLight, PunctualLight, ShadowSettings3D, SpotCone, View3D, MAX_DIRECTIONAL,
+    MAX_PUNCTUAL,
 };
 
 use super::pick::LightReach3D;
@@ -22,6 +23,13 @@ pub(super) struct Lights {
     pub dropped_directional: usize,
     pub dropped_punctual: usize,
     pub broken: Vec<(Entity, &'static str)>,
+    /// The directional light casting shadows — its index among
+    /// `directional` — and its shadow.
+    pub shadow: Option<(usize, ShadowSettings3D)>,
+    /// Directional lights that would cast too, drawn unshadowed.
+    pub unshadowed: Vec<Entity>,
+    /// Shadows with a number they cannot be drawn with, and why.
+    pub shadow_problems: Vec<(Entity, &'static str)>,
 }
 
 /// The way `entity`'s −Z points in the world, or `None` where its
@@ -47,7 +55,7 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
     let mut out = Lights::default();
 
     // Directional: every one, the brightest four if more, in entity order.
-    let mut suns: Vec<(Entity, DirectionalLight, u32)> = Vec::new();
+    let mut suns: Vec<(Entity, DirectionalLight, u32, Option<ShadowSettings3D>)> = Vec::new();
     for (entity, light) in world.query::<DirectionalLight3D>() {
         if let Some(problem) = light.problem() {
             out.broken.push((entity, problem));
@@ -62,6 +70,12 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
                 .push((entity, "its transform has no direction; it lights nothing"));
             continue;
         };
+        let shadow = light.shadows.and_then(|shadows| {
+            if let Some(problem) = shadows.problem() {
+                out.shadow_problems.push((entity, problem));
+            }
+            shadows.settings().sanitized()
+        });
         suns.push((
             entity,
             DirectionalLight {
@@ -70,9 +84,10 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
                 energy: light.energy,
             },
             light.layers,
+            shadow,
         ));
     }
-    suns.sort_by_key(|(e, _, _)| e.index());
+    suns.sort_by_key(|(e, ..)| e.index());
     if suns.len() > MAX_DIRECTIONAL {
         out.dropped_directional = suns.len() - MAX_DIRECTIONAL;
         let brightness = |l: &DirectionalLight| intensity(&l.color, l.energy);
@@ -82,9 +97,17 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
                 .then(a.0.index().cmp(&b.0.index()))
         });
         suns.truncate(MAX_DIRECTIONAL);
-        suns.sort_by_key(|(e, _, _)| e.index());
+        suns.sort_by_key(|(e, ..)| e.index());
     }
-    for (entity, light, layers) in suns {
+    // One casts shadows: the first by entity that would.
+    for (at, (entity, light, layers, shadow)) in suns.into_iter().enumerate() {
+        if let Some(shadow) = shadow {
+            if out.shadow.is_none() {
+                out.shadow = Some((at, shadow));
+            } else {
+                out.unshadowed.push(entity);
+            }
+        }
         out.directional.push(light);
         out.directional_entities.push(entity);
         out.directional_layers.push(layers);

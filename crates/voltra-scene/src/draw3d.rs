@@ -12,7 +12,13 @@
 //!
 //! **Lights**: [`DrawList3D::light`] then gives each instance the lights
 //! that matter most to it ([`lighting3d::pick`](crate::lighting3d::pick)).
+//!
+//! **Shadows**: [`DrawList3D::cast_shadows`] lists what casts into each
+//! of the view's shadow cascades, in view or not.
 
+mod casters;
+#[cfg(test)]
+mod casters_tests;
 mod cull;
 mod group;
 mod lights;
@@ -27,7 +33,7 @@ use std::ops::Range;
 use voltra_assets::{Handle, Material, Materials, Meshes};
 use voltra_ecs::{Entity, World};
 use voltra_jobs::JobPool;
-use voltra_render::render3d::{Aabb3, Instance3D, Mesh3D, View3D, Winding};
+use voltra_render::render3d::{Aabb3, Instance3D, Mesh3D, View3D, Winding, MAX_CASCADES};
 
 use crate::mesh_instance3d::MeshInstance3D;
 
@@ -60,6 +66,16 @@ pub struct DrawList3D {
     pub instances: Vec<Instance3D>,
     /// The draws over them, in order.
     pub draws: Vec<Draw3D>,
+    /// The shadow casters' instances, a cascade's after another's
+    /// ([`cast_shadows`](Self::cast_shadows)).
+    pub casters: Vec<Instance3D>,
+    /// The draws over them.
+    pub caster_draws: Vec<Draw3D>,
+    /// Which of `caster_draws` each cascade draws, nearest first.
+    pub cascade_draws: [Range<u32>; MAX_CASCADES],
+    /// A cascade's casters sorted: order, mesh, candidate. Kept for its
+    /// storage.
+    caster_keys: Vec<(u64, u32, u32)>,
     /// Each instance's world box and light layers, beside it: what its
     /// lights are chosen by.
     reach: Vec<(Aabb3, u32)>,
@@ -105,6 +121,7 @@ impl DrawList3D {
         self.instances.clear();
         self.reach.clear();
         self.draws.clear();
+        self.cast_shadows(None);
         self.culled = 0;
         if world.components::<MeshInstance3D>().is_none() {
             self.candidates.clear();

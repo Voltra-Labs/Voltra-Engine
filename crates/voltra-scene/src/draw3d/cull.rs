@@ -36,6 +36,10 @@ pub(super) struct Candidate {
     pub tint: [f32; 4],
     /// The light layers it is lit on.
     pub light_layers: u32,
+    /// Whether it casts the shadowed sun's shadow (never when blended).
+    pub cast_shadows: bool,
+    /// Whether that shadow falls on it.
+    pub receive_shadows: bool,
     /// The mesh's local box.
     pub bounds: Aabb3,
     /// Filled by [`cull`]: that box in the world, what its lights are
@@ -98,6 +102,8 @@ pub(super) fn gather(
                 instance.color
             },
             light_layers: instance.light_layers,
+            cast_shadows: instance.cast_shadows && alpha != AlphaClass::Blend,
+            receive_shadows: instance.receive_shadows,
             bounds,
             world_bounds: bounds,
             instance: None,
@@ -164,7 +170,10 @@ pub(super) fn cull(candidates: &mut [Candidate], view: &View3D, jobs: Option<&Jo
         let world = candidate.bounds.transformed(&candidate.model);
         (candidate.instance, candidate.refused) = if frustum.intersects(&world) {
             match Instance3D::new(candidate.model, candidate.tint) {
-                Ok(instance) => (Some(instance), None),
+                Ok(mut instance) => {
+                    instance.set_receives_shadows(candidate.receive_shadows);
+                    (Some(instance), None)
+                }
                 Err(why) => (None, Some(why)),
             }
         } else {

@@ -34,7 +34,7 @@ fn material(candidate: &Candidate) -> u32 {
 }
 
 /// Which draw a candidate belongs to: pipeline, material, mesh.
-fn draw_of(candidate: &Candidate) -> (u32, u32, u32) {
+pub(super) fn draw_of(candidate: &Candidate) -> (u32, u32, u32) {
     (
         pipeline(candidate),
         material(candidate),
@@ -48,6 +48,14 @@ const PIPELINE_SHIFT: u32 = 48;
 
 /// Where the alpha class's bits start: above the sides and the winding.
 const CLASS_SHIFT: u32 = PIPELINE_SHIFT + 3;
+
+/// An opaque or masked candidate's place in the order: its pipeline
+/// above its shader group above its material.
+pub(super) fn opaque_order(candidate: &Candidate) -> u64 {
+    u64::from(pipeline(candidate)) << PIPELINE_SHIFT
+        | u64::from(candidate.shader) << 32
+        | u64::from(material(candidate))
+}
 
 fn is_blend(key: &Key) -> bool {
     (key.0 >> CLASS_SHIFT) as u32 == AlphaClass::Blend as u32
@@ -95,12 +103,7 @@ pub(super) fn group(
                 let (order, mesh) = if blend {
                     (u64::from(AlphaClass::Blend as u32) << CLASS_SHIFT, 0)
                 } else {
-                    (
-                        u64::from(pipeline(c)) << PIPELINE_SHIFT
-                            | u64::from(c.shader) << 32
-                            | u64::from(material(c)),
-                        c.mesh.index(),
-                    )
+                    (opaque_order(c), c.mesh.index())
                 };
                 (order, mesh, c.depth, c.entity.index(), at as u32)
             }),

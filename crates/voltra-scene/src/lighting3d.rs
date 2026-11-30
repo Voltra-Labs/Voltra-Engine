@@ -18,7 +18,7 @@ mod tests;
 pub use pick::{pick, LightReach3D, Picked3D};
 
 use voltra_ecs::{Entity, World};
-use voltra_render::render3d::{Lighting3D, View3D};
+use voltra_render::render3d::{Lighting3D, ShadowCascades3D, ShadowSettings3D, View3D};
 
 use crate::environment3d::{Background3D, Environment3D};
 use crate::Camera3D;
@@ -54,6 +54,29 @@ pub struct Gathered3D {
     /// The environment's background: what the frame clears to or draws
     /// behind.
     pub background: Background3D,
+    /// The directional light casting the view's shadow — its index in
+    /// `lighting.directional` — and its shadow, before it is fitted to the
+    /// view ([`fit_shadow`](Self::fit_shadow)).
+    pub shadow: Option<(usize, ShadowSettings3D)>,
+    /// Directional lights whose `shadows` is set beyond the one casting:
+    /// drawn unshadowed, each warned about once.
+    pub unshadowed: Vec<Entity>,
+    /// Lights whose shadow has a number it cannot be drawn with, and why:
+    /// each warned about once.
+    pub shadow_problems: Vec<(Entity, &'static str)>,
+}
+
+impl Gathered3D {
+    /// Fits the shadowing light's cascades to `view` in a map of
+    /// `resolution`² texels a layer, into `lighting.shadow`: what the draw
+    /// list culls casters against and the renderer draws. `None` there
+    /// when no light casts, or nothing can be fitted.
+    pub fn fit_shadow(&mut self, view: &View3D, resolution: u32) {
+        self.lighting.shadow = self.shadow.and_then(|(light, settings)| {
+            let direction = self.lighting.directional.get(light)?.direction;
+            ShadowCascades3D::fit(view, light, direction, &settings, resolution)
+        });
+    }
 }
 
 /// The light `camera` sees `world` by through `view`: every directional
@@ -67,7 +90,10 @@ pub struct Gathered3D {
 ///
 /// A light whose numbers cannot be drawn, or whose entity's transform has
 /// no direction, is left out (and listed in `broken`); one that gives no
-/// light — energy 0, range 0, black — quietly.
+/// light — energy 0, range 0, black — quietly. Of the directional lights
+/// kept, the first by entity whose `shadows` can be drawn casts the view's
+/// shadow (`shadow`, fitted by [`Gathered3D::fit_shadow`]); the others are
+/// listed in `unshadowed`.
 pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
     let lights = lights::gather(world, view);
     let own = world.get::<Environment3D>(camera).map(|env| (camera, *env));
@@ -101,5 +127,8 @@ pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
             shared.len().saturating_sub(1)
         },
         background: env.background,
+        shadow: lights.shadow,
+        unshadowed: lights.unshadowed,
+        shadow_problems: lights.shadow_problems,
     }
 }

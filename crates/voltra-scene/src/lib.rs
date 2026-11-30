@@ -53,6 +53,7 @@ pub mod replicated;
 pub mod ron_store;
 pub mod scene_id;
 pub mod shadow_caster;
+pub mod shadows3d;
 pub mod skeleton;
 pub mod skinned;
 pub mod sorting;
@@ -117,6 +118,7 @@ pub use renamed::{Camera, Collider, RigidBody, Sprite, Transform, WorldTransform
 pub use replicated::Replicated;
 pub use scene_id::{SceneId, UnknownComponents};
 pub use shadow_caster::{CasterShape, ShadowCaster2D};
+pub use shadows3d::Shadows3D;
 pub use skeleton::{Bone2D, Skeleton2D, TwoBoneIk};
 pub use skinned::SkinnedSprite;
 pub use sorting::SortingLayers;

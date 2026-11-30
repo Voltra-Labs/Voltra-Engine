@@ -10,7 +10,8 @@ use voltra_assets::{AssetPath, MeshPath};
 /// Surface` — or, with none, the default white standard (a dielectric of
 /// roughness 0.5), lit by the world's `DirectionalLight3D`s and
 /// `Environment3D`, the eight point and spot lights that matter most to
-/// it, on its `light_layers`. A mesh that will not load draws a magenta cube and is
+/// it, on its `light_layers`; it casts the shadowed sun's shadow and
+/// receives it unless told not to. A mesh that will not load draws a magenta cube and is
 /// warned about once; a material that will not, the default, its error
 /// logged once. With no `Transform3D` it sits in its parent's frame — the
 /// world origin at the root.
@@ -37,6 +38,23 @@ pub struct MeshInstance3D {
         skip_serializing_if = "crate::light::is_default_light_layers"
     )]
     pub light_layers: u32,
+    /// Whether it casts the shadowed directional light's shadow. True, the
+    /// default, is not written. A blended material casts none whatever
+    /// this says (Godot's alpha transparency likewise); a masked one casts
+    /// its cut-out.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub cast_shadows: bool,
+    /// Whether that shadow falls on it. True, the default, is not written.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub receive_shadows: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(value: &bool) -> bool {
+    *value
 }
 
 fn white() -> [f32; 4] {
@@ -64,6 +82,8 @@ impl MeshInstance3D {
             color: white(),
             material: None,
             light_layers: crate::light::default_light_layers(),
+            cast_shadows: true,
+            receive_shadows: true,
         }
     }
 
@@ -149,5 +169,16 @@ mod tests {
             ron::from_str::<MeshInstance3D>(&text).expect("parses"),
             gold
         );
+        let shy = MeshInstance3D {
+            cast_shadows: false,
+            receive_shadows: false,
+            ..MeshInstance3D::new(BuiltinMesh::Cube)
+        };
+        let text = ron::to_string(&shy).expect("serialises");
+        assert_eq!(
+            text,
+            "(mesh:\"builtin:cube\",cast_shadows:false,receive_shadows:false)"
+        );
+        assert_eq!(ron::from_str::<MeshInstance3D>(&text).expect("parses"), shy);
     }
 }

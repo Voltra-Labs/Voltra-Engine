@@ -9,6 +9,7 @@ use crate::{
 mod environment;
 mod gather;
 mod pick;
+mod shadow;
 
 fn spawn(world: &mut World) -> Entity {
     let e = world.spawn();
