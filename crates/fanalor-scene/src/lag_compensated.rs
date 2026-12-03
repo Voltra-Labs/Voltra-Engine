@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// Marks an entity whose collider a server remembers, pose by pose, for
 /// lag compensation: a shot a client fired at what it saw is tested
 /// against where this entity was at the moment the client was looking at,
-/// not where it has got to since (`fanalor-physics`' `rewind`).
+/// not where it has got to since (`fanalor-physics2d`' `rewind`).
 ///
 /// A marker rather than every collider: remembering costs a copy of the
 /// collider and its transform every server tick, and only what moves and

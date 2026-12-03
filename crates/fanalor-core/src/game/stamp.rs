@@ -233,15 +233,15 @@ fn fingerprint() -> u64 {
     component::<fanalor_replication::ReplicationConfig>(&mut hasher);
     // Lag compensation: a game marks what is rewound, bounds it in the
     // config (a field of `ReplicationConfig`, so also in its layout), and
-    // reads the past through `Rewound` and the view time its clients send.
+    // reads the past through `Rewound2D` and the view time its clients send.
     component::<fanalor_scene::LagCompensated>(&mut hasher);
     component::<fanalor_replication::LagCompensation>(&mut hasher);
     component::<fanalor_replication::ViewTime>(&mut hasher);
     component::<fanalor_replication::MeasuredLag>(&mut hasher);
     // What `tick.net.stats` hands a game; it grew `rtt_variation`.
     component::<fanalor_net::ConnectionStats>(&mut hasher);
-    component::<fanalor_physics::Rewound<'static>>(&mut hasher);
-    component::<fanalor_physics::PoseHistory>(&mut hasher);
+    component::<fanalor_physics2d::Rewound2D<'static>>(&mut hasher);
+    component::<fanalor_physics2d::PoseHistory2D>(&mut hasher);
     component::<fanalor_net::NetConfig>(&mut hasher);
     // The lobby and LAN discovery: what `tick.net.lobby()` hands a game,
     // the events it reads, what it configures and the servers it lists.
@@ -266,8 +266,8 @@ fn fingerprint() -> u64 {
     component::<crate::lobby::LobbyScreenConfig>(&mut hasher);
     component::<crate::lobby::LobbyScreenError>(&mut hasher);
     component::<crate::lobby::LobbyOutcome>(&mut hasher);
-    mix::<fanalor_physics::CollisionEvent>(&mut hasher);
-    mix::<fanalor_physics::JointBroken>(&mut hasher);
+    mix::<fanalor_physics2d::CollisionEvent2D>(&mut hasher);
+    mix::<fanalor_physics2d::JointBroken>(&mut hasher);
     mix::<fanalor_render::glam::Vec2>(&mut hasher);
     mix::<String>(&mut hasher);
     layout::<crate::Tick<'static>>(&mut hasher);

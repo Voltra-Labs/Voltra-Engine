@@ -3,7 +3,7 @@
 //! world, and a tick's recording.
 
 use fanalor_ecs::World;
-use fanalor_physics::{query, PoseHistory, QueryFilter};
+use fanalor_physics2d::{query, PoseHistory2D, QueryFilter};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, LagCompensated, Transform2D};
 
@@ -71,7 +71,7 @@ pub(super) fn benches() -> Vec<Bench> {
 
 /// A hundred lag-compensated boxes in a row, moved and recorded for a
 /// second's ticks, and a few walls that are not.
-fn recorded() -> (World, PoseHistory) {
+fn recorded() -> (World, PoseHistory2D) {
     let mut world = World::new();
     let movers: Vec<_> = (0..ENTITIES)
         .map(|n| {
@@ -98,7 +98,7 @@ fn recorded() -> (World, PoseHistory) {
         );
         world.insert(wall, Collider2D::default());
     }
-    let mut history = PoseHistory::new(TICKS as usize + 1);
+    let mut history = PoseHistory2D::new(TICKS as usize + 1);
     for tick in 1..=TICKS {
         for (n, &entity) in movers.iter().enumerate() {
             if let Some(t) = world.get_mut::<Transform2D>(entity) {

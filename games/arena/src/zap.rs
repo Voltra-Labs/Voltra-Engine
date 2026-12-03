@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use fanalor_core::net::PeerId;
 use fanalor_core::replication::NetOwner;
-use fanalor_core::{QueryFilter, Rewound, Tick};
+use fanalor_core::{QueryFilter, Rewound2D, Tick};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::Transform2D;
@@ -90,7 +90,7 @@ pub(crate) fn fire(
         (Some(newest), Some(then)) => newest - then,
         _ => 0.0,
     };
-    let now = Rewound::live(world).ray(from, direction, ZAP_RANGE, filter);
+    let now = Rewound2D::live(world).ray(from, direction, ZAP_RANGE, filter);
     let target = world
         .get::<NetOwner>(hit.entity)
         .map_or_else(|| "a player".to_owned(), |owner| owner.0.to_string());

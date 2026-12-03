@@ -13,7 +13,7 @@
 
 use fanalor_ecs::World;
 use fanalor_net::PeerId;
-use fanalor_physics::{PoseHistory, Rewound};
+use fanalor_physics2d::{PoseHistory2D, Rewound2D};
 use fanalor_replication::{LagCompensation, Replication, ReplicationServer};
 use fanalor_scene::Collider2D;
 
@@ -22,7 +22,7 @@ use super::tick_net::Net;
 impl Net {
     /// The server's replication, its pose history and its bounds, while
     /// this end is a replicating server with lag compensation on.
-    fn lag_parts(&self) -> Option<(&ReplicationServer, &PoseHistory, LagCompensation)> {
+    fn lag_parts(&self) -> Option<(&ReplicationServer, &PoseHistory2D, LagCompensation)> {
         let server = self.replication.as_ref()?.server()?;
         let lag = server.config().lag_compensation?;
         Some((server, self.lag.as_ref()?, lag))
@@ -66,10 +66,10 @@ impl Net {
     /// when there is nothing to rewind to: off a server, lag compensation
     /// off, no input from `peer` this step — and for the listen server's
     /// own player, [`PeerId::SERVER`], who sees the world as it is.
-    pub fn rewound<'w>(&self, world: &'w World, peer: PeerId) -> Rewound<'w> {
+    pub fn rewound<'w>(&self, world: &'w World, peer: PeerId) -> Rewound2D<'w> {
         let mut rewound = match (self.lag_parts(), self.rewind_target(peer)) {
             (Some((_, history, _)), Some(target)) => history.rewound(world, target),
-            _ => Rewound::live(world),
+            _ => Rewound2D::live(world),
         };
         if let Some(server) = self.replication.as_ref().and_then(Replication::server) {
             hide_unsent(server, peer, &mut rewound);
@@ -83,12 +83,12 @@ impl Net {
     /// oldest held. For a game's own rewinds — a shot it timed itself;
     /// a client's goes through [`rewound`](Self::rewound). The world as it
     /// is off a replicating server or with lag compensation off.
-    pub fn rewound_to<'w>(&self, world: &'w World, tick: f64) -> Rewound<'w> {
+    pub fn rewound_to<'w>(&self, world: &'w World, tick: f64) -> Rewound2D<'w> {
         let Some((server, history, lag)) = self.lag_parts() else {
-            return Rewound::live(world);
+            return Rewound2D::live(world);
         };
         let Some(newest) = history.newest().map(f64::from) else {
-            return Rewound::live(world);
+            return Rewound2D::live(world);
         };
         let reported = fanalor_replication::ViewTime::from_ticks(tick);
         // A moment no tick can name is not the past: the world as it is.
@@ -97,12 +97,12 @@ impl Net {
                 world,
                 lag.target(Some(view), newest, server.step(), lag.max_rewind),
             ),
-            None => Rewound::live(world),
+            None => Rewound2D::live(world),
         }
     }
 
     /// The server's pose history, while lag compensation runs.
-    pub fn pose_history(&self) -> Option<&PoseHistory> {
+    pub fn pose_history(&self) -> Option<&PoseHistory2D> {
         self.lag_parts().map(|(_, history, _)| history)
     }
 
@@ -130,7 +130,7 @@ impl Net {
 /// is not one of the server's clients (the listen host), nor without
 /// interest management, where every client is sent everything. What is
 /// not replicated (the level's walls, loaded on every end) stays.
-fn hide_unsent(server: &ReplicationServer, peer: PeerId, rewound: &mut Rewound<'_>) {
+fn hide_unsent(server: &ReplicationServer, peer: PeerId, rewound: &mut Rewound2D<'_>) {
     if server.interest().is_none() || server.stats(peer).is_none() {
         return;
     }

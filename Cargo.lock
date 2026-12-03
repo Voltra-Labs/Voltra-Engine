@@ -1054,7 +1054,7 @@ dependencies = [
  "fanalor-core",
  "fanalor-ecs",
  "fanalor-jobs",
- "fanalor-physics",
+ "fanalor-physics2d",
  "fanalor-render",
  "fanalor-scene",
  "fanalor-testkit",
@@ -1087,7 +1087,7 @@ dependencies = [
  "fanalor-jobs",
  "fanalor-nav",
  "fanalor-net",
- "fanalor-physics",
+ "fanalor-physics2d",
  "fanalor-profile",
  "fanalor-render",
  "fanalor-replication",
@@ -1121,7 +1121,7 @@ dependencies = [
  "fanalor-bridge",
  "fanalor-core",
  "fanalor-ecs",
- "fanalor-physics",
+ "fanalor-physics2d",
  "fanalor-player",
  "fanalor-profile",
  "fanalor-render",
@@ -1169,7 +1169,7 @@ name = "fanalor-nav"
 version = "0.4.0"
 dependencies = [
  "fanalor-ecs",
- "fanalor-physics",
+ "fanalor-physics2d",
  "fanalor-render",
  "fanalor-scene",
  "log",
@@ -1193,7 +1193,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "fanalor-physics"
+name = "fanalor-physics2d"
 version = "0.4.0"
 dependencies = [
  "fanalor-ecs",

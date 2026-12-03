@@ -166,7 +166,7 @@ crate. Stopping play in the editor puts every broken joint back.
 
 ## Queries
 
-`fanalor_physics` answers ray casts, shape casts and point queries against
+`fanalor_physics2d` answers ray casts, shape casts and point queries against
 the world's colliders, filtered by `CollisionLayers`.
 
 Physics ▸ Show colliders draws every shape and contact in the editor.

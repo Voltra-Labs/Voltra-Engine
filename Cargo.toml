@@ -19,7 +19,7 @@ fanalor-ecs = { path = "crates/fanalor-ecs" }
 fanalor-jobs = { path = "crates/fanalor-jobs" }
 fanalor-nav = { path = "crates/fanalor-nav" }
 fanalor-net = { path = "crates/fanalor-net" }
-fanalor-physics = { path = "crates/fanalor-physics" }
+fanalor-physics2d = { path = "crates/fanalor-physics2d" }
 fanalor-profile = { path = "crates/fanalor-profile" }
 fanalor-player = { path = "crates/fanalor-player" }
 fanalor-render = { path = "crates/fanalor-render" }

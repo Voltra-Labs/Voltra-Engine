@@ -136,7 +136,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if editor.show_colliders {
                     let contacts = frame.contacts();
                     let (world, lines) = frame.world_and_lines();
-                    fanalor_physics::debug::draw(world, contacts, lines);
+                    fanalor_physics2d::debug::draw(world, contacts, lines);
                 }
                 return;
             }
@@ -156,7 +156,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if editor.show_colliders {
                     let contacts = frame.contacts();
                     let (world, lines) = frame.world_and_lines();
-                    fanalor_physics::debug::draw(world, contacts, lines);
+                    fanalor_physics2d::debug::draw(world, contacts, lines);
                 }
                 return;
             }
@@ -249,7 +249,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             if editor.show_colliders {
                 let contacts = frame.contacts();
                 let (world, lines) = frame.world_and_lines();
-                fanalor_physics::debug::draw(world, contacts, lines);
+                fanalor_physics2d::debug::draw(world, contacts, lines);
             }
         });
 }

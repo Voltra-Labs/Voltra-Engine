@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use fanalor_assets::{Atlases, Clips, Fonts, Handle, Textures};
 use fanalor_audio::Audio;
 use fanalor_ecs::World;
-use fanalor_physics::Contact;
+use fanalor_physics2d::Contact2D;
 use fanalor_render::{wgpu, LineBatch, Texture, View2D};
 use fanalor_scene::Prefabs;
 
@@ -94,7 +94,7 @@ pub struct UiFrame<'a> {
     /// physics is off, which is the default — see [`App::with_simulation`].
     ///
     /// [`App::with_simulation`]: crate::app::App::with_simulation
-    pub(super) contacts: &'a [Contact],
+    pub(super) contacts: &'a [Contact2D],
     /// The simulation switch, so a play-mode panel can turn stepping on and
     /// off, ask for a single step, or clear the solver after a restore.
     ///
@@ -197,7 +197,7 @@ impl<'a> UiFrame<'a> {
     /// Tied to the frame's own lifetime rather than the borrow of `self`, so
     /// reading it does not keep the frame borrowed — an overlay that draws
     /// contacts needs [`UiFrame::world_and_lines`] straight afterwards.
-    pub fn contacts(&self) -> &'a [Contact] {
+    pub fn contacts(&self) -> &'a [Contact2D] {
         self.contacts
     }
 

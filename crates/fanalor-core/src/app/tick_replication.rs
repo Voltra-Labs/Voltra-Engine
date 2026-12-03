@@ -156,7 +156,7 @@ impl Net {
                         lag.max_rewind
                     );
                 }
-                fanalor_physics::PoseHistory::covering(lag.history, step)
+                fanalor_physics2d::PoseHistory2D::covering(lag.history, step)
             });
             Replication::Server(Box::new(ReplicationServer::new(
                 config.clone(),

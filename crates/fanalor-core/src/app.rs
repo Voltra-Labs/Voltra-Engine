@@ -57,7 +57,7 @@ use std::sync::Arc;
 use fanalor_assets::{AssetPath, AssetWatcher, Atlases, Clips, Fonts, Textures};
 use fanalor_audio::Audio;
 use fanalor_ecs::{Entity, World};
-use fanalor_physics::PhysicsWorld;
+use fanalor_physics2d::PhysicsWorld2D;
 use fanalor_render::glam::Vec2;
 use fanalor_render::{LineBatch, RenderTarget, Renderer};
 use fanalor_scene::{ComponentRegistry, Prefabs};
@@ -221,7 +221,7 @@ pub struct App {
     framing: SceneFraming,
     /// The simulation: its fixed clock, its tuning, and the contact impulses
     /// that have to survive from one step to the next.
-    physics_world: PhysicsWorld,
+    physics_world: PhysicsWorld2D,
     /// World gravity, in world units per second squared.
     ///
     /// Negative y is down, matching the scene's axes. A game that wants

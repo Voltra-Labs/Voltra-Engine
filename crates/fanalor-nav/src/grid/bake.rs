@@ -1,7 +1,7 @@
 //! Baking a grid from the scene's colliders.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_physics::narrow::manifold;
+use fanalor_physics2d::narrow::manifold;
 use fanalor_render::glam::{IVec2, Vec2};
 use fanalor_scene::{
     BodyType, CharacterBody2D, Collider2D, CollisionLayers, OneWay, RigidBody2D, Sensor,

@@ -14,7 +14,7 @@
 //! things and a second type would differ only in its name.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_physics::{CollisionEvent, Contact, JointBroken};
+use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{ComponentRegistry, Prefabs};
 
@@ -52,7 +52,7 @@ pub struct Tick<'a> {
     ///
     /// State, not a stream: the same resting contact is here on every step it
     /// lasts. Empty until something steps, and sensors are never in it.
-    pub contacts: &'a [Contact],
+    pub contacts: &'a [Contact2D],
     /// What began and ended touching, sensors included.
     ///
     /// A stream, unlike [`Tick::contacts`]: each hook is handed every event
@@ -62,8 +62,8 @@ pub struct Tick<'a> {
     /// take it twice.
     ///
     /// `a` is always the lower entity of the pair, so
-    /// [`CollisionEvent::other`] is how a game asks what *it* touched.
-    pub events: &'a [CollisionEvent],
+    /// [`CollisionEvent2D::other`] is how a game asks what *it* touched.
+    pub events: &'a [CollisionEvent2D],
     /// The joints that broke under their `break_force` or `break_torque`,
     /// handed out as [`Tick::events`] are: each once, to each hook. The
     /// `Joint2D` is already gone from the entity.
@@ -155,7 +155,7 @@ impl App {
         };
         let mut game = self.game.take();
         if hook.is_some() || game.is_some() {
-            let (events, broken_joints): (&[CollisionEvent], &[JointBroken]) = match turn {
+            let (events, broken_joints): (&[CollisionEvent2D], &[JointBroken]) = match turn {
                 Turn::Frame => (
                     &self.pending_physics.collisions,
                     &self.pending_physics.broken,

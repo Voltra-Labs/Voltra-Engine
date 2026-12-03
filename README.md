@@ -277,7 +277,7 @@ Fanalor-Engine/
 │   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
 │   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
 │   ├── fanalor-scene/     # Transform2D, Sprite2D, and the geometry they become
-│   ├── fanalor-physics/   # rigid bodies, integration, contact detection
+│   ├── fanalor-physics2d/ # rigid bodies, integration, contact detection
 │   ├── fanalor-nav/       # navigation grids baked from colliders, A* paths
 │   ├── fanalor-net/       # datagram transports (UDP, WebSocket) and connections
 │   ├── fanalor-replication/ # snapshots and deltas to clients, interpolation, prediction

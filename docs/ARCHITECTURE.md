@@ -88,7 +88,7 @@ version bump is a one-line change.
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
 | `fanalor-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
 | `fanalor-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
-| `fanalor-physics` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld`, `PhysicsClock`, `candidate_pairs`, `Contact`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent`, `query::ray`, `QueryFilter`, `RayHit`, `PoseHistory`, `Rewound` |
+| `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld`, `PhysicsClock`, `candidate_pairs`, `Contact`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent`, `query::ray`, `QueryFilter`, `RayHit`, `PoseHistory`, `Rewound` |
 | `fanalor-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
 | `fanalor-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
 | `fanalor-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
@@ -107,7 +107,7 @@ Added only when there is code to put in them:
 | Crate | Purpose | Blocked on |
 | --- | --- | --- |
 | `fanalor-gltf` | Parses glTF 2.0 bytes into engine-neutral data; the only crate naming `gltf` and `bevy_mikktspace` | Stage 143 ("3D: a parallel subsystem") |
-| `fanalor-physics3d` | 3D bodies, solver, queries, characters, joints over `parry3d` geometry; the only crate naming `parry3d`. `fanalor-physics` becomes `fanalor-physics2d` the same stage | Stage 148 |
+| `fanalor-physics3d` | 3D bodies, solver, queries, characters, joints over `parry3d` geometry; the only crate naming `parry3d`. `fanalor-physics2d` becomes `fanalor-physics2d` the same stage | Stage 148 |
 
 ## Frame flow
 
@@ -1765,14 +1765,14 @@ problem `avian` was written to remove. A body is a `RigidBody` component in the
 one `World`, integration reads and writes it in place, and there is no second
 world to synchronise.
 
-**`RigidBody` and `Collider` are `fanalor-scene` components; `fanalor-physics`
+**`RigidBody` and `Collider` are `fanalor-scene` components; `fanalor-physics2d`
 owns no component at all.** This is forced rather than preferred.
 `ComponentRegistry::with_defaults` lives in `fanalor-scene`, and it is what makes
-a scene file round-trip. Putting the components in `fanalor-physics` gives two
+a scene file round-trip. Putting the components in `fanalor-physics2d` gives two
 options and both are worse:
 
-- `fanalor-scene` registers them, so `fanalor-scene → fanalor-physics`. Integration
-  needs `Transform`, so `fanalor-physics → fanalor-scene`. A cycle.
+- `fanalor-scene` registers them, so `fanalor-scene → fanalor-physics2d`. Integration
+  needs `Transform`, so `fanalor-physics2d → fanalor-scene`. A cycle.
 - Or the registry stops being complete on its own and every caller has to
   remember a second `register` call. Forgetting one does not fail — it silently
   drops the component from that save, and a format that loses data when a caller
@@ -1780,7 +1780,7 @@ options and both are worse:
 
 So the split is the one the repo already has: `fanalor-scene` is components and
 the geometry they turn into, and the crate that *acts* on them is separate.
-`fanalor-physics` owns `PhysicsWorld`, `PhysicsClock`, `Contact`, the solver and
+`fanalor-physics2d` owns `PhysicsWorld`, `PhysicsClock`, `Contact`, the solver and
 its tuning, and nothing a scene file contains. Nothing depends on it but
 `fanalor-core` and `fanalor-editor`, so the cycle cannot reappear.
 
@@ -1793,7 +1793,7 @@ overlay. A `Contacts` resource would be the same data behind a concept
 
 - **Rapier2D or `avian`.** Above. `avian` additionally is `bevy_ecs`, which is
   the crate this project exists to not depend on.
-- **Components in `fanalor-physics`.** The cycle, or a registry that silently
+- **Components in `fanalor-physics2d`.** The cycle, or a registry that silently
   loses data.
 - **A `Contacts` resource.** No reader; `fanalor-ecs` has no resource concept and
   inventing one for a single unbuilt caller is the shortcut the hard rules
@@ -1862,7 +1862,7 @@ impulse the solver applies. The same bound is what stops a body pairing with
 itself.
 
 **Stage 11b-1 detected contacts without resolving them, deliberately.**
-Detection is *visible*: `fanalor-physics`'s debug draw puts collider outlines and
+Detection is *visible*: `fanalor-physics2d`'s debug draw puts collider outlines and
 contact normals through stage 11a's line pipeline, so a wrong normal is a line
 pointing the wrong way rather than a number nobody reads. The solver was then
 built against contacts someone had already looked at — it is the next section,
@@ -2635,7 +2635,7 @@ two places to forget the hook.
 `PhysicsWorld::owed_steps` exists because of the interleaving: `advance` runs
 the whole loop internally, and a caller that must do something *between* steps
 cannot use it. Splitting the count out keeps `step_once` the one place in
-`fanalor-physics` where a step happens, and stops `fanalor-core` from owning a
+`fanalor-physics2d` where a step happens, and stops `fanalor-core` from owning a
 second clock to work the count out for itself.
 
 **`with_physics` became `with_simulation`.** The switch was never only about
@@ -3385,7 +3385,7 @@ Stage 27b. `gilrs` 0.11 in `fanalor-core` only, in one file
 ### The broad phase is sweep-and-prune, and settled islands sleep
 
 Stage 28, measured before and after with `cargo run --release -p
-fanalor-physics --example stress` (10 simulated seconds, this machine):
+fanalor-physics2d --example stress` (10 simulated seconds, this machine):
 
 | Scene | Before (O(n²)) | Sweep-and-prune | + sleeping |
 | --- | --- | --- | --- |
@@ -8405,7 +8405,7 @@ Pinned by `tile_data.rs` (a mirrored slope, a turned half tile, values
 read as RON literals), `colliders_tests.rs` (a slope a polygon beside the
 merged full run, empty nothing; a shape change rebuilds; values by cell),
 `query.rs`, the platformer's `ladder.rs`, and
-`fanalor-physics/tests/tile_slopes.rs`: a `CharacterBody2D` walked up a
+`fanalor-physics2d/tests/tile_slopes.rs`: a `CharacterBody2D` walked up a
 gentle slope of two tiles onto a platform, and up the same slope mirrored.
 
 ### A prefab is edited on its own while the scene waits; search is Unity's `t:`
@@ -9327,7 +9327,7 @@ shot and tests each shot there.
   in a file; the inspector's checkbox under *Replicated*, shown on any
   replicated entity or one already marked). Each server tick, after the
   fixed step, the loop records every marked entity's `Collider` and
-  `Transform` (`PoseHistory::record`, `fanalor-physics/src/rewind.rs`) as
+  `Transform` (`PoseHistory::record`, `fanalor-physics2d/src/rewind.rs`) as
   that tick — the tick the snapshot carries, so the history and what the
   client draws are the same values. The *shape* is recorded with the pose
   (a `Collider` is `Copy`; a crouch that swaps the box is tested at the box
@@ -9381,7 +9381,7 @@ shot and tests each shot there.
   Pinned: with `max_rewind` 50 ms, shots are tested three ticks back at
   most and the laggy shooter misses; a forged client claiming the full
   cap on a quick link is held under ten ticks.
-- **The query** (`fanalor-physics/src/rewind/rewound.rs`): `Rewound` — the
+- **The query** (`fanalor-physics2d/src/rewind/rewound.rs`): `Rewound` — the
   same `ray`, `cast`, `point` and `overlap_aabb` as `query`, reading a
   table of past poses in place of the world's. Each marked collider is put
   between the two recorded ticks around the moment with the `Interpolate`
@@ -11883,7 +11883,7 @@ moves only when the code it times does:
 
 GPU benchmarks are recorded as skipped, and never compared, where there is
 no adapter. The older timing examples (`fanalor-scene`'s `batch_stress`,
-`fanalor-physics`'s `stress`) stay as exploratory tools; the suite is what
+`fanalor-physics2d`'s `stress`) stay as exploratory tools; the suite is what
 is compared. Scenes are small (250 and 500 entities) because a large one
 takes seconds to parse — see the budgets.
 

@@ -9,6 +9,6 @@ repository.workspace = true
 [dependencies]
 fanalor-ecs.workspace = true
 fanalor-scene.workspace = true
-fanalor-physics.workspace = true
+fanalor-physics2d.workspace = true
 fanalor-render.workspace = true
 log.workspace = true

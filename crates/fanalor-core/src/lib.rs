@@ -44,7 +44,7 @@ pub use winit::keyboard::KeyCode;
 
 // A game reads `Tick::contacts` and `Tick::events`, asks the world a question
 // with `query`, and has to be able to name what comes back. The types belong to
-// `fanalor-physics`; re-exporting them here means a game that only asks "am I
+// `fanalor-physics2d`; re-exporting them here means a game that only asks "am I
 // standing on something" needs one dependency, not two.
 // Navigation, the same way: a game asks for a path and needs no second
 // dependency to hold the answer.
@@ -53,9 +53,9 @@ pub use fanalor_nav as nav;
 // channels, peers and events, named without a second dependency.
 pub use fanalor_net as net;
 // What the server sends its clients, and the prediction a game steps.
-pub use fanalor_physics::{
-    character, move_and_slide, query, rewind, CollisionEvent, Contact, JointBroken, QueryFilter,
-    RayHit, Rewound, ShapeHit, Slide, Touch,
+pub use fanalor_physics2d::{
+    character, move_and_slide, query, rewind, CollisionEvent2D, Contact2D, JointBroken,
+    QueryFilter, RayHit2D, Rewound2D, ShapeHit2D, Slide2D, Touch,
 };
 pub use fanalor_replication as replication;
 
