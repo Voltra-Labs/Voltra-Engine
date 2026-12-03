@@ -127,3 +127,16 @@ pub struct EditorInputArgs {
     /// How many frames to hold it.
     pub frames: u32,
 }
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct EditorViewCamera3DArgs {
+    /// Where the eye goes, [x, y, z] metres; kept when absent.
+    #[serde(default)]
+    pub position: Option<[f32; 3]>,
+    /// What it looks at and orbits, [x, y, z] metres; kept when absent.
+    #[serde(default)]
+    pub target: Option<[f32; 3]>,
+    /// "perspective" or "orthographic"; kept when absent.
+    #[serde(default)]
+    pub projection: Option<String>,
+}

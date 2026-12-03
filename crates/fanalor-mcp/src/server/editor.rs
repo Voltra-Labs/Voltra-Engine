@@ -260,7 +260,24 @@ impl FanalorMcp {
     }
 
     #[tool(
-        description = "A screenshot of the running editor's viewport as it was last drawn — the scene, lit and graded, without the editor's overlay."
+        description = "Show the running editor's 3D view and place its camera: the eye at `position` looking at `target` (metres), `projection` perspective or orthographic — each kept when left out. Answers the camera; an editor_screenshot after it shows the 3D view, lit by the preview sun and sky when the scene has no light or environment of its own."
+    )]
+    async fn editor_view_camera_3d(
+        &self,
+        Parameters(args): Parameters<EditorViewCamera3DArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        answer(
+            self.bridge(Command::ViewCamera3D {
+                position: args.position,
+                target: args.target,
+                projection: args.projection,
+            })
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "A screenshot of the running editor's viewport as it was last drawn — the 2D view, the 3D view or the game view, whichever is up — the scene lit and graded, without the editor's overlay."
     )]
     async fn editor_screenshot(&self) -> Result<CallToolResult, ErrorData> {
         Ok(match self.bridge(Command::Screenshot).await {
