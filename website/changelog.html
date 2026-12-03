@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelog — Voltra Engine</title>
+  <meta name="description" content="What shipped in Voltra 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e13">
+  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/changelog.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Changelog — Voltra Engine">
+  <meta property="og:description" content="What shipped in Voltra 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
+  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/changelog.html">
+  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Changelog — Voltra Engine">
+  <meta name="twitter:description" content="What shipped in Voltra 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
+  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        Voltra
+      </a>
+      <nav class="nav" aria-label="Site">
+        <a href="play.html">Play</a>
+        <a href="guide.html">Guide</a>
+        <a href="changelog.html" aria-current="page">Changelog</a>
+        <a href="roadmap.html">Roadmap</a>
+        <a href="contribute.html">Contribute</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Releases</p>
+        <h1>Changelog</h1>
+        <p class="lede">Highlights, newest first. Before 1.0 a minor version may break the API. The line-by-line notes, including fixes, are in <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
+      </div>
+    </section>
+    <article class="section prose">
+      <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">0.4.0</a> — 2026-11-27</h2>
+          <p>Closes the 2D and networking gaps a game author hits first. 3D is not part of this release.</p>
+          <ul>
+            <li><strong>Animation.</strong> Crossfades, 1D and 2D directional blend trees, layers with masks and additive blending.</li>
+            <li><strong>Physics.</strong> Wheel, prismatic, and mouse joints, a revolute return spring, and break limits. Characters push dynamic bodies and keep their speed on slopes.</li>
+            <li><strong>Camera.</strong> The view turns with the camera. A follow camera frames several targets.</li>
+            <li><strong>Editor.</strong> One inspector edit can write the field a multi-selection shares. Duplicates are numbered.</li>
+            <li><strong>Prefabs.</strong> Variants, and a prefab nested in another keeps its own file.</li>
+            <li><strong>Networking.</strong> Interest management, lag-compensated queries, a lobby, and LAN discovery. The replication wire is version 3; a 0.3 peer is refused.</li>
+          </ul>
+        </section>
+        <section class="release">
+          <h2><a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/v0.3.0">0.3.0</a> — 2026-11-24</h2>
+          <p>2D polish and networking, shipped together. What had been planned as 0.2 is in this release.</p>
+          <ul>
+            <li><strong>Authoring.</strong> Saved rebinding, an options screen, shaped and bidirectional text, themes, a texture packer, an atlas editor, and a tile palette with per-tile collision.</li>
+            <li><strong>Effects.</strong> Particle curves and flipbooks, lines, polygons, trails, 2D bones with IK, and skinned sprites. Streamed music and bus effects.</li>
+            <li><strong>Scale.</strong> A benchmark suite with a regression check in CI, and worlds streamed by region.</li>
+            <li><strong>Networking.</strong> UDP and WebSocket, a headless server, replication with prediction, and <code>games/arena</code>.</li>
+          </ul>
+        </section>
+        <section class="release">
+          <h2><a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/v0.1.0">0.1.0</a> — 2026-11-24</h2>
+          <p>The first release of the Rust rewrite: a 2D engine an outsider can make and ship a game with. Batched sprites, tilemaps, 2D lights and shadows, an in-house world, physics, the editor, the player, and <code>cargo xtask dist --web</code>.</p>
+        </section>
+      </div>
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

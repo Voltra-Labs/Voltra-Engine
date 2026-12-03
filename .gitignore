@@ -8,5 +8,12 @@
 # `cargo xtask dist` output
 /dist
 
+# The Pages workflow assembles the public site here. Local web demos
+# land in website/demos and are not committed.
+/_site
+/website/demos/**
+!/website/demos/.gitkeep
+__pycache__/
+
 # Playwright for the web player test, installed by CI or by hand.
 node_modules/

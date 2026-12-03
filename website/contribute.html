@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contribute — Voltra Engine</title>
+  <meta name="description" content="How to contribute to Voltra: branch off main, Conventional Commits, and a clean clippy run.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e13">
+  <link rel="canonical" href="https://voltra-labs.github.io/Voltra-Engine/contribute.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Voltra Engine">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Contribute — Voltra Engine">
+  <meta property="og:description" content="How to contribute to Voltra: branch off main, Conventional Commits, and a clean clippy run.">
+  <meta property="og:url" content="https://voltra-labs.github.io/Voltra-Engine/contribute.html">
+  <meta property="og:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Voltra Engine, an open-source 2D game engine in Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Contribute — Voltra Engine">
+  <meta name="twitter:description" content="How to contribute to Voltra: branch off main, Conventional Commits, and a clean clippy run.">
+  <meta name="twitter:image" content="https://voltra-labs.github.io/Voltra-Engine/assets/og.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M4 5.5 L16 27 L28 5.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        Voltra
+      </a>
+      <nav class="nav" aria-label="Site">
+        <a href="play.html">Play</a>
+        <a href="guide.html">Guide</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="roadmap.html">Roadmap</a>
+        <a href="contribute.html" aria-current="page">Contribute</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Development</p>
+        <h1>Contribute</h1>
+        <p class="lede">Issues and pull requests go to <a href="https://github.com/Voltra-Labs/Voltra-Engine">Voltra-Labs/Voltra-Engine</a>. The rules that keep the tree consistent are in <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/docs/CONVENTIONS.md">docs/CONVENTIONS.md</a>.</p>
+      </div>
+    </section>
+    <article class="section prose">
+      <div class="wrap">
+        <h2>A change</h2>
+        <p>Branch off <code>main</code>. Use <code>feature/</code>, <code>fix/</code>, <code>refactor/</code>, or <code>docs/</code>, then a short topic. Commit with <a href="https://www.conventionalcommits.org/">Conventional Commits</a>. The scope is the crate without the <code>voltra-</code> prefix. The subject is imperative, has no trailing period, and stays within 50 characters.</p>
+        <pre><code>feat(render): add bloom to the post chain
+fix(core): skip redraw while the window is minimised</code></pre>
+        <p>Before you open the pull request:</p>
+        <pre><code>cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace</code></pre>
+        <p>Clippy must be clean. A warning that is genuinely wrong gets an <code>allow</code> with a comment that says why, not a blanket allow on the crate. There is no <code>unwrap()</code> outside tests. Log through the <code>log</code> crate.</p>
+        <h2>Where things live</h2>
+        <ul>
+          <li><code>crates/</code> — one crate per subsystem. <code>voltra-core</code> owns the window and is the only crate that depends on winit. <code>voltra-render</code> owns the GPU and is the only crate that depends on wgpu. <code>voltra-audio</code> owns the device.</li>
+          <li><code>games/</code> — sample games. A small, finished game is the easiest place to see how a tick is written.</li>
+          <li><code>docs/guide/</code> — the user guide. A command under a <code>&lt;!-- ci --&gt;</code> line is run by <code>cargo xtask guide</code>.</li>
+          <li><code>docs/ARCHITECTURE.md</code> — why a subsystem is the shape it is. A lasting decision goes there.</li>
+        </ul>
+        <h2>What not to add</h2>
+        <ul>
+          <li>No third-party ECS, scene-graph, or engine-framework crate. The in-house core is the point.</li>
+          <li>No 3D scaffolding. The engine is 2D until there is a 3D design and code for it. Do not add a depth buffer or a z axis “for later”.</li>
+          <li>Dependency versions live only in the workspace <code>Cargo.toml</code>. A member crate uses <code>dep.workspace = true</code>.</li>
+          <li>The workspace root is a virtual manifest. Do not add a <code>src/</code> there.</li>
+        </ul>
+        <p>The pull request template in <code>.github/</code> asks for the summary, the design, and what you ran. Fill it in. GPU, editor UI, and audio APIs should be checked against current docs or the vendored crate, not recalled: wgpu 30, winit 0.30, egui 0.35, cpal 0.18, and symphonia 0.6 differ from older tutorials.</p>
+      </div>
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Voltra Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine">Source</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/blob/main/LICENSE">License</a>
+        <a href="https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/V0.4.0">Release</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

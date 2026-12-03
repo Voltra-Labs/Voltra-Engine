@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://voltra-labs.github.io/Voltra-Engine/sitemap.xml
