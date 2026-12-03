@@ -3,7 +3,7 @@
 use fanalor_core::{PlayParams, Tick, Touch};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{AudioSource, ParticleEmitter, Text, Transform};
+use fanalor_scene::{hierarchy, AudioSource, ParticleEmitter, Text, Transform, UiRect};
 
 use crate::components::{Coin, CoinCounter};
 
@@ -105,6 +105,56 @@ pub fn start(world: &mut World) {
 /// Adds `worth` to every counter.
 pub fn add(world: &mut World, worth: u32) {
     update(world, |counter| counter.taken += worth);
+}
+
+/// Adds the coins now in the scene to every counter's total.
+///
+/// A level change does not run [`start`] again. The frame after
+/// [`Tick::load_scene`](fanalor_core::Tick::load_scene) calls this, so the
+/// new level's coins join the ones already counted.
+pub fn extend_total(world: &mut World) {
+    let extra = total(world);
+    update(world, |counter| counter.total += extra);
+}
+
+/// Clears every counter. The next level's [`extend_total`] fills it again.
+pub fn reset(world: &mut World) {
+    set_hud_right(world, 196.0);
+    update(world, |counter| {
+        counter.taken = 0;
+        counter.total = 0;
+    });
+}
+
+/// The counter's words once the last goal has been touched.
+pub fn show_victory(world: &mut World) {
+    set_hud_right(world, 430.0);
+    let counters: Vec<Entity> = world.query::<CoinCounter>().map(|(e, _)| e).collect();
+    for entity in counters {
+        let Some(counter) = world.get::<CoinCounter>(entity) else {
+            continue;
+        };
+        let words = format!(
+            "You win! Coins {} / {} (R: replay)",
+            counter.taken, counter.total
+        );
+        if let Some(text) = world.get_mut::<Text>(entity) {
+            text.content = words;
+        }
+    }
+}
+
+/// Sizes the HUD box behind every counter so longer text fits inside it.
+fn set_hud_right(world: &mut World, right: f32) {
+    let parents: Vec<Entity> = world
+        .query::<CoinCounter>()
+        .filter_map(|(entity, _)| hierarchy::parent_of(world, entity))
+        .collect();
+    for parent in parents {
+        if let Some(rect) = world.get_mut::<UiRect>(parent) {
+            rect.offset_max.x = right;
+        }
+    }
 }
 
 /// Sets every counter to `taken`, as a loaded save does.

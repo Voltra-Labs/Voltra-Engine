@@ -1,4 +1,5 @@
-// Dodge's arena: the player, the rockfall's settings and the timer text.
+// Dodge's arena: the player, the rockfall's settings, the timer text and
+// a frame so the box the player cannot leave is visible.
 (
     version: 1,
     entities: [
@@ -7,7 +8,39 @@
             components: {
                 "Name": "Camera",
                 "Transform": (translation:(0.0,0.0),rotation:0.0,scale:(1.0,1.0)),
-                "Camera": (size:5.0,priority:0,active:true),
+                "Camera": (size:5.2,priority:0,active:true),
+            },
+        ),
+        (
+            id: "019fe700-0000-7000-8000-000000000010",
+            components: {
+                "Name": "Border left",
+                "Transform": (translation:(-8.45,0.0),rotation:0.0,scale:(0.15,9.85)),
+                "Sprite": (color:(0.22,0.25,0.34,1.0),sort_order:0),
+            },
+        ),
+        (
+            id: "019fe700-0000-7000-8000-000000000011",
+            components: {
+                "Name": "Border right",
+                "Transform": (translation:(8.45,0.0),rotation:0.0,scale:(0.15,9.85)),
+                "Sprite": (color:(0.22,0.25,0.34,1.0),sort_order:0),
+            },
+        ),
+        (
+            id: "019fe700-0000-7000-8000-000000000012",
+            components: {
+                "Name": "Border top",
+                "Transform": (translation:(0.0,4.9),rotation:0.0,scale:(17.05,0.15)),
+                "Sprite": (color:(0.22,0.25,0.34,1.0),sort_order:0),
+            },
+        ),
+        (
+            id: "019fe700-0000-7000-8000-000000000013",
+            components: {
+                "Name": "Border bottom",
+                "Transform": (translation:(0.0,-4.9),rotation:0.0,scale:(17.05,0.15)),
+                "Sprite": (color:(0.22,0.25,0.34,1.0),sort_order:0),
             },
         ),
         (
@@ -32,8 +65,8 @@
             id: "019fe700-0000-7000-8000-000000000004",
             components: {
                 "Name": "Timer",
-                "Transform": (translation:(0.0,4.3),rotation:0.0,scale:(1.0,1.0)),
-                "Text": (content:"0.0 s",size:0.5,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:3),
+                "Transform": (translation:(0.0,4.35),rotation:0.0,scale:(1.0,1.0)),
+                "Text": (content:"0.0 s",size:0.5,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:4),
                 "Run": (seconds:0.0,over:false),
             },
         ),

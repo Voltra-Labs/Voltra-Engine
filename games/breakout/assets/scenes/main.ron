@@ -551,11 +551,11 @@
             id: "019fe600-0000-7000-8000-000000000051",
             components: {
                 "Name": "Ball",
-                "Transform": (translation:(0.0,-3.0),rotation:0.0,scale:(0.4,0.4)),
+                "Transform": (translation:(0.0,-3.65),rotation:0.0,scale:(0.4,0.4)),
                 "Sprite": (color:(1.0,1.0,1.0,1.0),sort_order:2),
                 "Collider": Circle(radius:0.5),
                 "PhysicsMaterial": (friction:0.0,restitution:1.0),
-                "RigidBody": (body_type:Dynamic,velocity:(2.8,6.4),angular_velocity:0.0,inverse_mass:1.0,gravity_scale:0.0,linear_damping:0.0,angular_damping:0.0,lock_rotation:true,can_sleep:false,bullet:true),
+                "RigidBody": (body_type:Dynamic,velocity:(0.0,0.0),angular_velocity:0.0,inverse_mass:1.0,gravity_scale:0.0,linear_damping:0.0,angular_damping:0.0,lock_rotation:true,can_sleep:false,bullet:true),
                 "Ball": (speed:7.0,serve:(0.0,-3.0)),
             },
         ),

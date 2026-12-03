@@ -2,11 +2,12 @@
 //! counting it, and a coin worth more counting for more.
 
 use fanalor_assets::AssetPath;
-use fanalor_core::{App, Headless};
+use fanalor_core::{App, Headless, KeyCode};
 use fanalor_ecs::World;
 use fanalor_platformer::components::{Coin, CoinCounter};
-use fanalor_platformer::{Platformer, FIRST_LEVEL};
-use fanalor_scene::Text;
+use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{Text, Transform};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -23,6 +24,24 @@ pub fn counter(world: &World) -> String {
         .next()
         .expect("the level has a counter");
     world.get::<Text>(entity).expect("a text").content.clone()
+}
+
+#[test]
+fn the_second_level_loads_with_every_component_known() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/scenes/platformer-2.ron");
+    let mut registry = fanalor_scene::ComponentRegistry::with_defaults();
+    fanalor_platformer::components::register(&mut registry);
+    let mut world = World::new();
+    fanalor_scene::format::load(&path, &registry, &mut world).expect("the shipped level loads");
+    assert!(world.entity_count() >= 4);
+    assert!(
+        world
+            .query::<fanalor_scene::UnknownComponents>()
+            .next()
+            .is_none(),
+        "nothing in it is unregistered"
+    );
 }
 
 #[test]
@@ -86,4 +105,59 @@ fn f11_goes_fullscreen_and_back() {
         session.step(1, FRAME);
         assert_eq!(session.window().fullscreen(), expected);
     }
+}
+
+#[test]
+fn falling_out_of_the_level_returns_to_the_start() {
+    let mut session = level(Platformer::default());
+    let me = walker::find(session.world()).expect("a walker");
+    walker::place(session.world_mut(), me, Vec2::new(0.0, -9.0));
+    session.step(3, FRAME);
+    let at = session
+        .world()
+        .get::<Transform>(me)
+        .expect("placed")
+        .translation;
+    assert!(at.y > -1.0 && at.x.abs() < 0.5, "back near the start: {at}");
+}
+
+/// Holds the walker on `at` for a few frames, so a sensor it overlaps is
+/// seen: the touch is reported on the step after the overlap.
+fn overlap(session: &mut Headless, at: Vec2) {
+    for _ in 0..12 {
+        let Some(me) = walker::find(session.world()) else {
+            return;
+        };
+        walker::place(session.world_mut(), me, at);
+        session.step(1, FRAME);
+    }
+}
+
+#[test]
+fn the_goals_lead_to_level_two_then_a_win_and_r_starts_again() {
+    let mut session = level(Platformer::default());
+    session.step(5, FRAME);
+    overlap(&mut session, Vec2::new(10.5, -1.9));
+    let shown = counter(session.world());
+    assert!(
+        shown.contains("/ 6"),
+        "level 2's coins join the total: {shown}"
+    );
+
+    overlap(&mut session, Vec2::new(13.5, -1.4));
+    let won = counter(session.world());
+    assert!(won.starts_with("You win!"), "{won}");
+
+    session.input_mut().on_key(KeyCode::KeyR, true, false);
+    session.step(1, FRAME);
+    session.input_mut().on_key(KeyCode::KeyR, false, false);
+    session.step(2, FRAME);
+    assert_eq!(counter(session.world()), "Coins 0 / 3");
+    let coin_returned = session.world().query::<Coin>().any(|(entity, _)| {
+        session
+            .world()
+            .get::<Transform>(entity)
+            .is_some_and(|transform| (transform.translation.x - 2.0).abs() < 0.05)
+    });
+    assert!(coin_returned, "the first level is back");
 }
