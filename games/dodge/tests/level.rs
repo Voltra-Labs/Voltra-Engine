@@ -2,10 +2,10 @@
 //! more often, the clock runs while the player is untouched, and the first
 //! rock to reach the player ends the run.
 
-use dodge::{Dodge, Rock, Run, FIRST_SCENE};
+use dodge::{Dodge, Player, Rock, Run, FIRST_SCENE};
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
-use fanalor_scene::{Name, Transform};
+use fanalor_scene::{Name, Text, Transform};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -16,6 +16,24 @@ fn session() -> Headless {
 
 fn run(session: &Headless) -> Run {
     *session.world().query::<Run>().next().expect("a run").1
+}
+
+/// One frame of jump, which is enough to let the rocks start.
+fn begin(session: &mut Headless) {
+    assert!(session.press("jump"), "jump is bound");
+    session.step(1, FRAME);
+    session.release("jump");
+}
+
+fn hud(session: &Headless) -> String {
+    session
+        .world()
+        .query::<Text>()
+        .next()
+        .expect("the timer")
+        .1
+        .content
+        .clone()
 }
 
 fn player(session: &Headless) -> fanalor_ecs::Entity {
@@ -30,8 +48,11 @@ fn player(session: &Headless) -> fanalor_ecs::Entity {
 #[test]
 fn rocks_fall_and_the_clock_runs() {
     let mut session = session();
-    // Out of the way, high in a corner, where rocks have not yet fallen far.
+    begin(&mut session);
+    // Outside the arena, and no longer a player, so steering cannot pull
+    // them back under a rock. The clock and the rocks do not need the mark.
     let p = player(&session);
+    session.world_mut().remove::<Player>(p);
     session
         .world_mut()
         .get_mut::<Transform>(p)
@@ -47,6 +68,7 @@ fn rocks_fall_and_the_clock_runs() {
 #[test]
 fn a_rock_on_the_player_ends_the_run_and_fades_it() {
     let mut session = session();
+    begin(&mut session);
     session.step(1, FRAME);
     // A rock dropped right on the player.
     let p = player(&session);
@@ -84,4 +106,132 @@ fn a_rock_on_the_player_ends_the_run_and_fades_it() {
         .expect("a sprite")
         .color[3];
     assert!(alpha < 0.05, "faded out: {alpha}");
+}
+
+#[test]
+fn the_run_waits_to_start_and_a_hit_can_be_retried() {
+    let mut session = session();
+    session.step(60, FRAME);
+    let waiting = run(&session);
+    assert!(!waiting.over && waiting.seconds == 0.0, "{waiting:?}");
+    assert_eq!(session.world().query::<Rock>().count(), 0);
+    assert!(hud(&session).contains("to start"), "{}", hud(&session));
+
+    begin(&mut session);
+    let mut frames = 0;
+    while !run(&session).over && frames < 90 {
+        let p = player(&session);
+        let at = session
+            .world()
+            .get::<Transform>(p)
+            .expect("placed")
+            .translation;
+        if frames == 0 {
+            let rock = session.world_mut().spawn();
+            let world = session.world_mut();
+            world.insert(rock, Rock);
+            world.insert(
+                rock,
+                Transform::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
+            );
+            world.insert(rock, fanalor_scene::Collider::Circle { radius: 0.5 });
+            world.insert(rock, fanalor_scene::Sensor);
+            world.insert(
+                rock,
+                fanalor_scene::RigidBody {
+                    body_type: fanalor_scene::body::BodyType::Kinematic,
+                    velocity: fanalor_render::glam::Vec2::new(0.0, -5.0),
+                    ..fanalor_scene::RigidBody::default()
+                },
+            );
+        }
+        session.step(1, FRAME);
+        frames += 1;
+    }
+    let first = run(&session);
+    assert!(first.over, "hit: {first:?}");
+    session.step(1, FRAME);
+    let best = first.seconds;
+    assert!(hud(&session).contains("Best"), "{}", hud(&session));
+
+    // The frame of the hit, and the ones just after, do not skip the score.
+    assert!(session.press("jump"));
+    session.step(2, FRAME);
+    session.release("jump");
+    assert!(run(&session).over, "still showing the hit");
+
+    session.step(40, FRAME);
+    assert!(session.press("jump"));
+    session.step(3, FRAME);
+    session.release("jump");
+    let again = run(&session);
+    assert!(!again.over && again.seconds < best, "a new run: {again:?}");
+
+    let p = player(&session);
+    let at = session
+        .world()
+        .get::<Transform>(p)
+        .expect("placed")
+        .translation;
+    let rock = session.world_mut().spawn();
+    let world = session.world_mut();
+    world.insert(rock, Rock);
+    world.insert(
+        rock,
+        Transform::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
+    );
+    world.insert(rock, fanalor_scene::Collider::Circle { radius: 0.5 });
+    world.insert(rock, fanalor_scene::Sensor);
+    world.insert(
+        rock,
+        fanalor_scene::RigidBody {
+            body_type: fanalor_scene::body::BodyType::Kinematic,
+            velocity: fanalor_render::glam::Vec2::new(0.0, -5.0),
+            ..fanalor_scene::RigidBody::default()
+        },
+    );
+    session.step(30, FRAME);
+    assert!(run(&session).over, "the retry can end too");
+    assert!(
+        hud(&session).contains(&format!("{best:.1}")),
+        "the record survived: {}",
+        hud(&session)
+    );
+}
+
+#[test]
+fn rocks_keep_falling_at_high_refresh_rates_and_after_focus_spikes() {
+    const FAST_FRAME: f32 = 1.0 / 144.0;
+
+    let mut session = session();
+    begin(&mut session);
+    let p = player(&session);
+    session.world_mut().remove::<Player>(p);
+    session
+        .world_mut()
+        .get_mut::<Transform>(p)
+        .expect("placed")
+        .translation = fanalor_render::glam::Vec2::new(-30.0, 30.0);
+
+    // 6 seconds at 144 Hz: most frames owe zero 60 Hz physics steps.
+    session.step(144 * 6, FAST_FRAME);
+    let before_spike = session.world().query::<Rock>().count();
+    assert!(
+        before_spike >= 4,
+        "rocks kept spawning at 144 Hz: {before_spike}"
+    );
+
+    // Leaving the tab and returning hands the loop a long frame, then 144 Hz again.
+    session.step(1, 2.5);
+    // Clear existing rocks and verify fresh ones still arrive afterwards.
+    let existing: Vec<_> = session.world().query::<Rock>().map(|(e, _)| e).collect();
+    for rock in existing {
+        session.world_mut().despawn(rock);
+    }
+    session.step(144 * 3, FAST_FRAME);
+    let after_spike = session.world().query::<Rock>().count();
+    assert!(
+        after_spike >= 3,
+        "fresh rocks still fall after returning: {after_spike}"
+    );
 }
