@@ -1,7 +1,7 @@
 //! What a 3D shot's picture is for, and what its target is cleared to and
 //! drawn behind.
 
-use fanalor_render::render3d::SkyGradient;
+use fanalor_render::render3d::Sky3D;
 use fanalor_render::wgpu;
 use fanalor_scene::{Background3D, CameraClear};
 
@@ -22,14 +22,15 @@ pub(in crate::app) enum Picture3D {
 /// is, and the sky drawn where nothing else is: the camera's own colour,
 /// no sky; else, for an overlay, transparent, so what drew before shows
 /// around its world — no sky either, which would hide it; else the
-/// environment's `background` — a colour cleared to, a gradient drawn
-/// over the renderer's background, or that background itself.
+/// environment's `background` — a colour cleared to, a gradient or a
+/// panorama drawn over the renderer's background, or that background
+/// itself.
 pub(super) fn clear(
     clear: CameraClear,
     overlay: bool,
     background: &Background3D,
     renderer: wgpu::Color,
-) -> (wgpu::Color, Option<SkyGradient>) {
+) -> (wgpu::Color, Option<Sky3D>) {
     match clear {
         CameraClear::Color([r, g, b, a]) => {
             let a = a.clamp(0.0, 1.0);
@@ -60,7 +61,8 @@ pub(super) fn clear(
                 };
                 (color, None)
             }
-            Background3D::Gradient { .. } => (renderer, background.sky()),
+            Background3D::Gradient { .. } => (renderer, background.sky().map(Into::into)),
+            Background3D::Panorama { .. } => (renderer, Some(Sky3D::Panorama { energy: 1.0 })),
         },
     }
 }
@@ -117,7 +119,18 @@ mod tests {
             background,
         );
         assert_eq!(color, background);
-        assert_eq!(sky, Background3D::DAYLIGHT.sky());
+        assert_eq!(sky, Background3D::DAYLIGHT.sky().map(Into::into));
+        let panorama = Background3D::Panorama {
+            path: fanalor_assets::AssetPath::new("skies/sky3d.hdr").expect("valid"),
+        };
+        assert_eq!(
+            clear(CameraClear::Background, false, &panorama, background),
+            (background, Some(Sky3D::Panorama { energy: 1.0 }))
+        );
+        assert_eq!(
+            clear(CameraClear::Background, true, &panorama, background).1,
+            None
+        );
         assert_eq!(
             clear(
                 CameraClear::Background,

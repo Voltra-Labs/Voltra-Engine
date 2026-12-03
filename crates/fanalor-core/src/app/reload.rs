@@ -80,6 +80,10 @@ impl App {
             if self.world3d.reload_settings(&path, &root) {
                 continue;
             }
+            // A sky's panorama: its light is made again by the next frame.
+            if self.world3d.reload_panorama(&path) {
+                continue;
+            }
             // A face needs no device either: its atlas starts over and is
             // re-rasterized and uploaded by the next draw.
             if self.fonts.as_mut().is_some_and(|fonts| fonts.reload(&path)) {

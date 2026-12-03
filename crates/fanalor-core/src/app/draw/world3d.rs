@@ -24,12 +24,14 @@ mod clear;
 mod lights;
 mod previews;
 mod shadows;
+mod skies;
 mod sources;
 mod surfaces;
 
 use clear::clear;
 pub(in crate::app) use clear::Picture3D;
 pub(in crate::app) use previews::SurfacePreviews;
+use skies::Skies;
 pub(in crate::app) use sources::{shader_seconds, Sources3D};
 use surfaces::Surfaces;
 
@@ -51,6 +53,8 @@ pub(in crate::app) struct World3D {
     cycle_warned: HashSet<Entity>,
     /// The frame's surface materials on the GPU.
     surfaces: Surfaces,
+    /// The panoramas environments name and the maps lit by.
+    skies: Skies,
     /// What has been said about the lights, once each: a light that cannot
     /// light, lights past the caps, environments past the one used.
     light_warned: HashSet<(Entity, &'static str)>,
@@ -67,13 +71,21 @@ pub(in crate::app) struct World3D {
 
 impl World3D {
     /// Reads `default.render.ron` under `root` the first time a frame has a
-    /// 3D camera, and hands the renderer its MSAA (the shadow resolution is
-    /// read by each shot).
+    /// 3D camera, and hands the renderer its MSAA (the shadow resolution
+    /// and the sky cube's size are read by each shot); starts the frame's
+    /// skies, read from `root`.
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         let settings = *self
             .settings
             .get_or_insert_with(|| render_settings::read(root));
         renderer.set_msaa(settings.msaa);
+        self.skies.tick(root);
+    }
+
+    /// Reads `path` again if it is a panorama a sky was drawn from — the
+    /// next frame makes its light again; whether it is a panorama file.
+    pub fn reload_panorama(&mut self, path: &fanalor_assets::AssetPath) -> bool {
+        self.skies.reload(path)
     }
 
     /// Draws the material previews the layout asked for: see
@@ -236,14 +248,30 @@ impl World3D {
             })
             .collect();
         let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
+        let resolved = self.skies.resolve(
+            renderer,
+            &gathered.background,
+            gathered.sky_ambient.is_some(),
+            self.settings.unwrap_or_default().radiance_size,
+        );
+        let environment = resolved.key.and_then(|key| self.skies.map(key));
         let (clear, sky) = clear(
             shot.camera.clear,
             picture == Picture3D::Overlay,
-            &gathered.background,
+            &resolved.background,
             renderer.clear_color,
         );
         let mut lighting = gathered.lighting;
-        lighting.sky = sky.map(Into::into);
+        lighting.sky = sky;
+        if let Some(energy) = gathered.sky_ambient {
+            skies::light_from_sky(
+                &mut lighting,
+                (&resolved.background, environment),
+                energy,
+                shot.camera.clear,
+                renderer.clear_color,
+            );
+        }
         let scene = Scene3D {
             lighting,
             view,
@@ -256,7 +284,7 @@ impl World3D {
                 draws: &caster_draws,
                 cascades,
             },
-            environment: None,
+            environment,
         };
         let look = shot.camera.look();
         match (output, picture) {
