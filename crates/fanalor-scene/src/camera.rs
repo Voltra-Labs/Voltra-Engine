@@ -1,7 +1,7 @@
 //! The camera component: which part of the world a running game sees.
 //!
 //! The editor's own camera is not this. That one belongs to the tool and lives
-//! in `fanalor-editor::camera::ViewportCamera`; this one is authored, saved with
+//! in `fanalor-editor::camera2d::ViewportCamera2D`; this one is authored, saved with
 //! the scene and is what a shipped game renders through. Unity, Godot, Unreal
 //! and Bevy all draw the same line — a scene camera is a component (or node,
 //! or actor) in the world, and the editor's viewport camera is not in the world

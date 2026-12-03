@@ -1,6 +1,6 @@
 mod atlas_doc;
 mod bridge;
-mod camera;
+mod camera2d;
 mod clipboard;
 mod console;
 mod delete;

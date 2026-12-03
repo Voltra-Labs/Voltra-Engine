@@ -1007,26 +1007,26 @@ Checked against the engines that have already answered this:
 - Bevy ships no controller in `bevy_render`.
 
 Unanimous: **the render layer exposes a camera, the tool decides how it moves.**
-Navigation therefore lives in `fanalor-editor::camera::ViewportCamera`, and
+Navigation therefore lives in `fanalor-editor::camera2d::ViewportCamera2D`, and
 `App::update` touches no camera at all.
 
 Two consequences worth stating:
 
 - **Scroll and keyboard scoping to the viewport are both ours, not egui's.**
-  `ViewportCamera` reads `InputState::smooth_scroll_delta` only when
+  `ViewportCamera2D` reads `InputState::smooth_scroll_delta` only when
   `response.hover_pos()` is `Some`, so a scroll over the hierarchy never
   reaches it regardless of what egui does with the delta elsewhere. A
   `ScrollArea` does additionally zero `smooth_scroll_delta` once it has
   actually scrolled — gated on `scrolling_up || scrolling_down`, so a list
   that fits entirely, or one already at its end, leaves the delta untouched —
   but that is a courtesy to *other* consumers of the delta, not the reason
-  `ViewportCamera` gets this right; using the raw delta instead of the
+  `ViewportCamera2D` gets this right; using the raw delta instead of the
   smoothed one is what let the old code get it wrong, by zooming the scene
   on a scroll over the hierarchy. Keys get no such courtesy at all: `keys_down`
   is populated from the raw `Event::Key` regardless of focus, and
   `count_and_consume_key` only strips matched events out of `self.events`,
   never out of `keys_down`, so `i.key_down(Key::W)` reads true with a text
-  field focused. `ViewportCamera::navigate` therefore gates keys on two
+  field focused. `ViewportCamera2D::navigate` therefore gates keys on two
   things of its own: `response.hovered()` scopes them to the viewport, and
   `Context::egui_wants_keyboard_input` backs off again while a widget holds
   focus.
@@ -2455,7 +2455,7 @@ therefore carries a second, non-sRGB view exactly as `RenderTarget` does, and
 
 ### A game camera is a component, and the viewport picks which camera it shows
 
-The editor camera is not a scene camera. `ViewportCamera` moves the renderer's
+The editor camera is not a scene camera. `ViewportCamera2D` moves the renderer's
 `Camera2D` and belongs to the tool ("The editor owns the editor camera" above);
 what a *shipped game* sees has to be authored, saved with the scene and present
 in a build with no editor in it. Every engine draws this line in the same place:

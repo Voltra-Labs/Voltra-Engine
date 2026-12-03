@@ -6,7 +6,7 @@ use fanalor_core::egui::Ui;
 use fanalor_core::{UiFrame, VoiceId};
 use fanalor_scene::ComponentRegistry;
 
-use crate::camera::ViewportCamera;
+use crate::camera2d::ViewportCamera2D;
 use crate::document::SceneDocument;
 use crate::gizmo::Gizmo;
 use crate::marquee::Marquee;
@@ -31,7 +31,7 @@ use crate::view::View;
 pub struct Editor {
     /// What is selected, the primary last. See [`Selection`].
     pub(crate) selection: Selection,
-    pub(crate) camera: ViewportCamera,
+    pub(crate) camera2d: ViewportCamera2D,
     /// Which transform a viewport drag performs. Persistent, Unity-style.
     pub(crate) tool: Tool,
     pub(crate) gizmo: Gizmo,

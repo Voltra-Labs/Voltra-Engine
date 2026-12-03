@@ -1,7 +1,7 @@
 //! Central panel: the rendered scene image.
 //!
 //! Layout only. What the pointer and keyboard do with it is
-//! [`crate::camera::ViewportCamera`]'s job.
+//! [`crate::camera2d::ViewportCamera2D`]'s job.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
@@ -111,7 +111,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if let Some(label) = editor.weight_paint.update(ui, &scene, frame, skinned) {
                     editor.history.claim(label);
                 }
-                editor.camera.navigate(ui, &scene, frame.camera);
+                editor.camera2d.navigate(ui, &scene, frame.camera);
                 editor.weight_paint.draw(&scene, frame, skinned);
                 return;
             }
@@ -125,7 +125,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     editor.history.claim(label);
                 }
                 drop::drop_asset(editor, frame, ui, &scene);
-                editor.camera.navigate(ui, &scene, frame.camera);
+                editor.camera2d.navigate(ui, &scene, frame.camera);
                 let outlines = fanalor_scene::shadow_caster::outlines_of(
                     frame.world,
                     caster,
@@ -150,7 +150,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     editor.history.claim(label);
                 }
                 drop::drop_asset(editor, frame, ui, &scene);
-                editor.camera.navigate(ui, &scene, frame.camera);
+                editor.camera2d.navigate(ui, &scene, frame.camera);
                 let (world, lines) = frame.world_and_lines();
                 editor.paint.draw(world, layer, lines);
                 if editor.show_colliders {
@@ -195,7 +195,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // egui, so this cannot swallow a pan.
             select::update(editor, &scene, frame, outcome.consumed || grabbing);
 
-            editor.camera.navigate(ui, &scene, frame.camera);
+            editor.camera2d.navigate(ui, &scene, frame.camera);
 
             // The grid under everything else drawn over the scene.
             if editor.snap.enabled {
