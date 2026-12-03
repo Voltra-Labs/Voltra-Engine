@@ -14,10 +14,12 @@
 //! pushes the level's crates — every
 //! [`Coin`](components::Coin), the [`Goal`](components::Goal) and the
 //! [`CoinCounter`](components::CoinCounter). `A`/`D` or the arrows walk,
-//! `Space` jumps, F5 saves, F9 loads, F1 then a key rebinds the jump — and
-//! keeps it for the next run — and F11 (or the HUD's button) goes
-//! fullscreen and back. Escape pauses, and the pause menu opens the
-//! engine's options screen ([`menu`]): display, volumes, controls.
+//! `Space` jumps, `R` starts the run again from the first level, F5 saves,
+//! F9 loads, F1 then a key rebinds the jump — and keeps it for the next
+//! run — and F11 (or the HUD's button) goes fullscreen and back. Falling
+//! off the world returns to that level's start. Escape pauses, and the
+//! pause menu opens the engine's options screen ([`menu`]): display,
+//! volumes, controls.
 
 #![warn(missing_docs)]
 
@@ -25,7 +27,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::{Binding, Game, KeyCode, Tick, Touch};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::ComponentRegistry;
+use fanalor_scene::{ComponentRegistry, Transform2D};
 
 pub mod camera;
 pub mod coins;
@@ -40,6 +42,12 @@ use components::{Goal, SaveButton};
 
 /// The first level, under the asset root.
 pub const FIRST_LEVEL: &str = "scenes/platformer.ron";
+
+/// Below this the walker fell out of the level and is put back at the start.
+///
+/// Well under the ground the first level stands on: a step that only checks
+/// the walker has started to fall must not catch it here.
+const PIT: f32 = -8.0;
 
 /// The game's state between two turns: made fresh for every play in the
 /// editor, and again when its code is reloaded. What must outlive both —
@@ -57,6 +65,11 @@ pub struct Platformer {
     menu: menu::Menu,
     /// The walker was found to be no character, and that was said.
     warned_not_character: bool,
+    /// [`Tick::load_scene`] was asked for. The next update counts the new
+    /// scene's coins: [`Game::start`] does not run again after a load.
+    scene_loaded: bool,
+    /// The last goal was touched. `R` clears it and loads [`FIRST_LEVEL`].
+    won: bool,
 }
 
 impl Game for Platformer {
@@ -75,6 +88,10 @@ impl Game for Platformer {
     }
 
     fn update(&mut self, tick: &mut Tick<'_>) {
+        if self.scene_loaded {
+            coins::extend_total(tick.world);
+            self.scene_loaded = false;
+        }
         if self.menu.update(tick) {
             return;
         }
@@ -112,8 +129,21 @@ impl Game for Platformer {
             if let Some(loaded) = progress::load(tick, walker) {
                 coins::set(tick.world, loaded);
             }
+        } else if tick.input.was_binding_pressed(Binding::Key(KeyCode::KeyR)) {
+            self.won = false;
+            self.jump = false;
+            coins::reset(tick.world);
+            self.scene_loaded = true;
+            walker::place(tick.world, walker, Vec2::ZERO);
+            match AssetPath::new(FIRST_LEVEL) {
+                Ok(path) => tick.load_scene(&path),
+                Err(e) => log::error!("could not open {FIRST_LEVEL}: {e}"),
+            }
         } else if tick.input.action("jump").pressed() {
             self.jump = true;
+        }
+        if self.won {
+            coins::show_victory(tick.world);
         }
         camera::follow(tick, walker);
     }
@@ -122,6 +152,19 @@ impl Game for Platformer {
         let Some(walker) = walker::find(tick.world) else {
             return;
         };
+        if tick
+            .world
+            .get::<Transform2D>(walker)
+            .is_some_and(|transform| transform.translation.y < PIT)
+        {
+            walker::place(tick.world, walker, Vec2::ZERO);
+        }
+        // A load asked for this frame swaps the scene at the end of it.
+        // Scoring the scene we are leaving would count its coins twice.
+        if self.scene_loaded {
+            self.jump = false;
+            return;
+        }
         if self.menu.is_open() {
             // Paused: the walker stands where it is, whatever is held.
             self.jump = false;
@@ -133,14 +176,23 @@ impl Game for Platformer {
         if worth > 0 {
             coins::add(tick.world, worth);
         }
-        if let Some(next) = reached_goal(tick, walker) {
-            // The walker, camera and HUD are `Persistent` and come along;
-            // everything else is replaced once this frame is over.
-            match AssetPath::new(&next) {
-                Ok(path) => tick.load_scene(&path),
-                Err(e) => log::error!("the goal names no scene: {e}"),
+        if let Some((goal, next)) = reached_goal(tick, walker) {
+            if next.is_empty() {
+                // An empty path is the last level, not a scene to load.
+                tick.world.despawn(goal);
+                self.won = true;
+            } else {
+                // The walker, camera and HUD are `Persistent` and come along;
+                // everything else is replaced once this frame is over.
+                match AssetPath::new(&next) {
+                    Ok(path) => {
+                        tick.load_scene(&path);
+                        self.scene_loaded = true;
+                        walker::place(tick.world, walker, Vec2::ZERO);
+                    }
+                    Err(e) => log::error!("the goal names no scene: {e}"),
+                }
             }
-            walker::place(tick.world, walker, Vec2::ZERO);
         }
         // Taken, not read: a jump is spent once, whether it was asked for one
         // step ago or three.
@@ -149,6 +201,9 @@ impl Game for Platformer {
         ladder::climb(tick, walker);
         let moved = walker::step(tick, walker);
         self.warn_unless(moved);
+        if self.won {
+            coins::show_victory(tick.world);
+        }
     }
 }
 
@@ -164,13 +219,18 @@ impl Platformer {
     }
 }
 
-/// The scene the goal `walker` began touching this step leads to.
-fn reached_goal(tick: &Tick<'_>, walker: Entity) -> Option<String> {
+/// The goal `walker` began touching this step, and the scene it names.
+/// An empty scene is the last level.
+fn reached_goal(tick: &Tick<'_>, walker: Entity) -> Option<(Entity, String)> {
     tick.events
         .iter()
         .filter(|event| event.touch == Touch::Began)
         .filter_map(|event| event.other(walker))
-        .find_map(|other| tick.world.get::<Goal>(other).map(|goal| goal.next.clone()))
+        .find_map(|other| {
+            tick.world
+                .get::<Goal>(other)
+                .map(|goal| (other, goal.next.clone()))
+        })
 }
 
 fanalor_core::export_game!(Platformer::default());

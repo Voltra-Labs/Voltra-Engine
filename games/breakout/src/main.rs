@@ -25,7 +25,7 @@ fn start() -> Result<(), String> {
         ..Default::default()
     })
     .with_game_name("Breakout")
-    .with_game(Breakout);
+    .with_game(Breakout::default());
     app.load_scene(&scene);
     app.with_simulation().run();
     Ok(())

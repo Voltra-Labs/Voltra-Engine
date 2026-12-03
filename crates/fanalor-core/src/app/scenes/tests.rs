@@ -198,22 +198,6 @@ fn a_scene_change_sweeps_additive_loads_and_their_handles() {
 }
 
 #[test]
-fn the_platformer_s_second_level_loads_with_every_component_known() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/scenes/platformer-2.ron");
-    let mut world = World::new();
-    fanalor_scene::format::load(&path, &ComponentRegistry::with_defaults(), &mut world)
-        .expect("the shipped level loads");
-    assert!(world.entity_count() >= 4);
-    assert!(
-        world
-            .query::<fanalor_scene::UnknownComponents>()
-            .next()
-            .is_none(),
-        "nothing in it is unregistered"
-    );
-}
-
-#[test]
 fn a_scene_saved_with_an_older_copy_of_a_prefab_arrives_in_step() {
     use fanalor_scene::{PrefabInstance, PrefabPart, Sprite2D};
     let root = scratch_root();

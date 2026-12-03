@@ -55,10 +55,12 @@ impl Default for Coin {
 }
 
 /// The flag at the end of a level: touching it loads `next`.
+///
+/// An empty `next` is the last level. The run is won, and nothing is loaded.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Goal {
-    /// A scene file under the asset root.
+    /// A scene file under the asset root, or empty when this goal ends the run.
     pub next: String,
 }
 
