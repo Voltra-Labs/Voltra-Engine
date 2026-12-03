@@ -37,6 +37,7 @@ pub mod jump;
 pub mod ladder;
 pub mod menu;
 pub mod progress;
+pub mod touch_hints;
 pub mod walker;
 
 use components::{Goal, SaveButton};
@@ -94,6 +95,7 @@ impl Game for Platformer {
             coins::extend_total(tick.world);
             self.scene_loaded = false;
         }
+        touch_hints::reveal_on_touch(tick);
         if self.menu.update(tick) {
             return;
         }
