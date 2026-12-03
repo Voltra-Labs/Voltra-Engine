@@ -27,6 +27,24 @@ pub fn counter(world: &World) -> String {
 }
 
 #[test]
+fn the_second_level_loads_with_every_component_known() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/scenes/platformer-2.ron");
+    let mut registry = fanalor_scene::ComponentRegistry::with_defaults();
+    fanalor_platformer::components::register(&mut registry);
+    let mut world = World::new();
+    fanalor_scene::format::load(&path, &registry, &mut world).expect("the shipped level loads");
+    assert!(world.entity_count() >= 4);
+    assert!(
+        world
+            .query::<fanalor_scene::UnknownComponents>()
+            .next()
+            .is_none(),
+        "nothing in it is unregistered"
+    );
+}
+
+#[test]
 fn the_level_holds_the_games_components() {
     let session = level(Platformer::default());
     assert_eq!(session.world().query::<Coin>().count(), 3);
