@@ -17,6 +17,8 @@ pub(super) mod shots;
 pub(super) mod world;
 pub(super) mod world3d;
 
+pub use world3d::EditorView3D;
+
 use parts::{clock_seconds, lighting, mesh_draws, prepare_text, ui_batch, ui_scale};
 
 impl App {
@@ -88,6 +90,9 @@ impl App {
             fanalor_scene::camera::frame_shots(&self.world, (graded.width(), graded.height()));
         let game_frame =
             std::mem::take(&mut self.world3d.game_view) && frame.screen().any(|s| s.shot.is_3d());
+        // The editor's 3D view, when last frame's layout asked for it and
+        // the game view did not take the viewport.
+        let view_3d = self.world3d.editor_view.take().filter(|_| !game_frame);
         if game_frame {
             prepare_text(&self.world, fonts, textures, &device, &queue, scale);
         }
@@ -127,7 +132,16 @@ impl App {
             frame_draw.textures(&frame);
         }
         renderer.camera = editor_camera;
-        if !game_frame {
+        if let Some(asked) = &view_3d {
+            self.world3d.prepare(renderer, &root);
+            let sources = world3d::Sources3D {
+                world: &self.world,
+                textures,
+                materials: self.materials.as_ref(),
+                time: world3d::shader_seconds(self.elapsed),
+            };
+            self.world3d.draw_view(renderer, sources, asked, graded);
+        } else if !game_frame {
             world::WorldDraw {
                 world: &self.world,
                 renderer,
@@ -204,6 +218,7 @@ impl App {
             net: &mut self.net,
             gpu_particles,
             game_frame: &mut self.world3d.game_view,
+            editor_view: &mut self.world3d.editor_view,
             previews: &mut self.world3d.previews,
         };
         {

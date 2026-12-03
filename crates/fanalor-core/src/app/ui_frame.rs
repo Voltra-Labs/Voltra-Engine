@@ -108,6 +108,9 @@ pub struct UiFrame<'a> {
     /// Set by [`show_game_frame`](Self::show_game_frame): the next frame
     /// draws the viewport as the game draws its window.
     pub(super) game_frame: &'a mut bool,
+    /// Set by [`show_view_3d`](Self::show_view_3d): the next frame draws
+    /// the viewport through the editor's 3D camera.
+    pub(super) editor_view: &'a mut Option<super::draw::EditorView3D>,
     /// Loaded textures as egui knows them, for a panel that draws one.
     pub(super) thumbnails: &'a HashMap<Handle<Texture>, TextureId>,
     /// The scene as this frame drew it, graded: what `capture_viewport`
@@ -232,6 +235,18 @@ impl<'a> UiFrame<'a> {
         fanalor_scene::camera::shots_3d(self.world)
             .iter()
             .any(|s| s.target.is_none())
+    }
+
+    /// Asks the next frame to draw the viewport as the editor's 3D view:
+    /// the 3D world through `view`'s camera — no entity's — lit by its
+    /// preview where the scene has no light or environment of its own,
+    /// with its grid, opaque, no 2D over it. Honoured the next frame, as
+    /// [`request_viewport_size`](Self::request_viewport_size) is; asked
+    /// every frame the 3D view is shown, and forgotten when it is not —
+    /// the 2D view is drawn then. The game view
+    /// ([`show_game_frame`](Self::show_game_frame)) wins over it.
+    pub fn show_view_3d(&mut self, view: super::draw::EditorView3D) {
+        *self.editor_view = Some(view);
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.

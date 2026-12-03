@@ -18,6 +18,7 @@ use fanalor_scene::{DrawList3D, MeshInstance3D};
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
+mod editor_view;
 mod lights;
 mod previews;
 mod shadows;
@@ -26,6 +27,7 @@ mod surfaces;
 
 use clear::clear;
 pub(in crate::app) use clear::Picture3D;
+pub use editor_view::EditorView3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub(in crate::app) use shot::{shader_seconds, Sources3D};
 use surfaces::Surfaces;
@@ -50,7 +52,7 @@ pub(in crate::app) struct World3D {
     surfaces: Surfaces,
     /// What has been said about the lights, once each: a light that cannot
     /// light, lights past the caps, environments past the one used.
-    light_warned: HashSet<(Entity, &'static str)>,
+    light_warned: HashSet<(Option<Entity>, &'static str)>,
     /// Whether meshes reached by more lights than one is lit by were said.
     crowded_warned: bool,
     /// Materials drawn on spheres for the editor.
@@ -60,6 +62,8 @@ pub(in crate::app) struct World3D {
     /// Whether the editor's game view asked, during the last layout, to
     /// show the game's whole frame.
     pub game_view: bool,
+    /// The editor's 3D view, if the last layout asked for it.
+    pub editor_view: Option<EditorView3D>,
 }
 
 impl World3D {

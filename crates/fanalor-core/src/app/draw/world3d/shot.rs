@@ -1,17 +1,30 @@
-//! Drawing one 3D shot: its camera's view of the world culled into the
-//! draw list, lit, shadowed, through its curve into its target.
+//! Drawing one 3D shot: a camera's view of the world — an entity's, or
+//! the editor's — culled into the draw list, lit, shadowed, through its
+//! curve into its target.
 
 use fanalor_assets::{Materials, Meshes, Textures};
-use fanalor_ecs::World;
+use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
-use fanalor_render::render3d::{MeshDraw3D, Scene3D, ShadowCasters3D};
+use fanalor_render::render3d::{Look3D, MeshDraw3D, Overlay3D, Scene3D, ShadowCasters3D, View3D};
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
 use fanalor_scene::draw3d::PARALLEL_FROM;
-use fanalor_scene::MeshInstance3D;
+use fanalor_scene::lighting3d::Preview3D;
+use fanalor_scene::{CameraClear, MeshInstance3D};
 
-use super::{clear, shadows, Picture3D, World3D};
+use super::{clear, shadows, EditorView3D, Picture3D, World3D};
+
+/// What a shot is drawn through: a camera entity's view, or the editor's.
+struct Eye3D {
+    /// The camera entity, `None` for the editor's view.
+    camera: Option<Entity>,
+    view: View3D,
+    clear: CameraClear,
+    look: Look3D,
+    preview: Preview3D,
+    overlay: Overlay3D,
+}
 
 impl World3D {
     /// Draws `world` through `shot` into `output` — the window for `None`
@@ -48,7 +61,69 @@ impl World3D {
                 );
             }
         }
-        let mut gathered = self.lighting(world, camera, &view);
+        let eye = Eye3D {
+            camera: Some(camera),
+            view,
+            clear: shot.camera.clear,
+            look: shot.camera.look(),
+            preview: Preview3D::OFF,
+            overlay: Overlay3D::NONE,
+        };
+        self.draw_eye(renderer, sources, &eye, output, picture, ui);
+    }
+
+    /// Draws the editor's 3D view of `sources.world` into `output`, opaque
+    /// and with nothing over it: through `asked`'s camera at the target's
+    /// aspect, lit by its preview where it has one, with its overlay, the
+    /// world's background behind, through the scene's active 3D camera's
+    /// curve and grade (the default's with none), so the view looks as the
+    /// game will.
+    pub fn draw_view(
+        &mut self,
+        renderer: &mut Renderer,
+        sources: Sources3D<'_>,
+        asked: &EditorView3D,
+        output: &RenderTarget,
+    ) {
+        let aspect = output.width().max(1) as f32 / output.height().max(1) as f32;
+        let world = sources.world;
+        let look = camera3d::active(world)
+            .and_then(|e| world.get::<fanalor_scene::Camera3D>(e))
+            .map_or_else(Look3D::default, |camera| camera.look());
+        let eye = Eye3D {
+            camera: None,
+            view: asked.projection.view(asked.placement, aspect),
+            clear: CameraClear::Background,
+            look,
+            preview: asked.preview,
+            overlay: asked.overlay,
+        };
+        self.draw_eye(
+            renderer,
+            sources,
+            &eye,
+            Some(output),
+            Picture3D::Opaque,
+            Layer::EMPTY,
+        );
+    }
+
+    /// Draws `sources.world` through `eye` into `output`, as
+    /// [`draw`](Self::draw) says.
+    fn draw_eye(
+        &mut self,
+        renderer: &mut Renderer,
+        sources: Sources3D<'_>,
+        eye: &Eye3D,
+        output: Option<&RenderTarget>,
+        picture: Picture3D,
+        ui: Layer<'_>,
+    ) {
+        let world = sources.world;
+        let view = eye.view;
+        let mut gathered = self
+            .lighting(world, eye.camera, &view)
+            .with_preview(eye.preview);
         // Asked of the device only when a sun casts, so a project's size
         // past the device's limit is said where a shadow would show it.
         if gathered.shadow.is_some() {
@@ -98,7 +173,7 @@ impl World3D {
             .collect();
         let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
         let (clear, sky) = clear(
-            shot.camera.clear,
+            eye.clear,
             picture == Picture3D::Overlay,
             &gathered.background,
             renderer.clear_color,
@@ -118,8 +193,9 @@ impl World3D {
                 cascades,
             },
             environment: None,
+            overlay: eye.overlay,
         };
-        let look = shot.camera.look();
+        let look = eye.look;
         match (output, picture) {
             (Some(target), Picture3D::Texture) => renderer.render_3d_texture(target, &scene, &look),
             (Some(target), _) => renderer.render_3d_into(target, &scene, &look, ui),
