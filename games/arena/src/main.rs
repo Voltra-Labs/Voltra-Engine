@@ -17,13 +17,13 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use arena::{replication_config, Arena, Pilot, Session, FIRST_SCENE};
-use voltra_assets::AssetPath;
-use voltra_core::{App, WindowConfig};
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, WindowConfig};
 
 fn main() {
-    voltra_core::logging::init(cfg!(not(debug_assertions)));
+    fanalor_core::logging::init(cfg!(not(debug_assertions)));
     // Natively at once; in a browser once the game's pack has arrived.
-    voltra_core::when_assets_ready(start);
+    fanalor_core::when_assets_ready(start);
 }
 
 /// The session and pilot the command line — or the page's address — asks
@@ -91,7 +91,7 @@ fn start() -> Result<(), String> {
     .with_replication(replication_config())
     .with_game(Arena::new(session, pilot));
     // A top-down arena: nothing falls.
-    app.gravity = voltra_render::glam::Vec2::ZERO;
+    app.gravity = fanalor_render::glam::Vec2::ZERO;
     app.load_scene(&scene);
     app.with_simulation().run();
     Ok(())

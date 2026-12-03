@@ -1,11 +1,11 @@
 # Dodge
 
-A Voltra game, made with `cargo xtask new-game dodge`.
+A Fanalor game, made with `cargo xtask new-game dodge`.
 
 ```sh
 cargo run -p dodge                                          # play it
-cargo build -p voltra-editor -p dodge                       # build the editor with it
-cargo run -p voltra-editor -- --game games/dodge/build.ron scenes/main.ron
+cargo build -p fanalor-editor -p dodge                       # build the editor with it
+cargo run -p fanalor-editor -- --game games/dodge/build.ron scenes/main.ron
 cargo test -p dodge                                         # load it as the editor does
 cargo xtask dist --manifest games/dodge/build.ron           # package it
 cargo xtask dist --web --manifest games/dodge/build.ron     # for a browser

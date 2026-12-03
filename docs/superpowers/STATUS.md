@@ -48,7 +48,7 @@ Not built yet (the rest of the spec's 141 checklist):
    taking a dropped `.hdr`) and `FromSky`.
 4. **tests**: hot reload swaps the lighting (engine level); the
    fallback warned once; a shipped scene (e.g. `scenes/sky3d.ron` with a
-   small procedurally made `.hdr`) through `voltra-core/tests/`; a web
+   small procedurally made `.hdr`) through `fanalor-core/tests/`; a web
    check on both backends added to CI and WEB.md.
 5. **docs**: the stage 141 decision in ARCHITECTURE (after stage 140's;
    what Godot, Filament and Bevy do), strike "metals are dark (141)" in

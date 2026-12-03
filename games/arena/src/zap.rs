@@ -11,12 +11,12 @@
 
 use std::collections::HashMap;
 
-use voltra_core::net::PeerId;
-use voltra_core::replication::NetOwner;
-use voltra_core::{QueryFilter, Rewound, Tick};
-use voltra_ecs::{Entity, World};
-use voltra_render::glam::Vec2;
-use voltra_scene::Transform2D;
+use fanalor_core::net::PeerId;
+use fanalor_core::replication::NetOwner;
+use fanalor_core::{QueryFilter, Rewound, Tick};
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::Transform2D;
 
 use crate::Player;
 

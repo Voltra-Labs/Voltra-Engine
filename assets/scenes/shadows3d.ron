@@ -2,8 +2,8 @@
 // one floating, a grate's cut-out shadow, and three that say what does not
 // cast or receive — a box told not to cast, a glass box (blended surfaces
 // cast nothing) and a tile told not to receive. What
-// crates/voltra-core/tests/shadows3d.rs and
-// crates/voltra-player/web/test/shadows3d.mjs draw.
+// crates/fanalor-core/tests/shadows3d.rs and
+// crates/fanalor-player/web/test/shadows3d.mjs draw.
 (
     version: 2,
     entities: [

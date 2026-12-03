@@ -1,4 +1,4 @@
-// The options screen `voltra_core::options::OptionsScreen` opens: the
+// The options screen `fanalor_core::options::OptionsScreen` opens: the
 // display, the volumes and the controls. The code finds each part by its
 // name, and stamps one copy of `Volume row` per bus and of `Binding row`
 // per action; restyle anything, keep the names.

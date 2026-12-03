@@ -1,8 +1,8 @@
 // Custom surface materials under one directional light: a floor tinted by
 // world position, a sphere dissolving into a noise texture with a glowing
 // cut, one with stripes sliding across it, and one showing a data texture's
-// bytes unlit. What crates/voltra-core/tests/custom3d.rs and
-// crates/voltra-player/web/test/custom3d.mjs draw.
+// bytes unlit. What crates/fanalor-core/tests/custom3d.rs and
+// crates/fanalor-player/web/test/custom3d.mjs draw.
 (
     version: 2,
     entities: [

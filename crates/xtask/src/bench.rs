@@ -1,7 +1,7 @@
-//! `cargo xtask bench`: the benchmark suite (`crates/voltra-bench`), built
+//! `cargo xtask bench`: the benchmark suite (`crates/fanalor-bench`), built
 //! in release, run, and compared with an earlier run.
 //!
-//! A front for the `voltra-bench` binary rather than a copy of it: the
+//! A front for the `fanalor-bench` binary rather than a copy of it: the
 //! suite, the JSON and the comparer are that crate's, and CI runs the
 //! binary directly because it builds two of them, the base's and the
 //! head's (docs/ARCHITECTURE.md, stage 107).
@@ -62,7 +62,7 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
     }
 }
 
-/// `voltra-bench` with `args`, built in release first — a debug build's
+/// `fanalor-bench` with `args`, built in release first — a debug build's
 /// numbers are the compiler's settings, not the engine.
 fn bench(workspace: &Path, args: &[String]) -> Result<std::process::ExitStatus, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
@@ -70,7 +70,7 @@ fn bench(workspace: &Path, args: &[String]) -> Result<std::process::ExitStatus, 
         .arg("run")
         .arg("--manifest-path")
         .arg(workspace.join("Cargo.toml"))
-        .args(["--release", "--quiet", "--package", "voltra-bench", "--"])
+        .args(["--release", "--quiet", "--package", "fanalor-bench", "--"])
         .args(args)
         .status()
         .map_err(|e| format!("could not run cargo: {e}"))

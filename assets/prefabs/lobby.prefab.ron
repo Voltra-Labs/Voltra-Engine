@@ -1,4 +1,4 @@
-// The lobby screen `voltra_core::lobby::LobbyScreen` opens: a name, Host,
+// The lobby screen `fanalor_core::lobby::LobbyScreen` opens: a name, Host,
 // Find on LAN (a list of the servers found), Join by address; then, in a
 // lobby, its players, a Ready toggle, Start (the host's) and Leave. The
 // code finds each part by its name and stamps a copy of `Server row` per

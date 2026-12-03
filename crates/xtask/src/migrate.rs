@@ -20,12 +20,12 @@
 
 use std::path::{Path, PathBuf};
 
+use fanalor_ecs::World;
+use fanalor_player::{Manifest, MANIFEST_FILE};
+use fanalor_scene::format::{from_scene_file, parse, to_scene_file, to_text};
+use fanalor_scene::{AnimationClip, ComponentRegistry};
 use serde::de::IgnoredAny;
 use serde::Deserialize;
-use voltra_ecs::World;
-use voltra_player::{Manifest, MANIFEST_FILE};
-use voltra_scene::format::{from_scene_file, parse, to_scene_file, to_text};
-use voltra_scene::{AnimationClip, ComponentRegistry};
 
 /// What a file is, as far as migrating goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +98,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
         ));
     }
     for file in &outdated {
-        voltra_scene::format::atomic::replace(&file.path, file.text.as_bytes())
+        fanalor_scene::format::atomic::replace(&file.path, file.text.as_bytes())
             .map_err(|e| format!("{}: {e}", file.path.display()))?;
         println!("migrated {}", shown(&file.path));
     }
@@ -165,9 +165,9 @@ pub fn survey(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let migrated = if voltra_assets::watch::is_animation(&name) {
+        let migrated = if fanalor_assets::watch::is_animation(&name) {
             Some((Kind::Clip, clip_text(&text)))
-        } else if voltra_assets::watch::is_scene(&name) && is_scene_file(&text) {
+        } else if fanalor_assets::watch::is_scene(&name) && is_scene_file(&text) {
             Some((Kind::Scene, scene_text(&text, registry)))
         } else {
             None
@@ -259,10 +259,10 @@ fn is_scene_file(text: &str) -> bool {
     ron::from_str::<Probe>(text).is_ok()
 }
 
-/// The comment block `text` starts with: [`voltra_assets::leading_comments`],
+/// The comment block `text` starts with: [`fanalor_assets::leading_comments`],
 /// which the editor's material writer keeps the same way.
 fn header(text: &str) -> &str {
-    voltra_assets::leading_comments(text)
+    fanalor_assets::leading_comments(text)
 }
 
 /// `text`, a scene file of any version, as an editor save of it writes it:
@@ -279,7 +279,7 @@ fn scene_text(text: &str, registry: &ComponentRegistry) -> Result<String, String
 /// as written: keys a load would drop as unusable are kept for the author.
 fn clip_text(text: &str) -> Result<String, String> {
     let clip: AnimationClip = ron::from_str(text).map_err(|e| e.to_string())?;
-    voltra_scene::ron_store::to_text(&clip).map_err(|e| e.to_string())
+    fanalor_scene::ron_store::to_text(&clip).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -2,10 +2,10 @@
 //! moved by `move_and_slide` — a `CharacterBody2D`, which stands on slopes,
 //! climbs the hill at the speed it walks on the flat and pushes the crates.
 
-use voltra_core::{move_and_slide, Tick};
-use voltra_ecs::{Entity, World};
-use voltra_render::glam::Vec2;
-use voltra_scene::{CharacterBody2D, CharacterContact, Transform2D};
+use fanalor_core::{move_and_slide, Tick};
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{CharacterBody2D, CharacterContact, Transform2D};
 
 use crate::components::{Walker, WalkerMotion};
 use crate::ladder::Climbing;

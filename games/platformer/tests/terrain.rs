@@ -1,13 +1,13 @@
 //! The first level's hill and ladder, made of tiles, played headless: the
 //! walker walks up the hill's slope, and climbs the ladder by the ledge.
 
-use voltra_assets::AssetPath;
-use voltra_core::{App, Headless};
-use voltra_ecs::Entity;
-use voltra_platformer::ladder::Climbing;
-use voltra_platformer::{walker, Platformer, FIRST_LEVEL};
-use voltra_render::glam::Vec2;
-use voltra_scene::Transform2D;
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, Headless};
+use fanalor_ecs::Entity;
+use fanalor_platformer::ladder::Climbing;
+use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::Transform2D;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -81,7 +81,7 @@ fn the_walker_climbs_the_ladder_and_falls_off_it_when_it_leaves() {
 fn named(session: &Headless, name: &str) -> Entity {
     session
         .world()
-        .query::<voltra_scene::Name>()
+        .query::<fanalor_scene::Name>()
         .find(|(_, n)| n.as_str() == name)
         .map(|(e, _)| e)
         .expect("the level has it")

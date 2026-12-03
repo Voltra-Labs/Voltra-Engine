@@ -9,11 +9,11 @@
 
 #![warn(missing_docs)]
 
+use fanalor_core::{Game, Tick, Touch};
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{ComponentRegistry, RigidBody2D, Text, Transform2D};
 use serde::{Deserialize, Serialize};
-use voltra_core::{Game, Tick, Touch};
-use voltra_ecs::{Entity, World};
-use voltra_render::glam::Vec2;
-use voltra_scene::{ComponentRegistry, RigidBody2D, Text, Transform2D};
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
@@ -271,4 +271,4 @@ fn serve(world: &mut World, ball: Entity, settings: Ball) {
     }
 }
 
-voltra_core::export_game!(Breakout);
+fanalor_core::export_game!(Breakout);

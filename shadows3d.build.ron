@@ -1,8 +1,8 @@
 // Directional shadows, cascaded: scenes/shadows3d.ron. What
-// crates/voltra-player/web/test/shadows3d.mjs builds for the web.
+// crates/fanalor-player/web/test/shadows3d.mjs builds for the web.
 (
     version: 1,
-    name: "Voltra Shadows 3D",
+    name: "Fanalor Shadows 3D",
     scene: "scenes/shadows3d.ron",
     window: (width: 960, height: 540),
     assets: "assets",

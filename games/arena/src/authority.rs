@@ -5,13 +5,13 @@
 //! whoever reaches it, worth a point each; the round won at the target,
 //! and started again after a pause.
 
-use voltra_assets::AssetPath;
-use voltra_core::net::{LobbyEvent, LobbyPhase, NetEvent, PeerId};
-use voltra_core::replication::NetOwner;
-use voltra_core::{Net, Tick};
-use voltra_ecs::Entity;
-use voltra_render::glam::Vec2;
-use voltra_scene::{hierarchy, Transform2D};
+use fanalor_assets::AssetPath;
+use fanalor_core::net::{LobbyEvent, LobbyPhase, NetEvent, PeerId};
+use fanalor_core::replication::NetOwner;
+use fanalor_core::{Net, Tick};
+use fanalor_ecs::Entity;
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{hierarchy, Transform2D};
 
 use crate::zap::{self, Cooldowns};
 use crate::{walk, Coin, Pilot, Player, Round, Score, Steer, PLAYER_PREFAB};
@@ -51,7 +51,7 @@ impl Dice {
 }
 
 /// The coin, and where it is.
-fn coin_at(world: &voltra_ecs::World) -> Option<(Entity, Vec2)> {
+fn coin_at(world: &fanalor_ecs::World) -> Option<(Entity, Vec2)> {
     world
         .query::<Coin>()
         .find_map(|(coin, _)| Some((coin, world.get::<Transform2D>(coin)?.translation)))

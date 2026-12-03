@@ -94,7 +94,7 @@ A frame can also carry values a game reads — `custom: {"ladder": true,
 world:
 
 ```rust
-use voltra_scene::tilemap::query::custom_under;
+use fanalor_scene::tilemap::query::custom_under;
 
 let on_ladder = custom_under(tick.world, position, "ladder")
     .is_some_and(|(_layer, _cell, value)| value.truthy());
@@ -166,7 +166,7 @@ crate. Stopping play in the editor puts every broken joint back.
 
 ## Queries
 
-`voltra_physics` answers ray casts, shape casts and point queries against
+`fanalor_physics` answers ray casts, shape casts and point queries against
 the world's colliders, filtered by `CollisionLayers`.
 
 Physics ▸ Show colliders draws every shape and contact in the editor.

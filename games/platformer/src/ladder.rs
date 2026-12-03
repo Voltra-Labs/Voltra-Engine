@@ -2,13 +2,13 @@
 //! the walker hangs free of gravity and climbs with up and down.
 //!
 //! The ladder is level data, not a component: the tileset's custom value is
-//! read by cell under the walker (`voltra_scene::tilemap::query`), so a
+//! read by cell under the walker (`fanalor_scene::tilemap::query`), so a
 //! ladder is painted, not placed.
 
-use voltra_core::Tick;
-use voltra_ecs::{Entity, World};
-use voltra_scene::tilemap::query::custom_under;
-use voltra_scene::Transform2D;
+use fanalor_core::Tick;
+use fanalor_ecs::{Entity, World};
+use fanalor_scene::tilemap::query::custom_under;
+use fanalor_scene::Transform2D;
 
 /// World units per second the walker climbs at.
 const CLIMB_SPEED: f32 = 3.0;
@@ -50,9 +50,9 @@ pub fn climb(tick: &mut Tick<'_>, walker: Entity) {
 
 #[cfg(test)]
 mod tests {
-    use voltra_render::glam::{IVec2, Vec2};
-    use voltra_scene::tilemap::TileValue;
-    use voltra_scene::{Tile, Tilemap};
+    use fanalor_render::glam::{IVec2, Vec2};
+    use fanalor_scene::tilemap::TileValue;
+    use fanalor_scene::{Tile, Tilemap};
 
     use super::*;
 

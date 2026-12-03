@@ -5,6 +5,10 @@ All notable changes, newest first. The format follows
 [Semantic Versioning](https://semver.org/) — before 1.0, a minor version may
 break the API.
 
+The project was formerly called Voltra. Entries through 0.4.0 use that name
+for the engine, its crates (`voltra-*`), its binaries, and the `VOLTRA_*`
+environment variables.
+
 ## [Unreleased]
 
 0.5 adds 3D beside 2D (`docs/superpowers/specs/0.5-3d.md`). Notes kept as
@@ -16,7 +20,7 @@ stages land, for the 0.5 entry.
   `Transform2D`, `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D` and
   `WorldTransforms2D`; the hierarchy's `world_matrix`, `world_transform`,
   `set_world_transform` and `parent_matrix` end in `_2d`; in
-  `voltra-render`, `Camera2D` is `View2D`, `Vertex` `Vertex2D`, `Mesh`
+  `fanalor-render`, `Camera2D` is `View2D`, `Vertex` `Vertex2D`, `Mesh`
   `Mesh2D`. The old names compile for 0.5 with a deprecation warning
   (`View2D`'s excepted) and go in 0.6. Clip properties
   `Translation2D`/`Rotation2D`/`Scale2D` and
@@ -81,7 +85,7 @@ stages land, for the 0.5 entry.
   by the eight that matter most to it; every light has `layers` and
   `MeshInstance3D` `light_layers`. `Environment3D` gains `ambient_energy`,
   `background` (`Clear`, `Color`, `Gradient`) and `fog`. In
-  `voltra-render`, `Lighting3D::directional` is a `Vec` and gains
+  `fanalor-render`, `Lighting3D::directional` is a `Vec` and gains
   `punctual`, `sky` and `fog`; `Instance3D` gains `lights` (a `Uint32x3`
   attribute at location 11); the frame's lights are a second uniform,
   `LightsUniform3D`, at group 0 binding 1, and `FrameUniform3D::new` takes
@@ -91,7 +95,7 @@ stages land, for the 0.5 entry.
   gains `shadows: Option<Shadows3D>` and `MeshInstance3D` `cast_shadows`
   and `receive_shadows` (true), so a struct literal of either needs the
   new fields; `default.render.ron` gains `shadow_resolution` (2048). In
-  `voltra-render`, `Lighting3D` gains `shadow` (`ShadowCascades3D`) and
+  `fanalor-render`, `Lighting3D` gains `shadow` (`ShadowCascades3D`) and
   `Scene3D` `casters` (`ShadowCasters3D::NONE` for none); group 0 of the
   surface pipelines gains the shadow map and its comparison sampler
   (bindings 2 and 3), `LightsUniform3D` the cascades (6 624 bytes);
@@ -99,6 +103,14 @@ stages land, for the 0.5 entry.
   carries `RECEIVES_SHADOWS` above the directional bits.
   `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
   `DrawList3D` the casters.
+
+### Changed
+- Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
+  binaries follow them, and the public site is
+  <https://fanalor-labs.github.io/Fanalor-Engine/>. Environment variables
+  are `FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and
+  `FANALOR_BLESS`. The git tag `v0-cpp-final` is unchanged, and LAN
+  discovery packets still start with the magic `VLDS`.
 
 ## [0.4.0] — 2026-11-27
 
@@ -288,5 +300,5 @@ ship a game with. The README's roadmap lists every stage; in short:
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 
-[0.3.0]: https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/v0.3.0
-[0.1.0]: https://github.com/Voltra-Labs/Voltra-Engine/releases/tag/v0.1.0
+[0.3.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0
+[0.1.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0

@@ -1,8 +1,8 @@
 //! The camera eased after the walker.
 
-use voltra_core::Tick;
-use voltra_ecs::Entity;
-use voltra_scene::{Camera2D, Transform2D};
+use fanalor_core::Tick;
+use fanalor_ecs::Entity;
+use fanalor_scene::{Camera2D, Transform2D};
 
 /// How much of the distance to the walker the camera closes per second.
 ///

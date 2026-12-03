@@ -1,5 +1,5 @@
 [package]
-name = "voltra-platformer"
+name = "fanalor-platformer"
 description = "The sample platformer: a game crate the editor plays and a binary that ships."
 version.workspace = true
 edition.workspace = true
@@ -15,14 +15,14 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]
-name = "voltra-platformer"
+name = "fanalor-platformer"
 path = "src/main.rs"
 
 [dependencies]
-voltra-assets.workspace = true
-voltra-core.workspace = true
-voltra-ecs.workspace = true
-voltra-render.workspace = true
-voltra-scene.workspace = true
+fanalor-assets.workspace = true
+fanalor-core.workspace = true
+fanalor-ecs.workspace = true
+fanalor-render.workspace = true
+fanalor-scene.workspace = true
 log.workspace = true
 serde.workspace = true

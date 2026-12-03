@@ -2,8 +2,8 @@
 // smooth dielectric, a rough and a smooth metal, an unlit sphere beside
 // them, a floor bent by a normal map, a grate cut out by its alpha, an
 // emissive lamp behind it and a glass pane over a box. What
-// crates/voltra-core/tests/materials3d.rs and
-// crates/voltra-player/web/test/materials3d.mjs draw.
+// crates/fanalor-core/tests/materials3d.rs and
+// crates/fanalor-player/web/test/materials3d.mjs draw.
 (
     version: 2,
     entities: [

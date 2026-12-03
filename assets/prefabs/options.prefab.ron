@@ -1,4 +1,4 @@
-// The options screen `voltra_core::options::OptionsScreen` opens: tabs for
+// The options screen `fanalor_core::options::OptionsScreen` opens: tabs for
 // the display, the volumes and the controls, dropdowns for the display mode
 // and the resolution, a tooltip on every row. The code finds each part by
 // its name, and stamps one copy of `Volume row` per bus and of `Binding row`

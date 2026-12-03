@@ -3,9 +3,9 @@
 //! again.
 
 use breakout::{Ball, Breakout, Brick, Score, FIRST_SCENE};
-use voltra_assets::AssetPath;
-use voltra_core::{App, Headless};
-use voltra_scene::{Text, Transform2D};
+use fanalor_assets::AssetPath;
+use fanalor_core::{App, Headless};
+use fanalor_scene::{Text, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -56,7 +56,7 @@ fn the_ball_keeps_its_speed() {
         .expect("a ball");
     let speed = session
         .world()
-        .get::<voltra_scene::RigidBody2D>(ball)
+        .get::<fanalor_scene::RigidBody2D>(ball)
         .expect("a body")
         .velocity
         .length();

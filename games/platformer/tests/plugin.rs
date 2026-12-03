@@ -8,12 +8,12 @@
 
 use std::path::Path;
 
-use voltra_assets::AssetPath;
-use voltra_core::game::built::open_built;
-use voltra_core::game::library::GameLibrary;
-use voltra_core::{App, Headless};
-use voltra_platformer::FIRST_LEVEL;
-use voltra_scene::{ComponentRegistry, Text};
+use fanalor_assets::AssetPath;
+use fanalor_core::game::built::open_built;
+use fanalor_core::game::library::GameLibrary;
+use fanalor_core::{App, Headless};
+use fanalor_platformer::FIRST_LEVEL;
+use fanalor_scene::{ComponentRegistry, Text};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -22,8 +22,8 @@ const FRAME: f32 = 1.0 / 60.0;
 /// with), the newest this build's stamp accepts.
 fn built_library() -> GameLibrary {
     open_built(
-        Path::new(env!("CARGO_BIN_EXE_voltra-platformer")),
-        "voltra-platformer",
+        Path::new(env!("CARGO_BIN_EXE_fanalor-platformer")),
+        "fanalor-platformer",
     )
     .unwrap_or_else(|e| panic!("{e}"))
 }
@@ -51,7 +51,7 @@ fn the_library_is_accepted_and_registers_the_games_components() {
 fn the_game_from_the_library_takes_a_coin() {
     let library = built_library();
     let mut app = App::default().with_game(library.new_game());
-    app.gravity = voltra_render::glam::Vec2::new(0.0, -9.81);
+    app.gravity = fanalor_render::glam::Vec2::new(0.0, -9.81);
     let mut session = Headless::open(app, &AssetPath::new(FIRST_LEVEL).expect("a path"))
         .expect("the level loads");
 
@@ -78,7 +78,7 @@ fn the_game_from_the_library_takes_a_coin() {
 fn reloading_the_library_mid_play_keeps_the_world_and_the_count() {
     let first = built_library();
     let mut app = App::default().with_game(first.new_game());
-    app.gravity = voltra_render::glam::Vec2::new(0.0, -9.81);
+    app.gravity = fanalor_render::glam::Vec2::new(0.0, -9.81);
     let mut session = Headless::open(app, &AssetPath::new(FIRST_LEVEL).expect("a path"))
         .expect("the level loads");
     session.step(30, FRAME);
@@ -132,14 +132,14 @@ fn walker_x(session: &Headless) -> f32 {
     let named = |name: &str| {
         session
             .world()
-            .query::<voltra_scene::Name>()
+            .query::<fanalor_scene::Name>()
             .find(|(_, n)| n.as_str() == name)
             .map(|(e, _)| e)
     };
     let walker = named("Walker").expect("the level has a walker");
     session
         .world()
-        .get::<voltra_scene::Transform2D>(walker)
+        .get::<fanalor_scene::Transform2D>(walker)
         .expect("placed")
         .translation
         .x

@@ -1,9 +1,9 @@
 //! Who steers this run's player: the keys, or a bot chasing the coin —
 //! either zapping at the nearest other player it sees.
 
-use voltra_core::Input;
-use voltra_ecs::{Entity, World};
-use voltra_scene::Transform2D;
+use fanalor_core::Input;
+use fanalor_ecs::{Entity, World};
+use fanalor_scene::Transform2D;
 
 use crate::{zap, Coin, Steer};
 
@@ -37,7 +37,7 @@ impl Pilot {
 
     fn walk(&self, input: &Input, world: &World, player: Entity) -> Steer {
         match self {
-            Self::Keys => Steer::toward(voltra_render::glam::Vec2::new(
+            Self::Keys => Steer::toward(fanalor_render::glam::Vec2::new(
                 input.action_axis("move_left", "move_right"),
                 input.action_axis("move_down", "move_up"),
             )),

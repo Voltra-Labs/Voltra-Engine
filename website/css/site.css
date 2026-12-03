@@ -1,4 +1,4 @@
-/* Voltra project site. IBM Plex is under the SIL OFL; see fonts/OFL.txt. */
+/* Fanalor project site. IBM Plex is under the SIL OFL; see fonts/OFL.txt. */
 
 @font-face {
   font-family: "IBM Plex Sans";
@@ -41,15 +41,15 @@
 }
 
 :root {
-  --bg: #0c0e13;
-  --bg-2: #141820;
+  --bg: #01102e;
+  --bg-2: #0b1b3a;
   --ink: #eef1f6;
-  --muted: #b4bccb;
-  --faint: #8d95a8;
-  --line: rgba(238, 241, 246, 0.12);
-  --amber: #f0a202;
-  --amber-2: #ffc14d;
-  --amber-ink: #1a1203;
+  --muted: #c5cedd;
+  --faint: #93a0b8;
+  --line: rgba(238, 241, 246, 0.14);
+  --amber: #f6860a;
+  --amber-2: #ffc85a;
+  --amber-ink: #1a1003;
   --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --wrap: 1120px;
@@ -82,7 +82,7 @@ body {
 }
 
 ::selection {
-  background: rgba(240, 162, 2, 0.35);
+  background: rgba(246, 134, 10, 0.35);
   color: #fff;
 }
 
@@ -125,7 +125,7 @@ a:hover {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgba(12, 14, 19, 0.9);
+  background: rgba(1, 16, 46, 0.9);
   border-top: 2px solid var(--amber);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(14px);
@@ -155,9 +155,9 @@ a:hover {
 }
 
 .mark {
-  width: 28px;
-  height: 28px;
-  color: var(--amber);
+  height: 38px;
+  width: auto;
+  display: block;
   flex: none;
 }
 
@@ -206,11 +206,11 @@ a:hover {
 .hero::after {
   content: "";
   position: absolute;
-  width: 520px;
-  height: 520px;
-  right: -120px;
-  top: -180px;
-  background: radial-gradient(circle, rgba(240, 162, 2, 0.16), transparent 68%);
+  width: 560px;
+  height: 560px;
+  left: -140px;
+  top: -80px;
+  background: radial-gradient(circle, rgba(255, 186, 64, 0.2), transparent 68%);
   pointer-events: none;
 }
 
@@ -240,12 +240,25 @@ a:hover {
   vertical-align: 1px;
 }
 
+.hero-lockup {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 3vw, 40px);
+  margin: 20px 0 16px;
+}
+
+.hero-logo {
+  height: clamp(112px, 20vw, 208px);
+  width: auto;
+  flex: none;
+}
+
 .hero h1 {
-  margin: 14px 0 18px;
-  font-size: clamp(4.4rem, 13vw, 8.25rem);
+  margin: 0;
+  font-size: clamp(3.5rem, 9vw, 6.6rem);
   font-weight: 600;
   letter-spacing: -0.055em;
-  line-height: 0.86;
+  line-height: 0.9;
 }
 
 .lede {
@@ -383,7 +396,7 @@ code {
 .note code,
 .demo-missing code,
 .keys code {
-  background: rgba(240, 162, 2, 0.1);
+  background: rgba(246, 134, 10, 0.12);
   padding: 0.08em 0.35em;
   border-radius: 4px;
 }
@@ -458,7 +471,7 @@ code {
 }
 
 .paths a:hover {
-  border-color: rgba(240, 162, 2, 0.55);
+  border-color: rgba(246, 134, 10, 0.55);
 }
 
 .page-hero {
@@ -630,6 +643,16 @@ pre {
 
   .hero {
     padding-top: 40px;
+  }
+
+  .hero-lockup {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .hero-logo {
+    height: 96px;
   }
 
   .cta .btn {

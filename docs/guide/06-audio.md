@@ -65,7 +65,7 @@ A tick moves an effect's numbers as it moves a volume — a low-pass opening
 as the player surfaces from water:
 
 ```rust
-use voltra_core::effect::Param;
+use fanalor_core::effect::Param;
 
 let music = tick.audio.bus("music");
 // With `effects: [LowPass(cutoff: 600.0)]` on the bus: its first effect

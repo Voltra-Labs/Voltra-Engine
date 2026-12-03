@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use voltra_assets::AssetPath;
-use voltra_core::game::built::open_built;
-use voltra_core::game::library::GameLibrary;
-use voltra_core::{App, Headless};
-use voltra_scene::{Name, Transform2D};
+use fanalor_assets::AssetPath;
+use fanalor_core::game::built::open_built;
+use fanalor_core::game::library::GameLibrary;
+use fanalor_core::{App, Headless};
+use fanalor_scene::{Name, Transform2D};
 use {{crate}}::FIRST_SCENE;
 
 /// The library cargo built for this run, opened as the editor opens it:

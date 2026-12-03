@@ -59,7 +59,7 @@ copy_demo() {
 }
 
 if [[ -n "$demos" ]]; then
-  copy_demo "$demos/Voltra Platformer-web" "$dest/demos/platformer"
+  copy_demo "$demos/Fanalor Platformer-web" "$dest/demos/platformer"
   copy_demo "$demos/Breakout-web" "$dest/demos/breakout"
   copy_demo "$demos/Dodge-web" "$dest/demos/dodge"
 fi

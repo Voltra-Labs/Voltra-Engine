@@ -1,5 +1,5 @@
 //! The sample platformer, as a game crate: what the editor loads and plays,
-//! and what `voltra-platformer` ships.
+//! and what `fanalor-platformer` ships.
 //!
 //! What the two turns are for, in the smallest game that shows it. The edge
 //! — the frame the jump key went down — is read in [`Game::update`], because
@@ -21,11 +21,11 @@
 
 #![warn(missing_docs)]
 
-use voltra_assets::AssetPath;
-use voltra_core::{Binding, Game, KeyCode, Tick, Touch};
-use voltra_ecs::Entity;
-use voltra_render::glam::Vec2;
-use voltra_scene::ComponentRegistry;
+use fanalor_assets::AssetPath;
+use fanalor_core::{Binding, Game, KeyCode, Tick, Touch};
+use fanalor_ecs::Entity;
+use fanalor_render::glam::Vec2;
+use fanalor_scene::ComponentRegistry;
 
 pub mod camera;
 pub mod coins;
@@ -67,7 +67,7 @@ impl Game for Platformer {
     fn start(&mut self, tick: &mut Tick<'_>) {
         // The display and the volumes the options screen kept; the
         // controls the loop has laid over the map already.
-        voltra_core::options::Settings::apply_saved(tick);
+        fanalor_core::options::Settings::apply_saved(tick);
         coins::start(tick.world);
         if walker::find(tick.world).is_none() {
             log::warn!("the scene has no Walker: nothing for the keys to move");
@@ -173,4 +173,4 @@ fn reached_goal(tick: &Tick<'_>, walker: Entity) -> Option<String> {
         .find_map(|other| tick.world.get::<Goal>(other).map(|goal| goal.next.clone()))
 }
 
-voltra_core::export_game!(Platformer::default());
+fanalor_core::export_game!(Platformer::default());

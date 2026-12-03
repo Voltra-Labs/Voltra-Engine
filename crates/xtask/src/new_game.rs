@@ -5,7 +5,7 @@
 //! plays it must be built from one workspace — cargo hashes a path
 //! dependency by its path from the workspace's root, and the engine's
 //! types with it — or the editor's stamp refuses the game's library
-//! (`voltra_core::game::stamp`). `games/*` is a member glob, so the new
+//! (`fanalor_core::game::stamp`). `games/*` is a member glob, so the new
 //! crate builds at once.
 
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ const TEMPLATE: [(&str, &str); 8] = [
 /// The engine's own assets a game starts with: the input map, sorting
 /// layers and audio buses the loop reads by convention, the default font and
 /// its licence, a texture for the player, and the options and lobby
-/// screens (`voltra_core::options`, `voltra_core::lobby`) to open from a
+/// screens (`fanalor_core::options`, `fanalor_core::lobby`) to open from a
 /// menu.
 const COPIED: [&str; 8] = [
     "default.input.ron",
@@ -154,7 +154,7 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 pub fn next_steps(names: &Names) -> String {
     let package = &names.package;
     format!(
-        "made games/{package}\n\n  cargo run -p {package}\n  cargo build -p voltra-editor -p {package}\n  cargo run -p voltra-editor -- --game games/{package}/build.ron scenes/main.ron"
+        "made games/{package}\n\n  cargo run -p {package}\n  cargo build -p fanalor-editor -p {package}\n  cargo run -p fanalor-editor -- --game games/{package}/build.ron scenes/main.ron"
     )
 }
 
@@ -162,8 +162,8 @@ pub fn next_steps(names: &Names) -> String {
 mod tests {
     use super::*;
 
-    fn scratch() -> voltra_testkit::Scratch {
-        voltra_testkit::Scratch::new("voltra-new-game")
+    fn scratch() -> fanalor_testkit::Scratch {
+        fanalor_testkit::Scratch::new("fanalor-new-game")
     }
 
     fn workspace() -> PathBuf {
@@ -244,7 +244,7 @@ mod tests {
             std::fs::create_dir_all(to.parent().expect("a folder")).expect("dir");
             std::fs::copy(workspace().join("assets").join(path), to).expect("the engine's asset");
         }
-        let registry = voltra_scene::ComponentRegistry::with_defaults();
+        let registry = fanalor_scene::ComponentRegistry::with_defaults();
         for (package, title) in [("my-game", None), ("quoted", Some("A \"Quoted\" Game"))] {
             let names = Names::new(package, title).expect("a name");
             let dir = create(&root, &names).expect("made");

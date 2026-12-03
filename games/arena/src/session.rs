@@ -1,11 +1,11 @@
 //! How a run of the arena plays: alone, hosting, or joined.
 
-use voltra_core::net::{
+use fanalor_core::net::{
     Advertise, HostOptions, LateJoin, LobbyConfig, NetConfig, DEFAULT_UDP_PORT,
     DEFAULT_WEBSOCKET_PORT,
 };
-use voltra_core::replication::{Interest, ReplicationConfig};
-use voltra_core::Tick;
+use fanalor_core::replication::{Interest, ReplicationConfig};
+use fanalor_core::Tick;
 
 /// The arena's protocol number: a client of another game, or another
 /// version of this one, is refused at the door.

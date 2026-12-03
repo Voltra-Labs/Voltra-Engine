@@ -9,14 +9,14 @@ publish = false
 
 [dependencies]
 # For the build manifest, which the player reads too: one parser, not two.
-voltra-player.workspace = true
+fanalor-player.workspace = true
 # The asset pack's format, which the web player reads back.
-voltra-assets.workspace = true
+fanalor-assets.workspace = true
 # `migrate`: scenes and clips read and written by the engine's own code.
-voltra-scene.workspace = true
-voltra-ecs.workspace = true
+fanalor-scene.workspace = true
+fanalor-ecs.workspace = true
 serde.workspace = true
 ron.workspace = true
 
 [dev-dependencies]
-voltra-testkit.workspace = true
+fanalor-testkit.workspace = true

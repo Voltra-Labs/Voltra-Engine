@@ -2,8 +2,8 @@
 // blue point lights, a spot light's cone on the floor, two suns, a sphere
 // among ten small lights (it is lit by the eight that matter most), and
 // pillars fading into the fog toward a gradient sky. What
-// crates/voltra-core/tests/lights3d.rs and
-// crates/voltra-player/web/test/lights3d.mjs draw.
+// crates/fanalor-core/tests/lights3d.rs and
+// crates/fanalor-player/web/test/lights3d.mjs draw.
 (
     version: 2,
     entities: [

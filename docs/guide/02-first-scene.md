@@ -1,7 +1,7 @@
 # 2. A first scene
 
 ```sh
-cargo run -p voltra-editor
+cargo run -p fanalor-editor
 ```
 
 ## The editor
@@ -66,7 +66,7 @@ nothing shares its name keeps it.
 ## Play it without the editor
 
 ```sh
-cargo run -p voltra-player -- assets/scenes/first.ron
+cargo run -p fanalor-player -- assets/scenes/first.ron
 ```
 
 The player runs a scene with no editor linked: physics, animation, audio,

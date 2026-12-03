@@ -8,9 +8,9 @@
 #![warn(missing_docs)]
 
 use serde::{Deserialize, Serialize};
-use voltra_core::{Game, Tick};
-use voltra_render::glam::Vec2;
-use voltra_scene::{ComponentRegistry, Transform2D};
+use fanalor_core::{Game, Tick};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{ComponentRegistry, Transform2D};
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
@@ -67,4 +67,4 @@ impl Game for {{type}} {
     }
 }
 
-voltra_core::export_game!({{type}});
+fanalor_core::export_game!({{type}});

@@ -1,5 +1,5 @@
 <!--
-Title: Conventional Commits, scope = crate without the `voltra-` prefix,
+Title: Conventional Commits, scope = crate without the `fanalor-` prefix,
 imperative, ≤ 50 chars. e.g. `feat(render): add bloom to the post chain`.
 Delete any section that does not apply rather than leaving it empty.
 -->

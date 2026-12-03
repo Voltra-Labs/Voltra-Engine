@@ -2,7 +2,7 @@
 
 Two to four players race for a coin and zap each other (Space, aimed at
 the nearest player; a zap that lands is worth a coin), first to five —
-Voltra's networked sample, made with `cargo xtask new-game arena` and grown. See
+Fanalor's networked sample, made with `cargo xtask new-game arena` and grown. See
 `docs/guide/08-networking.md` for how it is put together.
 
 ```sh
@@ -12,8 +12,8 @@ cargo run -p arena -- --join udp://127.0.0.1:7777           # join one
 cargo run -p arena -- --solo                                # play alone
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets   # a dedicated server
 cargo test -p arena                                         # a server and two bots ready up and play a round
-cargo build -p voltra-editor -p arena                       # build the editor with it
-cargo run -p voltra-editor -- --game games/arena/build.ron scenes/main.ron
+cargo build -p fanalor-editor -p arena                       # build the editor with it
+cargo run -p fanalor-editor -- --game games/arena/build.ron scenes/main.ron
 cargo xtask dist --web --manifest games/arena/build.ron     # for a browser: index.html?join=ws://HOST:7778
 ```
 

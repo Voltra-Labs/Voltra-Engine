@@ -1,11 +1,11 @@
 # {{title}}
 
-A Voltra game, made with `cargo xtask new-game {{package}}`.
+A Fanalor game, made with `cargo xtask new-game {{package}}`.
 
 ```sh
 cargo run -p {{package}}                                          # play it
-cargo build -p voltra-editor -p {{package}}                       # build the editor with it
-cargo run -p voltra-editor -- --game games/{{package}}/build.ron scenes/main.ron
+cargo build -p fanalor-editor -p {{package}}                       # build the editor with it
+cargo run -p fanalor-editor -- --game games/{{package}}/build.ron scenes/main.ron
 cargo test -p {{package}}                                         # load it as the editor does
 cargo xtask dist --manifest games/{{package}}/build.ron           # package it
 cargo xtask dist --web --manifest games/{{package}}/build.ron     # for a browser

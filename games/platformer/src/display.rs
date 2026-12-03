@@ -1,7 +1,7 @@
 //! Fullscreen on F11 or the HUD's button: borderless, the window's monitor
 //! at its own resolution, and back.
 
-use voltra_core::{Binding, Fullscreen, KeyCode, Tick};
+use fanalor_core::{Binding, Fullscreen, KeyCode, Tick};
 
 use crate::components::FullscreenButton;
 

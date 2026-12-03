@@ -2,8 +2,8 @@
 // through the default AgX curve; a 2D camera at the same priority drawing
 // a world overlay over it — an opaque banner and a half-transparent badge
 // — and a HUD panel over everything. What
-// crates/voltra-core/tests/scene3d.rs and
-// crates/voltra-player/web/test/mixed3d.mjs check.
+// crates/fanalor-core/tests/scene3d.rs and
+// crates/fanalor-player/web/test/mixed3d.mjs check.
 (
     version: 2,
     entities: [

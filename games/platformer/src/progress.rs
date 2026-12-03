@@ -1,10 +1,10 @@
 //! What F5 keeps and F9 puts back: the game's own type in a save slot.
 
+use fanalor_core::Tick;
+use fanalor_ecs::Entity;
+use fanalor_render::glam::Vec2;
+use fanalor_scene::Transform2D;
 use serde::{Deserialize, Serialize};
-use voltra_core::Tick;
-use voltra_ecs::Entity;
-use voltra_render::glam::Vec2;
-use voltra_scene::Transform2D;
 
 /// The engine stores it in a slot without knowing what is in it.
 #[derive(Debug, Serialize, Deserialize)]

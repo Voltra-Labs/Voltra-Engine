@@ -1,0 +1,20 @@
+[package]
+name = "fanalor-server"
+description = "A dedicated Fanalor server: a scene run headless at a fixed tick, hosted for clients."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "fanalor-server"
+path = "src/main.rs"
+
+[dependencies]
+fanalor-assets.workspace = true
+fanalor-core.workspace = true
+fanalor-scene.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+fanalor-testkit.workspace = true

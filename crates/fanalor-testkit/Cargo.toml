@@ -1,0 +1,13 @@
+[package]
+name = "fanalor-testkit"
+description = "Headless GPU scaffolding shared by the workspace's integration tests."
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+fanalor-render.workspace = true
+image.workspace = true
+pollster.workspace = true

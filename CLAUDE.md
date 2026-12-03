@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-Voltra Engine — a Rust game engine on `wgpu` + `winit`. Rewrite of a C++/OpenGL
-engine; the C++ tree survives in git history under the tag `v0-cpp-final`.
+Fanalor Engine — a Rust game engine on `wgpu` + `winit`. Formerly called
+Voltra. Rewrite of a C++/OpenGL engine; the C++ tree survives in git history
+under the tag `v0-cpp-final`.
 
 On demand (do not preload every task):
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — crate boundaries, API quirks, decisions
@@ -55,11 +56,11 @@ Rules:
 ## Commands
 
 ```sh
-cargo run -p voltra-editor                                  # launch the editor
-cargo run -p voltra-player -- assets/scenes/sandbox.ron      # run a scene, no editor
-cargo build -p voltra-editor -p voltra-platformer            # editor + game, built together (game/stamp.rs)
-cargo run -p voltra-editor -- --game platformer.build.ron    # the editor playing the game
-cargo test -p voltra-platformer --test hot_reload -- --ignored  # hot reload end to end (slow)
+cargo run -p fanalor-editor                                  # launch the editor
+cargo run -p fanalor-player -- assets/scenes/sandbox.ron      # run a scene, no editor
+cargo build -p fanalor-editor -p fanalor-platformer            # editor + game, built together (game/stamp.rs)
+cargo run -p fanalor-editor -- --game platformer.build.ron    # the editor playing the game
+cargo test -p fanalor-platformer --test hot_reload -- --ignored  # hot reload end to end (slow)
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
 cargo xtask new-game my-game                                # a game crate in games/ (docs/ARCHITECTURE.md, stage 78)
@@ -67,7 +68,7 @@ cargo xtask guide                                           # run docs/guide's <
 cargo xtask pack-atlas <folder>                             # PNGs into one sheet + .atlas.ron (stage 95)
 cargo xtask bench [--compare FILE]                          # benchmarks in release; regression check (stage 107)
 cargo xtask migrate [--check]                               # scenes, prefabs, clips to the current format (stage 132)
-cargo run -p voltra-server -- scenes/sandbox.ron            # a scene served headless (UDP 7777, WS 7778)
+cargo run -p fanalor-server -- scenes/sandbox.ron            # a scene served headless (UDP 7777, WS 7778)
 cargo run -p arena -- --host                                # networked sample; --join udp://HOST:7777 to join
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets  # its dedicated server
 cargo build --workspace
@@ -87,15 +88,15 @@ launch detached, check the log, kill it; never run one in the foreground.
 Cargo.toml           virtual manifest — workspace members + shared dep versions
 assets/              runtime assets (shaders, textures, scenes)
 crates/
-  voltra-render/     GPU layer: device, surface, passes     — owns wgpu
-  voltra-audio/      mixer, decoding, output device         — owns cpal+symphonia
-  voltra-core/       platform layer: event loop, window     — owns winit
-  voltra-net/        datagram transports, connections       — owns tungstenite
-  voltra-replication/  snapshots/deltas, interpolation, prediction
-  voltra-editor/     the editor binary
-  voltra-player/     the player binary: runs a scene, no editor linked
-  voltra-server/     the dedicated-server binary + the library a game's server uses
-  voltra-bench/      benchmarks of the hot paths, the regression comparer
+  fanalor-render/     GPU layer: device, surface, passes     — owns wgpu
+  fanalor-audio/      mixer, decoding, output device         — owns cpal+symphonia
+  fanalor-core/       platform layer: event loop, window     — owns winit
+  fanalor-net/        datagram transports, connections       — owns tungstenite
+  fanalor-replication/  snapshots/deltas, interpolation, prediction
+  fanalor-editor/     the editor binary
+  fanalor-player/     the player binary: runs a scene, no editor linked
+  fanalor-server/     the dedicated-server binary + the library a game's server uses
+  fanalor-bench/      benchmarks of the hot paths, the regression comparer
   xtask/             repo tasks (`cargo xtask dist`), not shipped
 games/
   platformer/        sample game crate: a library the editor loads, a binary that ships
@@ -109,14 +110,14 @@ docs/                ARCHITECTURE.md, CONVENTIONS.md, MCP.md, WEB.md,
 ## Hard rules
 
 - **No `src/` at the workspace root.** The root manifest is virtual.
-- **Only `voltra-core` depends on `winit`. Only `voltra-render` depends on
-  `wgpu`. Only `voltra-audio` depends on `cpal` and `symphonia`.** Other crates
-  use the re-exports. If a change would make `voltra-render` import `winit`,
+- **Only `fanalor-core` depends on `winit`. Only `fanalor-render` depends on
+  `wgpu`. Only `fanalor-audio` depends on `cpal` and `symphonia`.** Other crates
+  use the re-exports. If a change would make `fanalor-render` import `winit`,
   the design is wrong — pass a `wgpu::SurfaceTarget` instead.
 - **No ECS, scene-graph or engine-framework crates.** Writing those in-house is
   the point. Leaf libraries (math, serde, physics, `egui`) are fine.
   `egui-wgpu` is unusable (pinned to wgpu 29); use
-  `voltra-render::egui_backend`.
+  `fanalor-render::egui_backend`.
 - **All versions live in root `[workspace.dependencies]`**; members use
   `dep.workspace = true`. Never pin a version inside a member crate.
 - **New crates only when there is code for them.** Do not scaffold empty crates
@@ -128,7 +129,7 @@ docs/                ARCHITECTURE.md, CONVENTIONS.md, MCP.md, WEB.md,
 - **One concept per file, one responsibility per folder.** Split a module into
   a directory around ~300 lines or a second concept; prefer `foo.rs` + `foo/`
   over `foo/mod.rs`. If describing a file needs "and", it is two files. Do not
-  pile subsystems into `voltra-core` / `voltra-editor` just because wiring lives
+  pile subsystems into `fanalor-core` / `fanalor-editor` just because wiring lives
   there. Split *before* growing an oversized file, in a move-only commit.
 - **Robust by default.** No hardcoded values the engine will need as parameters,
   no special case when the general case is the same work, no silent failure,
@@ -148,7 +149,7 @@ or audio** code:
 Record lasting API findings in ARCHITECTURE.md (tables at the end). Colour
 space: sRGB can be applied in texture format, sampler, and shader — double
 conversion darkens mid-tones; rules live under "egui for the editor UI" in
-ARCHITECTURE.md and are pinned by `crates/voltra-render/tests/headless_egui.rs`.
+ARCHITECTURE.md and are pinned by `crates/fanalor-render/tests/headless_egui.rs`.
 
 ## Look it up before inventing it
 
@@ -175,7 +176,7 @@ If using orchestrator:
 
 ```
 mcp__cursor-orchestrator__spawn_agent
-  repo:   "Voltra-Engine"              # under ORCH_REPOS_ROOT = D:\Proyectos
+  repo:   "Fanalor-Engine"              # under ORCH_REPOS_ROOT = D:\Proyectos
   model:  "cursor-grok-4.5-high"       # -medium mechanical; -low search
   mode:   "full"                       # Windows: ask | full only
   prompt: <full briefing — agent starts cold>
@@ -230,7 +231,7 @@ Branch off `main`: `feature/<topic>`, `fix/<topic>`, `refactor/<topic>`,
 `docs/<topic>`. Never commit straight to `main`; open a PR.
 
 [Conventional Commits](https://www.conventionalcommits.org/), scope = crate
-without the `voltra-` prefix, subject imperative and ≤50 chars:
+without the `fanalor-` prefix, subject imperative and ≤50 chars:
 
 ```
 feat(render): add render pipeline and WGSL shader loading

@@ -1,7 +1,7 @@
 // A first 3D scene: a camera, a floor and four built-in meshes that
 // overlap in depth, and two walls 1 cm apart 50 m away — what the 3D
-// depth pass is checked with headless (crates/voltra-core/tests/scene3d.rs)
-// and in the browser (crates/voltra-player/web/test/shapes3d.mjs).
+// depth pass is checked with headless (crates/fanalor-core/tests/scene3d.rs)
+// and in the browser (crates/fanalor-player/web/test/shapes3d.mjs).
 (
     version: 2,
     entities: [

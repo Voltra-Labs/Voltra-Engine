@@ -1,0 +1,325 @@
+//! A grid of tiles cut from one atlas: a layer of a level.
+//!
+//! **One entity per layer, chunks inside it.** Godot 4 split its `TileMap`
+//! into one `TileMapLayer` node per layer and keeps rendering quadrants
+//! inside each; Unity's `Tilemap` is one component per layer the same way.
+//! One entity per *tile* (bevy_ecs_tilemap's shape) makes a 100×100 level ten
+//! thousand entities the hierarchy, the save and every query walk for no
+//! reason; one entity per *chunk* makes painting across a chunk border an
+//! entity spawn. A layer is the thing an author thinks about — "the ground",
+//! "the decoration in front" — so a layer is the entity, and it has a
+//! `Transform2D`, a `sort_order` and a place in the hierarchy like a sprite.
+//!
+//! **Sparse chunks, dense cells.** A map is the chunks that hold a tile, each
+//! a fixed [`CHUNK`]×[`CHUNK`] square. Painting off any edge, at negative
+//! coordinates, or on an island far from the rest costs one chunk, not a
+//! resize of the whole map — LDtk's and Tiled's infinite maps both settle
+//! here.
+//!
+//! **The tileset is an atlas.** Stage 22's slicing is exactly what a tileset
+//! is: frames cut from one sheet. A cell stores a frame index into it.
+
+pub mod animation;
+mod assets;
+pub mod boxes;
+mod cache;
+mod chunk;
+pub mod colliders;
+pub mod mesh;
+pub mod orientation;
+pub mod query;
+mod revision;
+pub mod terrain;
+pub mod tile_data;
+
+use std::collections::BTreeMap;
+
+use fanalor_assets::{AssetPath, Atlas, Handle};
+use fanalor_render::glam::{IVec2, Vec2};
+use fanalor_render::Texture;
+use serde::{Deserialize, Serialize};
+
+pub use animation::TileAnimation;
+pub use boxes::{solid_boxes, CellRect};
+pub use cache::TileMeshCache;
+pub use chunk::CHUNK;
+use chunk::{cell_of, locate, Chunk, ChunkKey};
+pub use colliders::{sync_colliders, TileCollider};
+pub use revision::Revision;
+pub use terrain::Terrain;
+pub use tile_data::{Side, TileData, TileShape, TileValue};
+
+/// One cell's contents: which frame of the atlas, and which way round.
+///
+/// The three flags are Tiled's, applied in its order — `transpose` first,
+/// then `flip_x`, then `flip_y` — and together give all eight ways a square
+/// can be turned and mirrored; see [`orientation`] for turning one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Tile {
+    /// The atlas frame, at most [`Self::MAX_FRAME`].
+    pub frame: u32,
+    /// Mirrored left to right.
+    pub flip_x: bool,
+    /// Mirrored top to bottom.
+    pub flip_y: bool,
+    /// Mirrored about its top-left to bottom-right diagonal, before the two
+    /// flips: with one of them, a quarter turn.
+    pub transpose: bool,
+}
+
+impl Tile {
+    /// The highest frame a cell can name: the top three bits of a stored
+    /// cell are its flags, and `0` is an empty cell.
+    pub const MAX_FRAME: u32 = (1 << 29) - 2;
+
+    /// A tile showing `frame`, not flipped.
+    pub fn new(frame: u32) -> Self {
+        Self {
+            frame,
+            ..Self::default()
+        }
+    }
+}
+
+/// A layer of tiles, drawn from one atlas's frames.
+///
+/// Cell `(x, y)` covers `x..x+1` by `y..y+1` tiles in the entity's own space,
+/// so cell `(0, 0)` has its lower-left corner on the entity's position — the
+/// rule Godot, Unity and Tiled share, and the one that makes a map line up
+/// with integer coordinates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tilemap {
+    /// How big one cell is, in the entity's units.
+    pub tile_size: Vec2,
+    /// Multiplied into every tile, as a sprite's colour is.
+    pub color: [f32; 4],
+    /// Where the layer draws among sprites and other layers. The same key a
+    /// sprite sorts by, so a layer goes in front of or behind them by number.
+    pub sort_order: i32,
+    /// The named layer it draws on, before `sort_order` is consulted. See
+    /// [`SortingLayers`](crate::sorting::SortingLayers).
+    #[serde(
+        default = "crate::sorting::default_layer",
+        skip_serializing_if = "crate::sorting::is_default_layer"
+    )]
+    pub sorting_layer: String,
+    /// The light layers its tiles are on, as a sprite's
+    /// [`light_layers`](crate::Sprite2D::light_layers) are.
+    #[serde(
+        default = "crate::light::default_light_layers",
+        skip_serializing_if = "crate::light::is_default_light_layers"
+    )]
+    pub light_layers: u32,
+    /// The material the layer's tiles are drawn with, if not the plain
+    /// sprite shader. Not written when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<crate::SpriteMaterial>,
+    /// Whether this layer's tiles collide.
+    ///
+    /// On the layer, as Unity's `TilemapCollider2D` is: a level keeps its
+    /// ground and its decoration on separate layers anyway. Each tile
+    /// collides with its frame's [`TileShape`] — the whole cell unless
+    /// [`tile_data`](Self::tile_data) says otherwise. The colliders
+    /// themselves are generated by [`sync_colliders`].
+    pub collision: bool,
+    /// The sheet the atlas cuts.
+    pub texture: Option<AssetPath>,
+    #[serde(skip)]
+    /// What `texture` resolves to in this session's textures. Never written.
+    pub texture_handle: Option<Handle<Texture>>,
+    /// A normal map laid out as the sheet is — the same frames at the same
+    /// texels — for lights with a [`height`](crate::PointLight2D::height),
+    /// as a sprite's [`normal_map`](crate::Sprite2D::normal_map) is. Every tile
+    /// samples it where it samples the sheet; a tile drawing the placeholder
+    /// is flat. `None` — the default, and not written — is a flat layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_map: Option<AssetPath>,
+    /// The handle `normal_map` resolves to. Never saved.
+    #[serde(skip)]
+    pub normal_handle: Option<Handle<Texture>>,
+    /// The slicing whose frames the cells name.
+    pub atlas: Option<AssetPath>,
+    #[serde(skip)]
+    /// What `atlas` resolves to in this session's atlases. Never written.
+    pub atlas_handle: Option<Handle<Atlas>>,
+    /// Frames that animate, by the frame a cell names: every cell showing
+    /// that frame cycles through the animation instead.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub animations: BTreeMap<u32, TileAnimation>,
+    /// Frame sets that join up when painted: see [`terrain`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrains: Vec<Terrain>,
+    /// What a frame is besides its picture — its collision shape and custom
+    /// values — by frame. A frame not listed is a full, plain tile.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub tile_data: BTreeMap<u32, TileData>,
+    #[serde(with = "chunk::layout")]
+    chunks: BTreeMap<ChunkKey, Chunk>,
+    /// Changes whenever a cell does. Never saved: a loaded layer is new.
+    #[serde(skip)]
+    revision: Revision,
+}
+
+impl Default for Tilemap {
+    fn default() -> Self {
+        Self {
+            tile_size: Vec2::ONE,
+            color: [1.0, 1.0, 1.0, 1.0],
+            sort_order: 0,
+            sorting_layer: crate::sorting::default_layer(),
+            light_layers: crate::light::default_light_layers(),
+            material: None,
+            collision: false,
+            texture: None,
+            texture_handle: None,
+            normal_map: None,
+            normal_handle: None,
+            atlas: None,
+            atlas_handle: None,
+            animations: BTreeMap::new(),
+            terrains: Vec::new(),
+            tile_data: BTreeMap::new(),
+            chunks: BTreeMap::new(),
+            revision: Revision::fresh(),
+        }
+    }
+}
+
+impl Tilemap {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Tilemap";
+
+    /// An empty layer whose cells are `tile_size` across.
+    pub fn new(tile_size: Vec2) -> Self {
+        Self {
+            tile_size,
+            ..Self::default()
+        }
+    }
+
+    /// What is at `cell`, if anything.
+    pub fn get(&self, cell: IVec2) -> Option<Tile> {
+        let (key, index) = locate(cell);
+        self.chunks.get(&key)?.get(index)
+    }
+
+    /// Puts `tile` at `cell` — or empties it, for `None` — and returns what
+    /// was there.
+    ///
+    /// A frame above [`Tile::MAX_FRAME`] cannot be stored and leaves the cell
+    /// as it was; it is logged rather than wrapped into a different tile. The
+    /// chunk a cell needs is made on the way in, and dropped once its last
+    /// tile is erased, so an erased map saves as nothing.
+    pub fn set(&mut self, cell: IVec2, tile: Option<Tile>) -> Option<Tile> {
+        if let Some(tile) = tile.filter(|tile| tile.frame > Tile::MAX_FRAME) {
+            log::warn!(
+                "tile frame {} is beyond the {} a cell can hold; cell left as it was",
+                tile.frame,
+                Tile::MAX_FRAME
+            );
+            return self.get(cell);
+        }
+
+        let previous = self.store(cell, tile);
+        if previous != tile {
+            self.revision = Revision::fresh();
+        }
+        previous
+    }
+
+    fn store(&mut self, cell: IVec2, tile: Option<Tile>) -> Option<Tile> {
+        let (key, index) = locate(cell);
+        let Some(tile) = tile else {
+            let chunk = self.chunks.get_mut(&key)?;
+            let previous = chunk.set(index, None);
+            if chunk.is_empty() {
+                self.chunks.remove(&key);
+            }
+            return previous;
+        };
+        self.chunks
+            .entry(key)
+            .or_insert_with(Chunk::empty)
+            .set(index, Some(tile))
+    }
+
+    /// Every tile, with its cell, chunk by chunk.
+    pub fn tiles(&self) -> impl Iterator<Item = (IVec2, Tile)> + '_ {
+        self.chunks.iter().flat_map(|(&key, chunk)| {
+            chunk
+                .tiles()
+                .map(move |(index, tile)| (cell_of(key, index), tile))
+        })
+    }
+
+    /// How many cells hold a tile.
+    pub fn len(&self) -> usize {
+        self.chunks.values().map(Chunk::len).sum()
+    }
+
+    /// Whether no cell holds a tile.
+    pub fn is_empty(&self) -> bool {
+        self.chunks.is_empty()
+    }
+
+    /// Empties every cell.
+    pub fn clear(&mut self) {
+        if !self.chunks.is_empty() {
+            self.chunks.clear();
+            self.revision = Revision::fresh();
+        }
+    }
+
+    /// Which edit of its cells this layer is at. See [`Revision`].
+    pub fn revision(&self) -> Revision {
+        self.revision
+    }
+
+    /// The lowest and highest cell holding a tile, or `None` for an empty map.
+    pub fn bounds(&self) -> Option<(IVec2, IVec2)> {
+        self.tiles().fold(None, |bounds, (cell, _)| match bounds {
+            None => Some((cell, cell)),
+            Some((min, max)) => Some((min.min(cell), max.max(cell))),
+        })
+    }
+
+    /// The cell a point in the entity's own space falls in, or `None` when a
+    /// tile has no size on some axis and every point is in every cell.
+    ///
+    /// Floored rather than truncated, so the half-open rule [`Tilemap`]
+    /// states holds left of and below the origin too: `-0.5` is in cell `-1`.
+    pub fn cell_at(&self, local: Vec2) -> Option<IVec2> {
+        if self.tile_size.x == 0.0 || self.tile_size.y == 0.0 {
+            return None;
+        }
+        let cell = (local / self.tile_size).floor();
+        // Far enough out that the cast would saturate is nowhere a tile is.
+        cell.is_finite()
+            .then(|| cell.as_ivec2())
+            .filter(|_| cell.abs().max_element() < i32::MAX as f32)
+    }
+
+    /// The frame a cell naming `frame` shows `time` seconds in: the
+    /// animation's, if `frame` has one, else `frame` itself.
+    pub fn shown_frame(&self, frame: u32, time: f32) -> u32 {
+        self.animations
+            .get(&frame)
+            .and_then(|animation| animation.frame_at(time))
+            .unwrap_or(frame)
+    }
+
+    /// The lower-left corner of `cell`, in the entity's own space.
+    pub fn cell_origin(&self, cell: IVec2) -> Vec2 {
+        cell.as_vec2() * self.tile_size
+    }
+}
+
+#[cfg(test)]
+mod cache_tests;
+#[cfg(test)]
+mod colliders_tests;
+#[cfg(test)]
+mod mesh_tests;
+#[cfg(test)]
+mod tests;

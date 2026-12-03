@@ -2,12 +2,12 @@ use super::*;
 
 const FIXTURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../voltra-scene/tests/fixtures"
+    "/../fanalor-scene/tests/fixtures"
 );
 
 /// A copy of `fixtures/<version>` in a folder of its own.
 fn copy_of(version: &str, name: &str) -> PathBuf {
-    let to = std::env::temp_dir().join(format!("voltra-xtask-migrate-{name}"));
+    let to = std::env::temp_dir().join(format!("fanalor-xtask-migrate-{name}"));
     let _ = std::fs::remove_dir_all(&to);
     copy(&Path::new(FIXTURES).join(version), &to);
     to
@@ -70,7 +70,7 @@ fn body(text: &str) -> &str {
 #[test]
 fn other_ron_files_are_left_alone() {
     let registry = ComponentRegistry::with_defaults();
-    let folder = std::env::temp_dir().join("voltra-xtask-migrate-others");
+    let folder = std::env::temp_dir().join("fanalor-xtask-migrate-others");
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder");
     for (name, text) in [
@@ -88,7 +88,7 @@ fn other_ron_files_are_left_alone() {
 #[test]
 fn a_broken_scene_is_an_error_not_a_skip() {
     let registry = ComponentRegistry::with_defaults();
-    let folder = std::env::temp_dir().join("voltra-xtask-migrate-broken");
+    let folder = std::env::temp_dir().join("fanalor-xtask-migrate-broken");
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder");
     std::fs::write(

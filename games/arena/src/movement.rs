@@ -1,9 +1,9 @@
 //! The one way a player moves, on the server and in a client's prediction.
 
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::Transform2D;
 use serde::{Deserialize, Serialize};
-use voltra_ecs::{Entity, World};
-use voltra_render::glam::Vec2;
-use voltra_scene::Transform2D;
 
 use crate::Player;
 

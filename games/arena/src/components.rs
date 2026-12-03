@@ -1,7 +1,7 @@
 //! What an arena is made of: players, the coin they race for, the round.
 
+use fanalor_render::glam::Vec2;
 use serde::{Deserialize, Serialize};
-use voltra_render::glam::Vec2;
 
 /// A player: how fast it moves and the box it keeps inside. Replicated,
 /// so a client's prediction moves it exactly as the server does.

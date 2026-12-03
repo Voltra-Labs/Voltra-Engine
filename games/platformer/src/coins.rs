@@ -1,9 +1,9 @@
 //! Coins: taken when the walker touches one, counted on the HUD.
 
-use voltra_core::{PlayParams, Tick, Touch};
-use voltra_ecs::{Entity, World};
-use voltra_render::glam::Vec2;
-use voltra_scene::{AudioSource, ParticleEmitter, Text, Transform2D};
+use fanalor_core::{PlayParams, Tick, Touch};
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{AudioSource, ParticleEmitter, Text, Transform2D};
 
 use crate::components::{Coin, CoinCounter};
 
