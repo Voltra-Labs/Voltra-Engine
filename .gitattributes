@@ -3,3 +3,6 @@
 # and the engine writes LF: keep them LF on every checkout, Windows too.
 *.ron text eol=lf
 *.ron.tpl text eol=lf
+
+# Radiance panoramas are binary: never touch their line endings.
+*.hdr binary
