@@ -189,3 +189,46 @@ fn game_over_stops_the_ball_and_jump_starts_again() {
         speed(&session)
     );
 }
+
+#[test]
+fn the_ball_leaves_the_way_the_paddle_is_steered() {
+    for (key, left) in [("move_left", true), ("move_right", false)] {
+        let mut session = session();
+        session.step(2, FRAME);
+        assert!(session.press(key));
+        launch(&mut session);
+        session.step(2, FRAME);
+        let velocity = session
+            .world()
+            .get::<RigidBody>(ball(&session))
+            .expect("a body")
+            .velocity;
+        assert_eq!(velocity.x < 0.0, left, "{key}: {velocity}");
+        assert!(velocity.y > 0.0, "up: {velocity}");
+    }
+}
+
+#[test]
+fn the_ball_quickens_as_the_wall_comes_down() {
+    let mut session = session();
+    session.step(2, FRAME);
+    let settings = *session.world().query::<Ball>().next().expect("a ball").1;
+    let doomed: Vec<Entity> = session
+        .world()
+        .query::<Brick>()
+        .map(|(entity, _)| entity)
+        .skip(1)
+        .collect();
+    for brick in doomed {
+        session.world_mut().despawn(brick);
+    }
+    launch(&mut session);
+    session.step(10, FRAME);
+    let expected = settings.speed_with(1, 45);
+    assert!(expected > settings.speed + 2.5, "{expected}");
+    assert!(
+        (speed(&session) - expected).abs() < 0.3,
+        "{} against {expected}",
+        speed(&session)
+    );
+}

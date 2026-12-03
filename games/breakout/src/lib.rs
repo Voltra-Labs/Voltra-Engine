@@ -2,8 +2,9 @@
 //! collision events and a HUD, in a game of its own.
 //!
 //! The ball waits on the paddle until the player launches it, so a page
-//! that is not focused yet does not spend the three balls. It then keeps a
-//! steady speed and an angle off both axes, tilts off the paddle's top, and
+//! that is not focused yet does not spend the three balls. It leaves the
+//! way the paddle is being steered, then keeps a speed that rises as the
+//! wall comes down and an angle off both axes, tilts off the paddle's top, and
 //! takes each brick it begins touching. A cleared wall or a spent last ball
 //! stops play until the player starts the same level again.
 
@@ -44,21 +45,37 @@ impl Default for Paddle {
     }
 }
 
-/// The ball: always moving at `speed` once launched.
+/// The ball: always moving once launched, at `speed` against a full wall
+/// and quickening to `top_speed` as the wall comes down.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ball {
-    /// World units a second, held steady.
+    /// World units a second, held steady, while the wall is whole.
     pub speed: f32,
+    /// World units a second as the last brick goes.
+    pub top_speed: f32,
     /// Where a new ball used to start. The serve now sits on the paddle;
     /// the field stays so older scenes still read.
     pub serve: fanalor_render::glam::Vec2,
+}
+
+impl Ball {
+    /// The speed with `left` of a wall of `wall` bricks standing: `speed`
+    /// for a whole wall, `top_speed` for an empty one, evenly between.
+    pub fn speed_with(&self, left: usize, wall: usize) -> f32 {
+        if wall == 0 {
+            return self.speed;
+        }
+        let gone = 1.0 - (left.min(wall) as f32 / wall as f32);
+        self.speed + (self.top_speed - self.speed) * gone
+    }
 }
 
 impl Default for Ball {
     fn default() -> Self {
         Self {
             speed: 7.0,
+            top_speed: 10.0,
             serve: fanalor_render::glam::Vec2::new(0.0, -3.0),
         }
     }
@@ -107,6 +124,9 @@ pub struct Breakout {
     serving: bool,
     /// Launch was asked for this frame, where the key edge is visible.
     launch: bool,
+    /// The most bricks seen standing: the whole wall the ball quickens
+    /// against.
+    wall: usize,
 }
 
 impl Default for Breakout {
@@ -114,6 +134,7 @@ impl Default for Breakout {
         Self {
             serving: true,
             launch: false,
+            wall: 0,
         }
     }
 }
@@ -135,23 +156,29 @@ impl Game for Breakout {
             physics::freeze(tick.world, ball);
             return;
         }
+        let standing = tick.world.query::<Brick>().count();
+        self.wall = self.wall.max(standing);
         if self.serving {
             physics::park_on_paddle(tick.world, ball);
             if self.launch {
                 self.serving = false;
                 self.launch = false;
-                physics::launch(tick.world, ball, settings);
+                // Sent the way the paddle is being steered, right if not.
+                let lean = tick.input.action_axis("move_left", "move_right");
+                let speed = settings.speed_with(standing, self.wall);
+                physics::launch(tick.world, ball, speed, lean);
             }
             return;
         }
         let broken = break_bricks(tick, ball);
-        if tick.world.query::<Brick>().next().is_none() {
+        let standing = tick.world.query::<Brick>().count();
+        if standing == 0 {
             add_points(tick.world, broken, false);
             physics::freeze(tick.world, ball);
             return;
         }
         let tilt = physics::paddle_tilt(tick, ball);
-        physics::keep_moving(tick.world, ball, settings, tilt);
+        physics::keep_moving(tick.world, ball, settings.speed_with(standing, self.wall), tilt);
         let lost = tick
             .world
             .get::<Transform>(ball)
