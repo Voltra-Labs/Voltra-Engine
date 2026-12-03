@@ -42,3 +42,37 @@ fn a_camera_s_own_environment_wins_over_the_world_s() {
         (Some(camera), 0)
     );
 }
+
+#[test]
+fn a_panorama_lighting_from_the_sky_is_carried_for_the_frame() {
+    let mut world = World::new();
+    let camera = spawn(&mut world);
+    world.insert(camera, Camera3D::default());
+    let path = fanalor_assets::AssetPath::new("skies/sky3d.hdr").expect("valid");
+    let sky = spawn(&mut world);
+    world.insert(
+        sky,
+        Environment3D {
+            ambient: crate::Ambient3D::FromSky,
+            ambient_energy: 0.75,
+            background: crate::Background3D::Panorama { path: path.clone() },
+            fog: None,
+        },
+    );
+    let gathered = gather(&world, camera, &view());
+    assert_eq!(
+        gathered.background,
+        crate::Background3D::Panorama { path },
+        "the path the frame loads"
+    );
+    assert_eq!(gathered.sky_ambient, Some(0.75));
+    assert_eq!(gathered.lighting.ambient, [0.0; 3], "no uniform colour");
+    assert_eq!(gathered.lighting.sky, None, "the frame's to draw");
+    // A colour lights as before: nothing left to the frame.
+    world.insert(sky, Environment3D::with_ambient([0.2; 3]));
+    let plain = gather(&world, camera, &view());
+    assert_eq!(
+        (plain.sky_ambient, plain.lighting.ambient),
+        (None, [0.2; 3])
+    );
+}

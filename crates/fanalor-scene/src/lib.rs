@@ -86,7 +86,7 @@ pub use collider::{Collider2D, ConvexPolygon, PolygonError, WorldShape};
 pub use curve::{Curve, CurveKey};
 pub use directional_light3d::DirectionalLight3D;
 pub use draw3d::{Draw3D, DrawList3D};
-pub use environment3d::{Background3D, Environment3D, Fog3D};
+pub use environment3d::{Ambient3D, Background3D, Environment3D, Fog3D};
 pub use filter::{CollisionLayers, Sensor};
 pub use format::{ComponentRegistry, ReplicateError, ReplicatedComponent, SceneError};
 pub use global_light::GlobalLight2D;

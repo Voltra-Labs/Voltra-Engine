@@ -1,5 +1,6 @@
 //! What a 3D camera shows where no mesh is drawn.
 
+use fanalor_assets::AssetPath;
 use fanalor_render::render3d::SkyGradient;
 use serde::{Deserialize, Serialize};
 
@@ -7,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// background modes. Colours are linear RGB in the light units' energy (a
 /// luminance over K), so past 1 is brighter than the default exposure's
 /// white.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum Background3D {
     /// The camera's clear colour: the renderer's background, or the
     /// camera's own `clear`.
@@ -25,6 +26,13 @@ pub enum Background3D {
         /// Straight down.
         bottom: [f32; 3],
     },
+    /// An equirectangular Radiance `.hdr` all around — its centre down
+    /// −Z, its top straight up — at its own radiance. With the ambient
+    /// `FromSky` it lights too: its irradiance and its reflections.
+    Panorama {
+        /// The file, under the asset root.
+        path: AssetPath,
+    },
 }
 
 impl Background3D {
@@ -40,7 +48,7 @@ impl Background3D {
         *self == Self::Clear
     }
 
-    /// The sky the renderer draws, if one is drawn: the gradient's.
+    /// The gradient the renderer draws, if it is one.
     pub fn sky(&self) -> Option<SkyGradient> {
         match *self {
             Self::Gradient {
@@ -52,7 +60,7 @@ impl Background3D {
                 horizon,
                 bottom,
             }),
-            Self::Clear | Self::Color(_) => None,
+            Self::Clear | Self::Color(_) | Self::Panorama { .. } => None,
         }
     }
 
@@ -61,7 +69,7 @@ impl Background3D {
     pub fn problem(&self) -> Option<&'static str> {
         let bad = |c: &[f32; 3]| !c.iter().all(|c| c.is_finite() && *c >= 0.0);
         let broken = match self {
-            Self::Clear => false,
+            Self::Clear | Self::Panorama { .. } => false,
             Self::Color(c) => bad(c),
             Self::Gradient {
                 top,

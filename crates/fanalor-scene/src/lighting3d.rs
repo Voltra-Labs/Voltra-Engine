@@ -52,8 +52,13 @@ pub struct Gathered3D {
     /// World environments beyond the one used.
     pub unused_environments: usize,
     /// The environment's background: what the frame clears to or draws
-    /// behind.
+    /// behind — a panorama's path the frame loads.
     pub background: Background3D,
+    /// What the sky's light is multiplied by when the environment's
+    /// ambient is `FromSky` and its background — a gradient, a panorama or
+    /// the camera's clear — lights where only the frame can say how;
+    /// `None` when `lighting.ambient` is the whole of it.
+    pub sky_ambient: Option<f32>,
     /// The directional light casting the view's shadow — its index in
     /// `lighting.directional` — and its shadow, before it is fitted to the
     /// view ([`fit_shadow`](Self::fit_shadow)).
@@ -86,7 +91,8 @@ impl Gathered3D {
 /// (up to 128: past that the most important to the eye, in entity order);
 /// and the camera's own [`Environment3D`] — else the world's, an
 /// `Environment3D` on an entity with no camera, the lowest index — else
-/// the default's: its ambient times its energy, its gradient sky, its fog.
+/// the default's: its ambient times its energy — or, taken from its sky,
+/// the energy in `sky_ambient` — its background, its fog.
 ///
 /// A light whose numbers cannot be drawn, or whose entity's transform has
 /// no direction, is left out (and listed in `broken`); one that gives no
@@ -96,20 +102,19 @@ impl Gathered3D {
 /// listed in `unshadowed`.
 pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
     let lights = lights::gather(world, view);
-    let own = world.get::<Environment3D>(camera).map(|env| (camera, *env));
-    let mut shared: Vec<(Entity, Environment3D)> = world
+    let own = world.get::<Environment3D>(camera).map(|env| (camera, env));
+    let mut shared: Vec<(Entity, &Environment3D)> = world
         .query::<Environment3D>()
         .filter(|(e, _)| world.get::<Camera3D>(*e).is_none())
-        .map(|(e, env)| (e, *env))
         .collect();
     shared.sort_by_key(|(e, _)| e.index());
     let environment = own.or_else(|| shared.first().copied());
-    let env = environment.map_or_else(Environment3D::default, |(_, e)| e);
+    let env = environment.map_or_else(Environment3D::default, |(_, e)| e.clone());
     Gathered3D {
         lighting: Lighting3D {
             directional: lights.directional,
             punctual: lights.punctual,
-            ambient: env.ambient_light(),
+            ambient: env.ambient_light().unwrap_or([0.0; 3]),
             sky_light: None,
             sky: env.background.sky().map(Into::into),
             fog: env.fog.map(|fog| fog.fog()),
@@ -127,6 +132,7 @@ pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
         } else {
             shared.len().saturating_sub(1)
         },
+        sky_ambient: env.sky_ambient(),
         background: env.background,
         shadow: lights.shadow,
         unshadowed: lights.unshadowed,

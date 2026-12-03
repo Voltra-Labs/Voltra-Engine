@@ -111,7 +111,7 @@ fn sky(world: &World) -> SkyGradient {
     let environment = world
         .query::<Environment3D>()
         .next()
-        .map(|(_, e)| *e)
+        .map(|(_, e)| e.clone())
         .expect("an environment");
     match environment.background {
         Background3D::Gradient { .. } => environment.background.sky().expect("a sky"),
