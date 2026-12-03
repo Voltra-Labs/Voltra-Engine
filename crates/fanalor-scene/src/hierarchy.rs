@@ -26,6 +26,7 @@
 //! [`Transform2D`]: crate::Transform2D
 //! [`Transform3D`]: crate::Transform3D
 
+pub mod child_index;
 mod compose;
 pub mod dimension;
 pub mod link;
@@ -37,6 +38,7 @@ pub mod world_transform_3d;
 pub mod world_transforms;
 pub mod world_transforms_3d;
 
+pub use child_index::ChildIndex;
 pub use dimension::{can_take_transform, Dimension};
 pub use link::{can_parent, clear_parent, set_parent, HierarchyError};
 pub use walk::{

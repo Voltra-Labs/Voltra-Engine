@@ -5,10 +5,6 @@ All notable changes, newest first. The format follows
 [Semantic Versioning](https://semver.org/) — before 1.0, a minor version may
 break the API.
 
-The project was formerly called Voltra. Entries through 0.4.0 use that name
-for the engine, its crates (`voltra-*`), its binaries, and the `VOLTRA_*`
-environment variables.
-
 ## [Unreleased]
 
 0.5 adds 3D beside 2D (`docs/superpowers/specs/0.5-3d.md`). Notes kept as
@@ -112,6 +108,19 @@ stages land, for the 0.5 entry.
   `FANALOR_BLESS`. The git tag `v0-cpp-final` is unchanged, and LAN
   discovery packets still start with the magic `VLDS`.
 
+### Fixed
+Found by a pass on Windows with a real GPU (stage 131a):
+- A process opening wgpu devices from several threads could deadlock in
+  NVIDIA's drivers; devices now open one at a time.
+- `Game::start` in a game's own binary ran before its starting scene was
+  loaded; the scene now opens before the first tick.
+- The editor's hierarchy, and deleting or copying a parent, were quadratic
+  in its children (7 s a frame for a parent of 100k).
+- RON files saved on Windows had CRLF line ends.
+- Seven editor icons showed as empty boxes.
+- The web page logged a `favicon.ico` 404 in desktop browsers.
+- `cargo xtask guide` ran WSL's bash on Windows.
+
 ## [0.4.0] — 2026-11-27
 
 0.4 closes, stage by stage (119–131), the gaps `docs/ARCHITECTURE.md`
@@ -167,7 +176,7 @@ user's side. 3D is not part of it: it comes next, with a plan of its own.
   replication only to its players; LAN servers found by a UDP probe
   (native only — the web joins by address). A lobby screen prefab in
   every `cargo xtask new-game`; the arena readies up in it before its
-  match; `voltra-server` gains `--lobby` and the discovery flags.
+  match; `fanalor-server` gains `--lobby` and the discovery flags.
 - **Wire:** the replication wire is versioned in the handshake
   (`REPLICATION_WIRE_VERSION` 3); a 0.3 peer is refused with
   `ProtocolMismatch` at connect.
@@ -196,7 +205,7 @@ user's side. 3D is not part of it: it comes next, with a plan of its own.
   lays the HUD out on the shot's size, or on `WindowConfig::default()`'s.
 - Test scratch folders are removed when their test ends, and those of
   ended processes swept — never one under a minute old
-  (`VOLTRA_KEEP_SCRATCH` keeps them).
+  (`FANALOR_KEEP_SCRATCH` keeps them).
 - The new microsecond benchmarks (`keyframes/sample`, `keyframes/blend`,
   `lag/*`, `interest/grid`) take three times the samples
   (`Config::steady`) and keep their limits; only
@@ -234,17 +243,17 @@ user's side.
   in `default.buses.ron`.
 - **Editor:** prefab edit mode, and search in the hierarchy and assets
   with Unity's `t:` syntax.
-- **Scale:** a benchmark suite (`voltra-bench`, `cargo xtask bench`) with a
+- **Scale:** a benchmark suite (`fanalor-bench`, `cargo xtask bench`) with a
   regression check in CI, the optimisations it pointed at, and big worlds
   streamed by region around anchors, with loading screens.
 
 ### Networking
-- **`voltra-net`:** UDP and WebSocket transports (the browser included),
+- **`fanalor-net`:** UDP and WebSocket transports (the browser included),
   connections with a version handshake, reliable and unreliable channels,
   fragmentation, typed messages; untrusted input bounded throughout.
-- **`voltra-server`:** a headless authoritative server; host, join and
+- **`fanalor-server`:** a headless authoritative server; host, join and
   listen servers from a tick.
-- **`voltra-replication`:** replicated components with snapshots, deltas
+- **`fanalor-replication`:** replicated components with snapshots, deltas
   and a per-client byte budget; interpolation through a jitter buffer;
   prediction and reconciliation of the local player.
 - **Editor:** play with up to three clients, link conditions changed live,
@@ -254,7 +263,7 @@ user's side.
 
 ## [0.1.0] — 2026-11-24
 
-The first release of the Rust rewrite: a 2D engine an outsider can make and
+The first release: a 2D engine an outsider can make and
 ship a game with. The README's roadmap lists every stage; in short:
 
 ### Rendering
@@ -296,7 +305,7 @@ ship a game with. The README's roadmap lists every stage; in short:
   with GPU pass times, a console and project settings.
 - The player binary; `cargo xtask dist` for native builds and
   `cargo xtask dist --web` for a static folder any host serves.
-- An MCP server (`voltra-mcp`) and a live editor bridge for AI clients.
+- An MCP server (`fanalor-mcp`) and a live editor bridge for AI clients.
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 

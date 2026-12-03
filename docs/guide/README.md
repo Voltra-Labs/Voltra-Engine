@@ -1,7 +1,6 @@
 # The Fanalor guide
 
-The project was formerly called Voltra. From a clean machine to a game in a
-browser. Read in order the first time; each chapter stands alone after that.
+From a clean machine to a game in a browser. Read in order the first time; each chapter stands alone after that.
 
 1. [Install](01-install.md) — the toolchain, the system packages, the editor.
 2. [A first scene](02-first-scene.md) — sprites, the inspector, saving, playing;

@@ -8,10 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.4 — a 2D engine with networking, its gaps closed.** Fanalor
-> (formerly Voltra) was originally a C++/OpenGL engine; the C++ tree is
-> preserved in the `main` branch history and tagged `v0-cpp-final`. The Rust
-> rewrite is a 2D engine with an
+> **Status: 0.4 — a 2D engine with networking, its gaps closed.** It has an
 > editor, a player, native and web export, multiplayer over UDP and WebSocket,
 > and games written as Rust crates the editor hot reloads. 0.4 adds animation
 > blending (crossfades, blend trees, layers), wheel, slider and mouse joints that
@@ -20,7 +17,7 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > networked games interest management, lag compensation, a lobby and LAN
 > discovery. 3D comes next, not yet in the tree. See [CHANGELOG.md](CHANGELOG.md).
 
-The project site is [fanalor-labs.github.io/Fanalor-Engine](https://fanalor-labs.github.io/Fanalor-Engine/) (`website/`).
+The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
 **New here? Start with [the guide](docs/guide/README.md)** — from install
 to a game in a browser. `games/` holds four sample games: `platformer`,
@@ -474,6 +471,7 @@ a row is added below as each stage lands.
 | 129 | A lobby and LAN discovery; a lobby screen in new games | done |
 | 130 | Dogfood pass: the 0.4 stages played together | done |
 | 131 | Version 0.4: guide chapters for 119–129, the changelog | done |
+| 131a | Hardware pass: Windows and a real GPU, and what they found | done |
 | 132 | Paired names (`Transform2D`, `Camera2D`, …), scene format version 2, `cargo xtask migrate` | done |
 | 133 | `Transform3D`, the hierarchy in both dimensions, `Placement` for prefab roots | done |
 | 134 | 3D values in keyframes, interpolation and prediction; interest over (x, z) with a 3D distance, `InterestPoint` | done |

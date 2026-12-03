@@ -36,6 +36,7 @@ rm -rf "$dest"
 mkdir -p "$dest"
 # The maintainer README, this script, the link checker, and the Open Graph
 # render source are not pages.
+# es/ is the Spanish mirror and must ship with the English pages.
 tar -C "$here" \
   --exclude README.md \
   --exclude assemble.sh \
@@ -43,6 +44,11 @@ tar -C "$here" \
   --exclude og.html \
   --exclude demos \
   -cf - . | tar -C "$dest" -xf -
+
+if [[ ! -f "$dest/es/index.html" || ! -f "$dest/es/404.html" ]]; then
+  echo "Spanish pages missing from assembled site: $dest/es" >&2
+  exit 1
+fi
 
 copy_demo() {
   local src=$1

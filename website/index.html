@@ -4,24 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fanalor Engine — a 2D game engine in Rust</title>
-  <meta name="description" content="Fanalor (formerly Voltra) is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta name="description" content="Fanalor is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
-  <link rel="canonical" href="https://fanalor-labs.github.io/Fanalor-Engine/">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Fanalor Engine">
   <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Fanalor Engine — a 2D game engine in Rust">
-  <meta property="og:description" content="Fanalor (formerly Voltra) is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
-  <meta property="og:url" content="https://fanalor-labs.github.io/Fanalor-Engine/">
-  <meta property="og:image" content="https://fanalor-labs.github.io/Fanalor-Engine/assets/og.png">
+  <meta property="og:description" content="Fanalor is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Fanalor Engine (formerly Voltra), an open-source 2D game engine in Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Fanalor Engine — a 2D game engine in Rust">
-  <meta name="twitter:description" content="Fanalor (formerly Voltra) is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
-  <meta name="twitter:image" content="https://fanalor-labs.github.io/Fanalor-Engine/assets/og.png">
+  <meta name="twitter:description" content="Fanalor is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -31,15 +35,16 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "Fanalor Engine",
-    "description": "Fanalor (formerly Voltra), an open-source 2D game engine in Rust on wgpu, with an editor, hot reload, and native and web export.",
-    "url": "https://fanalor-labs.github.io/Fanalor-Engine/",
+    "description": "Fanalor, an open-source 2D game engine in Rust on wgpu, with an editor, hot reload, and native and web export.",
+    "url": "https://fanalor.dev/Fanalor-Engine/",
     "codeRepository": "https://github.com/Fanalor-Labs/Fanalor-Engine",
     "programmingLanguage": "Rust",
     "runtimePlatform": "wgpu",
     "version": "0.4.0",
     "license": "https://opensource.org/licenses/MIT",
     "isAccessibleForFree": true,
-    "author": { "@type": "Organization", "name": "Fanalor Labs", "url": "https://github.com/Fanalor-Labs" }
+    "inLanguage": "en",
+    "author": { "@type": "Organization", "name": "Fanalor Labs", "url": "https://fanalor.dev" }
   }
   </script>
 </head>
@@ -59,6 +64,10 @@
         <a href="contribute.html">Contribute</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
       </nav>
+      <nav class="lang" aria-label="Language">
+        <a href="index.html" hreflang="en" lang="en" aria-current="page">EN<span class="sr-only">, English</span></a>
+        <a href="es/index.html" hreflang="es" lang="es">ES<span class="sr-only">, Español</span></a>
+      </nav>
     </div>
   </header>
   <main id="content">
@@ -69,7 +78,7 @@
           <img class="hero-logo" src="assets/logo.png" alt="" width="153" height="208">
           <h1>Fanalor</h1>
         </div>
-        <p class="lede">Fanalor (formerly Voltra) is an open-source 2D game engine in Rust, built on wgpu, with an editor you can hot reload and a build that runs natively and in the browser.</p>
+        <p class="lede">Fanalor is an open-source 2D game engine in Rust, built on wgpu, with an editor you can hot reload and a build that runs natively and in the browser.</p>
         <div class="cta">
           <a class="btn primary" href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub repo</a>
           <a class="btn" href="guide.html">Read the guide</a>
@@ -210,6 +219,7 @@
     <div class="wrap">
       <p>Fanalor Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
       <p>
+        <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">License</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Release</a>

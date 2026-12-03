@@ -12,6 +12,7 @@ mod euler_hint;
 mod game;
 mod gizmo;
 mod grab;
+mod icons;
 mod instance;
 mod joints;
 mod marquee;

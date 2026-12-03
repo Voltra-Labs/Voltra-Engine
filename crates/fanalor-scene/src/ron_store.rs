@@ -54,7 +54,7 @@ impl std::error::Error for RonAssetError {}
 /// `value` as [`RonStore::write`] puts it in its file: what a save of it
 /// would make, for a caller comparing a file with that.
 pub fn to_text<T: Serialize>(value: &T) -> Result<String, RonAssetError> {
-    ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default())
+    ron::ser::to_string_pretty(value, fanalor_assets::pretty_ron())
         .map_err(RonAssetError::Serialize)
 }
 

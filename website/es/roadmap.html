@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hoja de ruta — Fanalor Engine</title>
+  <meta name="description" content="Fanalor 0.4 es un motor 2D terminado. El 3D es el siguiente subsistema, y todavía no está en el árbol.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/roadmap.html">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/roadmap.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Hoja de ruta — Fanalor Engine">
+  <meta property="og:description" content="Fanalor 0.4 es un motor 2D terminado. El 3D es el siguiente subsistema, y todavía no está en el árbol.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Hoja de ruta — Fanalor Engine">
+  <meta name="twitter:description" content="Fanalor 0.4 es un motor 2D terminado. El 3D es el siguiente subsistema, y todavía no está en el árbol.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html">Jugar</a>
+        <a href="guide.html">Guía</a>
+        <a href="changelog.html">Cambios</a>
+        <a href="roadmap.html" aria-current="page">Hoja de ruta</a>
+        <a href="contribute.html">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../roadmap.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="roadmap.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Dónde está</p>
+        <h1>Hoja de ruta</h1>
+        <p class="lede">La versión 0.4 es la actual: un motor 2D. El siguiente subsistema es el 3D, y no se ha empezado.</p>
+      </div>
+    </section>
+    <article class="section prose">
+      <div class="wrap">
+        <h2>Ahora — 0.4, 2D</h2>
+        <p>Las etapas 1 a 131 de la <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/README.md#roadmap">hoja de ruta del README</a> están hechas. Eso incluye el editor, el reproductor, la física, la animación, la iluminación, la interfaz, el audio, la exportación nativa y web, y el multijugador por UDP y WebSocket, con sala y descubrimiento en la LAN. <a href="changelog.html">El registro de cambios</a> dice qué añadieron las dos últimas versiones sobre la base de la 0.1.</p>
+        <p>El motor dibuja en orden del pintor. No hay búfer de profundidad. Una transformación es una posición 2D y la cámara es ortográfica. Eso es el producto, no un hueco a la espera.</p>
+        <h2>Después — 3D</h2>
+        <p>El 3D viene después, con un plan propio. No está en el árbol: ni un tercer eje en los componentes, ni un adjunto de profundidad, ni un frustum. Cuando se diseñe, será un subsistema propio — prueba de profundidad, selección por rayo, una cámara en perspectiva — y no una opción del renderizador 2D.</p>
+        <p>Esta página no va a inventar ese plan antes que el código. El sitio donde se anota una etapa, cuando existe, es la hoja de ruta del README y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
+      </div>
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

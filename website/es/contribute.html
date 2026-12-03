@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contribuir — Fanalor Engine</title>
+  <meta name="description" content="Cómo contribuir a Fanalor: ramificar desde main, Conventional Commits y un clippy limpio.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#01102e">
+  <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/contribute.html">
+  <link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/contribute.html">
+  <link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/contribute.html">
+  <link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/contribute.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fanalor Engine">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Contribuir — Fanalor Engine">
+  <meta property="og:description" content="Cómo contribuir a Fanalor: ramificar desde main, Conventional Commits y un clippy limpio.">
+  <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/contribute.html">
+  <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Contribuir — Fanalor Engine">
+  <meta name="twitter:description" content="Cómo contribuir a Fanalor: ramificar desde main, Conventional Commits y un clippy limpio.">
+  <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
+  <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#content">Saltar al contenido</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img class="mark" src="../assets/logo.png" alt="" width="28" height="38">
+        Fanalor
+      </a>
+      <nav class="nav" aria-label="Sitio">
+        <a href="play.html">Jugar</a>
+        <a href="guide.html">Guía</a>
+        <a href="changelog.html">Cambios</a>
+        <a href="roadmap.html">Hoja de ruta</a>
+        <a href="contribute.html" aria-current="page">Contribuir</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub</a>
+      </nav>
+      <nav class="lang" aria-label="Idioma">
+        <a href="../contribute.html" hreflang="en" lang="en">EN<span class="sr-only">, English</span></a>
+        <a href="contribute.html" hreflang="es" lang="es" aria-current="page">ES<span class="sr-only">, Español</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="kicker">Desarrollo</p>
+        <h1>Contribuir</h1>
+        <p class="lede">Las incidencias y las pull requests van a <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Fanalor-Labs/Fanalor-Engine</a>. Las reglas que mantienen el árbol coherente están en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/CONVENTIONS.md">docs/CONVENTIONS.md</a>.</p>
+      </div>
+    </section>
+    <article class="section prose">
+      <div class="wrap">
+        <h2>Un cambio</h2>
+        <p>Ramifica desde <code>main</code>. Usa <code>feature/</code>, <code>fix/</code>, <code>refactor/</code> o <code>docs/</code>, y después un tema corto. Haz el commit con <a href="https://www.conventionalcommits.org/">Conventional Commits</a>. El ámbito es el crate sin el prefijo <code>fanalor-</code>. El asunto va en imperativo, sin punto final, y no pasa de 50 caracteres.</p>
+        <pre><code>feat(render): add bloom to the post chain
+fix(core): skip redraw while the window is minimised</code></pre>
+        <p>Antes de abrir la pull request:</p>
+        <pre><code>cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace</code></pre>
+        <p>Clippy tiene que quedar limpio. Un aviso que de verdad esté mal se silencia con un <code>allow</code> y un comentario que diga por qué, no con un allow general del crate. No hay <code>unwrap()</code> fuera de los tests. El registro pasa por el crate <code>log</code>.</p>
+        <h2>Dónde vive cada cosa</h2>
+        <ul>
+          <li><code>crates/</code> — un crate por subsistema. <code>fanalor-core</code> es dueño de la ventana y el único crate que depende de winit. <code>fanalor-render</code> es dueño de la GPU y el único crate que depende de wgpu. <code>fanalor-audio</code> es dueño del dispositivo.</li>
+          <li><code>games/</code> — juegos de ejemplo. Un juego pequeño y terminado es el sitio más fácil para ver cómo se escribe un tick.</li>
+          <li><code>docs/guide/</code> — la guía de uso. Un comando bajo una línea <code>&lt;!-- ci --&gt;</code> lo ejecuta <code>cargo xtask guide</code>.</li>
+          <li><code>docs/ARCHITECTURE.md</code> — por qué un subsistema tiene la forma que tiene. Una decisión que vaya a durar se anota ahí.</li>
+        </ul>
+        <h2>Qué no añadir</h2>
+        <ul>
+          <li>Ni un ECS, ni un grafo de escena, ni un framework de motor de terceros. El núcleo propio es el sentido del proyecto.</li>
+          <li>Ni andamiaje 3D. El motor es 2D hasta que haya un diseño 3D y código para él. No añadas un búfer de profundidad ni un eje z «para más adelante».</li>
+          <li>Las versiones de las dependencias viven solo en el <code>Cargo.toml</code> del workspace. Un crate miembro usa <code>dep.workspace = true</code>.</li>
+          <li>La raíz del workspace es un manifiesto virtual. No añadas un <code>src/</code> ahí.</li>
+        </ul>
+        <p>La plantilla de pull request en <code>.github/</code> pide el resumen, el diseño y qué ejecutaste. Rellénala. Las APIs de GPU, de la interfaz del editor y de audio se comprueban contra la documentación actual o el crate vendido, no de memoria: wgpu 30, winit 0.30, egui 0.35, cpal 0.18 y symphonia 0.6 no coinciden con los tutoriales antiguos.</p>
+      </div>
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>
+        <a href="https://fanalor.dev/es/">Fanalor Labs</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
