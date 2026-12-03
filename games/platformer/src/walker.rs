@@ -40,13 +40,11 @@ pub fn grounded(world: &World, walker: Entity) -> bool {
 
 /// Sets the walker's velocity from the move actions, and jumps it when
 /// `jump` — the caller decides whether one is allowed
-/// ([`JumpTiming`](crate::jump::JumpTiming)). `rise` then shapes the
-/// upward speed, which is how a short press makes a short hop. [`step`]
-/// moves it.
+/// ([`JumpTiming`](crate::jump::JumpTiming)). [`step`] moves it.
 ///
 /// Horizontal velocity is set rather than accelerated: a walker that
 /// slides to a halt is a crate pretending to be a character.
-pub fn steer(tick: &mut Tick<'_>, walker: Entity, jump: bool, rise: impl FnOnce(f32) -> f32) {
+pub fn steer(tick: &mut Tick<'_>, walker: Entity, jump: bool) {
     // Actions, from `assets/default.input.ron` and the player's own
     // controls laid over it: rebinding the keys for everyone is an
     // edit to that file, picked up while the game runs.
@@ -56,7 +54,6 @@ pub fn steer(tick: &mut Tick<'_>, walker: Entity, jump: bool, rise: impl FnOnce(
     if jump {
         velocity.y = JUMP_SPEED;
     }
-    velocity.y = rise(velocity.y);
     set_velocity(tick.world, walker, velocity);
 }
 

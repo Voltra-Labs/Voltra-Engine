@@ -1,5 +1,6 @@
 //! The jump on the first level, played headless: a press a moment before
-//! landing still jumps, and a tap hops lower than a held press.
+//! landing still jumps, and a quick tap jumps as high as a held press —
+//! the first ledge needs it.
 
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
@@ -62,7 +63,7 @@ fn a_press_just_before_landing_jumps_on_landing() {
 }
 
 #[test]
-fn a_tap_hops_lower_than_a_held_jump() {
+fn a_tap_jumps_as_high_as_a_held_press() {
     let (mut held, floor) = standing();
     held.press("jump");
     let high = peak(&mut held, 90) - floor;
@@ -74,7 +75,6 @@ fn a_tap_hops_lower_than_a_held_jump() {
     tapped.release("jump");
     let low = peak(&mut tapped, 90) - floor;
 
-    assert!(high > 2.0, "a held jump clears two units: {high}");
-    assert!(low < high * 0.6, "a tap is a hop: {low} against {high}");
-    assert!(low > 0.3, "but still leaves the floor: {low}");
+    assert!(high > 2.2, "a jump clears the first ledge: {high}");
+    assert!((low - high).abs() < 0.05, "{low} against {high}");
 }

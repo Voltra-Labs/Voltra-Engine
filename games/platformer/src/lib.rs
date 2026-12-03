@@ -204,8 +204,7 @@ impl Game for Platformer {
         let jump = self
             .jump
             .step(tick.delta, walker::grounded(tick.world, walker));
-        let held = tick.input.action("jump").is_held();
-        walker::steer(tick, walker, jump, |rise| self.jump.shape(rise, held));
+        walker::steer(tick, walker, jump);
         ladder::climb(tick, walker);
         let moved = walker::step(tick, walker);
         self.warn_unless(moved);
