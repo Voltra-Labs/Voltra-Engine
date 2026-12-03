@@ -20,8 +20,8 @@ pub(crate) enum SettingsFile {
     /// `default.buses.ron`, under the asset root: each bus's volume and
     /// effects.
     Buses,
-    /// `default.render.ron`, under the asset root: 3D's MSAA and shadow
-    /// map resolution.
+    /// `default.render.ron`, under the asset root: 3D's MSAA, shadow map
+    /// resolution and sky cube size.
     Render,
     /// `build.ron`, beside the asset root.
     Build,
@@ -186,6 +186,13 @@ mod tests {
         )
         .expect_err("not a power of two");
         assert!(error.contains("shadow_resolution 3000"), "{error}");
+        let error = write(
+            SettingsFile::Render,
+            &assets,
+            "(version: 1, radiance_size: Some(300))",
+        )
+        .expect_err("not a power of two");
+        assert!(error.contains("radiance_size 300"), "{error}");
         assert_eq!(
             read(SettingsFile::Render, &assets),
             Ok("(version: 1, msaa: 1)".to_owned())
