@@ -22,6 +22,26 @@
 </head>
 <body>
   <div id="fanalor-status">Loading…</div>
+  <script>
+    // A click anywhere in the frame focuses the canvas the engine creates,
+    // and arrows or Space must not scroll the page around the game.
+    window.addEventListener("pointerdown", function () {
+      var canvas = document.querySelector("canvas");
+      if (canvas && canvas.tabIndex < 0) canvas.tabIndex = 0;
+      document.querySelector("canvas")?.focus();
+    });
+    window.addEventListener("keydown", function (event) {
+      if (
+        event.code === "Space" ||
+        event.code === "ArrowUp" ||
+        event.code === "ArrowDown" ||
+        event.code === "ArrowLeft" ||
+        event.code === "ArrowRight"
+      ) {
+        event.preventDefault();
+      }
+    });
+  </script>
   <script type="module">
     // wasm-bindgen's output beside this page, named `game` (`--out-name
     // game`) whichever binary it is; `init` runs its `main`.
