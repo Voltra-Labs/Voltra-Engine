@@ -24,6 +24,7 @@
         }
         if (src) {
           frame.src = src;
+          mountFocus(stage, frame);
         }
       })
       .catch(function () {
@@ -31,5 +32,44 @@
         stage.classList.add("is-missing");
         note.hidden = false;
       });
+  }
+
+  function mountFocus(stage, frame) {
+    var hint = document.createElement("div");
+    hint.className = "stage-focus-hint";
+    hint.textContent =
+      document.documentElement.lang === "es" ? "Haz clic para jugar" : "Click to play";
+    stage.appendChild(hint);
+
+    function sync() {
+      stage.classList.toggle("is-focused", document.activeElement === frame);
+    }
+    window.addEventListener("blur", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", sync);
+    frame.addEventListener("focus", sync);
+    frame.addEventListener("blur", sync);
+    setInterval(sync, 400);
+
+    frame.addEventListener("load", function () {
+      try {
+        if (frame.contentWindow) frame.contentWindow.focus();
+      } catch (e) {
+        /* another origin, or a browser that refuses the focus */
+      }
+      try {
+        var inner = frame.contentWindow;
+        if (!inner) return;
+        var mark = function () {
+          stage.classList.add("is-focused");
+        };
+        inner.addEventListener("pointerdown", mark);
+        inner.addEventListener("focus", mark);
+      } catch (e) {
+        /* the frame's document is not ours to listen on */
+      }
+      sync();
+    });
   }
 })();

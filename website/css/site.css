@@ -636,6 +636,25 @@ pre {
   background: var(--bg-2);
 }
 
+.stage-focus-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(12, 14, 20, 0.72);
+  color: #e8ebf2;
+  font: 13px/1.2 system-ui, sans-serif;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.stage.is-focused .stage-focus-hint,
+.stage.is-missing .stage-focus-hint {
+  display: none;
+}
+
 .demo-missing {
   margin: 0;
   padding: 22px;
