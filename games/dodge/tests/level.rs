@@ -66,7 +66,7 @@ fn rocks_fall_and_the_clock_runs() {
 }
 
 #[test]
-fn a_rock_on_the_player_ends_the_run_and_fades_it() {
+fn a_rock_on_the_player_ends_the_run_and_dims_it() {
     let mut session = session();
     begin(&mut session);
     session.step(1, FRAME);
@@ -100,12 +100,46 @@ fn a_rock_on_the_player_ends_the_run_and_fades_it() {
     let seconds = r.seconds;
     session.step(60, FRAME);
     assert_eq!(run(&session).seconds, seconds, "the clock stopped");
-    let alpha = session
+    let color = session
         .world()
         .get::<fanalor_scene::Sprite>(p)
         .expect("a sprite")
-        .color[3];
-    assert!(alpha < 0.05, "faded out: {alpha}");
+        .color;
+    assert!(
+        (color[3] - dodge::HIT_COLOR[3]).abs() < 0.05 && color[3] > 0.2,
+        "dimmed, still seen where it was caught: {color:?}"
+    );
+}
+
+/// Where the first rock of a run starts, after waiting `frames` first.
+fn first_rock_after(frames: u32) -> f32 {
+    let mut session = session();
+    session.step(frames, FRAME);
+    begin(&mut session);
+    let world = session.world();
+    let x = world
+        .query::<Rock>()
+        .next()
+        .and_then(|(rock, _)| world.get::<Transform>(rock))
+        .expect("the first rock falls at once")
+        .translation
+        .x;
+    x
+}
+
+#[test]
+fn how_long_the_player_waits_changes_where_rocks_fall() {
+    assert_eq!(
+        first_rock_after(10),
+        first_rock_after(10),
+        "the same wait, the same rocks"
+    );
+    let places: Vec<f32> = [10, 11, 37, 90].map(first_rock_after).to_vec();
+    let apart = places
+        .iter()
+        .enumerate()
+        .all(|(i, a)| places[i + 1..].iter().all(|b| (a - b).abs() > 0.01));
+    assert!(apart, "every wait drops its own first rock: {places:?}");
 }
 
 #[test]

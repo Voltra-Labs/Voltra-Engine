@@ -5,7 +5,7 @@
 //! page cannot end the run. A repeating timer then drops a rock from a
 //! random place along the top, a little more often each time; rocks are
 //! kinematic sensors falling at their own speed. The first one the player
-//! begins touching ends the run: the player fades out on a tween, the score
+//! begins touching ends the run: the player dims to red on a tween, the score
 //! — seconds survived — stops, and Space or Enter starts another run that
 //! remembers the best.
 
@@ -24,6 +24,9 @@ use serde::{Deserialize, Serialize};
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
+
+/// What the player fades to once a rock has caught it.
+pub const HIT_COLOR: [f32; 4] = [1.0, 0.3, 0.3, 0.35];
 
 /// What the move actions steer, at `speed`, inside `arena` (half its width
 /// and height, from the middle).
@@ -96,9 +99,12 @@ pub struct Dodge {
     timer: Option<TimerId>,
     /// Rocks dropped so far, which quickens the next.
     dropped: u32,
-    /// A small random walk for where rocks fall: deterministic, so a test
-    /// sees the same run every time. Kept across a retry.
+    /// A small random walk for where rocks fall. Stirred by how long the
+    /// player waited before each run, so no two runs fall alike, yet a test
+    /// that waits the same frames sees the same rocks. Kept across a retry.
     seed: u32,
+    /// Frames this play has drawn so far: the stir for `seed`.
+    waited: u32,
     /// The player has asked the rocks to start.
     started: bool,
     /// The longest run this play, in seconds. Kept across a retry.
@@ -153,10 +159,11 @@ impl Game for Dodge {
                 .get::<Transform>(player)
                 .map_or(Vec2::ZERO, |t| t.translation);
             fx::hit_burst(tick.world, at);
+            // Dimmed and red, not gone: where the rock caught it stays seen.
             tick.tween(
                 player,
                 Property::SpriteColor,
-                Value::Color([1.0, 0.3, 0.3, 0.0]),
+                Value::Color(HIT_COLOR),
                 0.5,
                 Ease::EaseOut,
             );
@@ -176,8 +183,10 @@ impl Game for Dodge {
         let go = tick.input.action("jump").pressed() || tick.input.action("ui_accept").pressed();
         let moving = tick.input.action_axis("move_left", "move_right").abs() > 0.0
             || tick.input.action_axis("move_down", "move_up").abs() > 0.0;
+        self.waited = self.waited.wrapping_add(1);
         if run.over {
             if self.over_cooldown <= 0.0 && go {
+                self.seed = rocks::stir(self.seed, self.waited);
                 if let Some(timer) = self.timer.take() {
                     tick.timers.cancel(timer);
                 }
@@ -192,6 +201,7 @@ impl Game for Dodge {
         } else {
             if !self.started && (go || moving) {
                 self.started = true;
+                self.seed = rocks::stir(self.seed, self.waited);
                 rocks::drop(tick.world, fall, &mut self.seed, &mut self.dropped);
                 self.timer = Some(tick.timers.after(fall.every, None));
             }
