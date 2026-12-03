@@ -178,7 +178,12 @@ impl Game for Breakout {
             return;
         }
         let tilt = physics::paddle_tilt(tick, ball);
-        physics::keep_moving(tick.world, ball, settings.speed_with(standing, self.wall), tilt);
+        physics::keep_moving(
+            tick.world,
+            ball,
+            settings.speed_with(standing, self.wall),
+            tilt,
+        );
         let lost = tick
             .world
             .get::<Transform>(ball)
