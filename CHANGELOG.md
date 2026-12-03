@@ -99,6 +99,23 @@ stages land, for the 0.5 entry.
   carries `RECEIVES_SHADOWS` above the directional bits.
   `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
   `DrawList3D` the casters.
+- **Image-based light from an HDR sky** (stage 141): `Environment3D`'s
+  `background` gains `Panorama(path: Path(...))`, an equirectangular Radiance
+  `.hdr` drawn as the sky, and its `ambient` is an `Ambient3D` —
+  `Color((r, g, b))`, written as the bare tuple every older file has, or
+  `FromSky`, which lights by the background: a panorama's or gradient's
+  irradiance (nine SH coefficients) and reflections (a GGX-prefiltered
+  cube and a split-sum table), so metals reflect the sky. Read with the
+  first frame that names it and on hot reload; missing or unreadable, the
+  daylight gradient stands in, said once. `Environment3D` and
+  `Background3D` are no longer `Copy`; `Environment3D::ambient_light`
+  answers an `Option`. `default.render.ron` gains `radiance_size`
+  (256 natively, 128 on WebGL2 when left out). In `fanalor-render`,
+  `Lighting3D` gains `sky_light` and `Sky3D::Panorama`, `Scene3D`
+  `environment` (`Renderer::environment_map` makes one); group 0 gains
+  the cube, the BRDF table and their sampler, the light block the SH
+  (6 784 bytes). `fanalor-assets` gains `Panoramas`; `Gathered3D` gains
+  `sky_ambient`. The workspace `image` gains `hdr`.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
