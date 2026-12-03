@@ -124,8 +124,26 @@ pub enum Command {
         /// How many frames to hold it, clamped to 1 to 6000.
         frames: u32,
     },
-    /// The viewport as it was last drawn, as PNG bytes in base64.
+    /// The viewport as it was last drawn, as PNG bytes in base64 — the 2D
+    /// view, the 3D view or the game view, whichever is up.
     Screenshot,
+    /// Shows the 3D view and places its camera: the eye at `position`,
+    /// looking at `target`, in metres, projecting as `projection` —
+    /// `perspective` or `orthographic`; each kept when not given. Answers
+    /// the camera. The next frame draws it, so a `screenshot` after the
+    /// answer shows it.
+    #[serde(rename = "view_camera_3d")]
+    ViewCamera3D {
+        /// Where the eye goes, `[x, y, z]` metres.
+        #[serde(default)]
+        position: Option<[f32; 3]>,
+        /// What it looks at, `[x, y, z]` metres: the point it orbits.
+        #[serde(default)]
+        target: Option<[f32; 3]>,
+        /// `perspective` or `orthographic`.
+        #[serde(default)]
+        projection: Option<String>,
+    },
     /// The grid and snapping: sets what is given, answers all of it.
     Snap {
         /// Whether snapping is on.
