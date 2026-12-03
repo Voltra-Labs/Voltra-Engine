@@ -1,39 +1,125 @@
+// Level 2: gaps, a crate to push, three coins and the last goal.
 (
     version: 1,
     entities: [
         (
-            id: "019fe400-0000-7000-8000-000000000001",
+            id: "019fe410-0000-7000-8000-000000000001",
             components: {
-                "Name": "Ground",
-                "Transform": (translation:(0.0,-3.0),rotation:0.0,scale:(24.0,1.0)),
+                "Name": "Backdrop",
+                "Transform": (translation:(4.0,1.0),rotation:0.0,scale:(32.0,14.0)),
+                "Sprite": (color:(0.1,0.12,0.2,1.0),sort_order:-20,texture:None),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-000000000002",
+            components: {
+                "Name": "Ground 1",
+                "Transform": (translation:(-3.0,-3.0),rotation:0.0,scale:(10.0,1.0)),
                 "Sprite": (color:(0.32,0.28,0.4,1.0),sort_order:-1,texture:None),
                 "Collider": Box(half_extents:(0.5,0.5)),
             },
         ),
         (
-            id: "019fe400-0000-7000-8000-000000000002",
+            id: "019fe410-0000-7000-8000-000000000003",
             components: {
-                "Name": "Step",
-                "Transform": (translation:(4.0,-1.5),rotation:0.0,scale:(3.0,0.5)),
+                "Name": "Step 1",
+                "Transform": (translation:(4.0,-2.0),rotation:0.0,scale:(2.5,0.5)),
                 "Sprite": (color:(0.45,0.38,0.55,1.0),sort_order:-1,texture:None),
                 "Collider": Box(half_extents:(0.5,0.5)),
             },
         ),
         (
-            id: "019fe400-0000-7000-8000-000000000003",
+            id: "019fe410-0000-7000-8000-000000000004",
             components: {
-                "Name": "Ledge",
-                "Transform": (translation:(8.0,0.0),rotation:0.0,scale:(3.0,0.5)),
+                "Name": "Step 2",
+                "Transform": (translation:(7.5,-1.0),rotation:0.0,scale:(2.5,0.5)),
                 "Sprite": (color:(0.45,0.38,0.55,1.0),sort_order:-1,texture:None),
                 "Collider": Box(half_extents:(0.5,0.5)),
             },
         ),
         (
-            id: "019fe400-0000-7000-8000-000000000004",
+            id: "019fe410-0000-7000-8000-000000000005",
             components: {
-                "Name": "Sign",
-                "Transform": (translation:(0.0,0.5),rotation:0.0,scale:(1.0,1.0)),
+                "Name": "Landing",
+                "Transform": (translation:(11.5,-2.5),rotation:0.0,scale:(6.0,1.0)),
+                "Sprite": (color:(0.32,0.28,0.4,1.0),sort_order:-1,texture:None),
+                "Collider": Box(half_extents:(0.5,0.5)),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-000000000006",
+            components: {
+                "Name": "Crate",
+                "Transform": (translation:(1.2,-2.15),rotation:0.0,scale:(0.6,0.6)),
+                "Sprite": (color:(0.85,0.55,0.3,1.0),sort_order:1,texture:None),
+                "Collider": Box(half_extents:(0.5,0.5)),
+                "RigidBody": (body_type:Dynamic,velocity:(0.0,0.0),angular_velocity:0.0,inverse_mass:2.0,gravity_scale:1.0,linear_damping:0.0,angular_damping:0.0,lock_rotation:false,can_sleep:true,bullet:false),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-000000000007",
+            components: {
+                "Name": "Level 2",
+                "Transform": (translation:(-1.6,-1.15),rotation:0.0,scale:(1.0,1.0)),
                 "Text": (content:"Level 2",size:0.6,pixels_per_em:48,color:(0.8,0.75,1.0,1.0),align:Center,sort_order:5),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-000000000008",
+            components: {
+                "AudioSource": (clip:Some(Path("audio/coin.wav")),volume:1.0,pitch:1.0,looping:false,play_on_spawn:false,range:0.0,bus:"sfx"),
+                "Coin": (value:1),
+                "Collider": Circle(radius:0.5),
+                "Name": "Coin 1",
+                "Sensor": (),
+                "Sprite": (color:(1.0,1.0,1.0,1.0),sort_order:5,texture:Some(Path("sprites/coin.png")),atlas:Some(Path("sprites/coin.atlas.ron")),frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "SpriteAnimation": (frames:[0,1,2,3],fps:8.0,looping:true,playing:true),
+                "Transform": (translation:(4.0,-1.35),rotation:0.0,scale:(0.4,0.4)),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-000000000009",
+            components: {
+                "AudioSource": (clip:Some(Path("audio/coin.wav")),volume:1.0,pitch:1.0,looping:false,play_on_spawn:false,range:0.0,bus:"sfx"),
+                "Coin": (value:1),
+                "Collider": Circle(radius:0.5),
+                "Name": "Coin 2",
+                "Sensor": (),
+                "Sprite": (color:(1.0,1.0,1.0,1.0),sort_order:5,texture:Some(Path("sprites/coin.png")),atlas:Some(Path("sprites/coin.atlas.ron")),frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "SpriteAnimation": (frames:[0,1,2,3],fps:8.0,looping:true,playing:true),
+                "Transform": (translation:(7.5,-0.35),rotation:0.0,scale:(0.4,0.4)),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-00000000000a",
+            components: {
+                "AudioSource": (clip:Some(Path("audio/coin.wav")),volume:1.0,pitch:1.0,looping:false,play_on_spawn:false,range:0.0,bus:"sfx"),
+                "Coin": (value:1),
+                "Collider": Circle(radius:0.5),
+                "Name": "Coin 3",
+                "Sensor": (),
+                "Sprite": (color:(1.0,1.0,1.0,1.0),sort_order:5,texture:Some(Path("sprites/coin.png")),atlas:Some(Path("sprites/coin.atlas.ron")),frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "SpriteAnimation": (frames:[0,1,2,3],fps:8.0,looping:true,playing:true),
+                "Transform": (translation:(10.5,-1.55),rotation:0.0,scale:(0.4,0.4)),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-00000000000b",
+            components: {
+                "Name": "Finish",
+                "Transform": (translation:(12.15,-0.85),rotation:0.0,scale:(1.0,1.0)),
+                "Text": (content:"Finish!",size:0.5,pixels_per_em:48,color:(1.0,0.92,0.55,1.0),align:Center,sort_order:5),
+            },
+        ),
+        (
+            id: "019fe410-0000-7000-8000-00000000000c",
+            components: {
+                "Collider": Box(half_extents:(0.5,0.5)),
+                "Goal": (next:""),
+                "Name": "Goal",
+                "Sensor": (),
+                "Sprite": (color:(0.85,0.95,0.35,1.0),sort_order:4,texture:None),
+                "Transform": (translation:(13.5,-1.4),rotation:0.0,scale:(0.3,1.2)),
             },
         ),
     ],
