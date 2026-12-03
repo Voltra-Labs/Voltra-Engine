@@ -122,6 +122,7 @@ pub fn shot(
             cascades,
         },
         environment: None,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

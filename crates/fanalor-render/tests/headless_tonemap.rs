@@ -68,6 +68,7 @@ fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec
         time: 0.0,
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment: None,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);

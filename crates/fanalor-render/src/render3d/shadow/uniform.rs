@@ -27,7 +27,7 @@ pub struct ShadowGpu {
     /// Each cascade's bias along the normal, in metres, before the slope.
     normal_bias: [f32; MAX_CASCADES],
     /// x: the shadowed light's index ([`NO_SHADOW`] for none); y: how many
-    /// cascades.
+    /// cascades; z: 1 to tint by cascade (the editor's debug view).
     params: [u32; 4],
     /// x: where the fade starts and y where shadows end, in view depth;
     /// z: one texel in texture coordinates.
@@ -65,6 +65,13 @@ impl ShadowGpu {
             0.0,
         ];
         out
+    }
+
+    /// Itself telling the lit shader to tint each surface by the cascade
+    /// it reads when `tint`: red, green, blue, yellow, nearest first.
+    pub fn tinted(mut self, tint: bool) -> Self {
+        self.params[2] = u32::from(tint);
+        self
     }
 }
 

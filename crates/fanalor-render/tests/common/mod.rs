@@ -139,6 +139,7 @@ impl Gpu {
             time: 0.0,
             casters: fanalor_render::render3d::ShadowCasters3D::NONE,
             environment: None,
+            overlay: fanalor_render::render3d::Overlay3D::NONE,
         };
         self.renderer
             .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

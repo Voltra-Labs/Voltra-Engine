@@ -50,6 +50,15 @@ pub const SKY_3D: &str = concat!(
     include_str!("shaders/sky3d.wgsl")
 );
 
+/// The editor's ground grid, drawn in the 3D pass between the sky and the
+/// blended. See `render3d::grid`.
+pub const GRID_3D: &str = concat!(
+    include_str!("shaders/frame3d.wgsl"),
+    "
+",
+    include_str!("shaders/grid3d.wgsl")
+);
+
 /// A panorama prefiltered into a sky's specular cube, a face and a mip a
 /// pass. See `render3d::sky_light`.
 pub const SKY_PREFILTER_3D: &str = concat!(
