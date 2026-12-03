@@ -1,0 +1,9 @@
+// Image-based light from an HDR sky: scenes/sky3d.ron. What
+// crates/fanalor-player/web/test/sky3d.mjs builds for the web.
+(
+    version: 1,
+    name: "Fanalor Sky 3D",
+    scene: "scenes/sky3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)
