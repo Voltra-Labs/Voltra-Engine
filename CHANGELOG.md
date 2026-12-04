@@ -111,6 +111,18 @@ stages land, for the 0.5 entry.
   `fanalor-scene`, `lighting3d::gather_for` takes an optional camera and
   `Gathered3D::with_preview` adds the preview light; in `fanalor-core`,
   `UiFrame::show_view_3d` asks for the editor's view (`EditorView3D`).
+- **Picking and placing in the 3D view** (stage 146): a click selects
+  what is drawn under the pointer through a GPU ID pass (Ctrl toggles,
+  Shift adds), lights, cameras and sound sources have clickable icons, a
+  left drag draws a box that takes in what lies wholly inside it, a
+  prefab dropped from the browser lands on the surface under the pointer
+  (or the ground), and the selection is outlined. In `fanalor-render`,
+  `SurfacePass` gains `Id`, composed surface shaders `vs_id`, `fs_id` and
+  `fs_id_cutout` (`SURFACE_ENTRIES` is seven), and `Renderer` gains
+  `pick_3d`, `picked_3d` and `outline_3d` (`render3d::pick`); in
+  `fanalor-scene`, `DrawList3D` gains `entities`; in `fanalor-core`,
+  `EditorView3D` gains `pick` and `selection` (and is no longer `Copy`)
+  and `UiFrame` `take_picked_3d`.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
