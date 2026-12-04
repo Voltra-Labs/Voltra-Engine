@@ -10,4 +10,6 @@ repository.workspace = true
 [dependencies]
 fanalor-render.workspace = true
 image.workspace = true
+# glTF fixtures' `data:` buffers (`gltf.rs`).
+base64.workspace = true
 pollster.workspace = true
