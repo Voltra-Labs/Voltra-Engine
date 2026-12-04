@@ -11,7 +11,7 @@ use std::path::Path;
 use fanalor_assets::{Materials, Meshes, Textures};
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
-use fanalor_render::{wgpu, RenderTarget, Renderer};
+use fanalor_render::{wgpu, Renderer};
 use fanalor_scene::camera::FrameShots;
 use fanalor_scene::{DrawList3D, MeshInstance3D};
 
