@@ -120,7 +120,8 @@ fn units_switch(
     let mut picked = current;
     ui.horizontal(|ui| {
         ui.label("light units").on_hover_text(
-            "how 3D lights are shown and typed; no light's stored energy changes. Physical:              lux, lumens and candela, nits, and each camera's EV100 exposure",
+            "how 3D lights are shown and typed; no light's stored energy changes. Physical: lux, \
+             lumens and candela, nits, and each camera's EV100 exposure",
         );
         ui.selectable_value(&mut picked, LightUnits::Simple, "Simple");
         ui.selectable_value(&mut picked, LightUnits::Physical, "Physical");
@@ -128,12 +129,10 @@ fn units_switch(
     if picked == current {
         return None;
     }
-    let switched = crate::light_units::with_light_units(text, picked);
-    Some(
-        project_settings::write(SettingsFile::Render, assets, &switched).map(|path| {
-            *text = switched;
-            light_units.set(picked);
-            format!("light units {picked:?}: saved {}", path.display())
-        }),
-    )
+    Some(crate::light_units::switch(
+        text,
+        picked,
+        light_units,
+        assets,
+    ))
 }
