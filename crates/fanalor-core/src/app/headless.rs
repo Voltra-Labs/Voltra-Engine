@@ -245,6 +245,11 @@ impl Headless {
         &mut self.app.world
     }
 
+    /// The 3D simulation: what it touched, how many steps it ran.
+    pub fn physics_3d(&self) -> &fanalor_physics3d::PhysicsWorld3D {
+        self.app.physics_3d()
+    }
+
     /// The registry of components scene files can name.
     pub fn registry(&self) -> &ComponentRegistry {
         &self.app.registry

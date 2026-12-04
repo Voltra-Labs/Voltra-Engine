@@ -110,9 +110,16 @@ impl App {
             // nothing for it.
             if PhysicsWorld3D::has_bodies(&self.world) {
                 let _step = fanalor_profile::scope("step 3d");
-                let meshes = self.world3d.meshes();
+                // A big 3D world spreads its step over the engine's pool rather
+                // than starting threads of its own.
+                let big = self
+                    .world
+                    .components::<fanalor_scene::Collider3D>()
+                    .map_or(0, |all| all.len())
+                    >= fanalor_physics3d::broad::PARALLEL_COLLIDERS;
+                let (meshes, jobs) = self.world3d.physics_inputs(big);
                 self.physics_world_3d
-                    .step_once(&mut self.world, meshes, self.gravity_3d, step);
+                    .step_on(&mut self.world, meshes, self.gravity_3d, step, jobs);
             }
             // Where the lag-compensated colliders ended this step: the
             // server's tick, as its snapshot will say.

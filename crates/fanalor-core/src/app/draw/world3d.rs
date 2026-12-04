@@ -64,11 +64,21 @@ pub(in crate::app) struct World3D {
 }
 
 impl World3D {
-    /// Every mesh by handle, made the first time anything asks: the 3D
-    /// physics reads a mesh collider's triangles from the same store the
-    /// frame draws them from, headless included.
-    pub fn meshes(&mut self) -> &Meshes {
-        self.meshes.get_or_insert_with(Meshes::new)
+    /// What a 3D physics step reads from the frame's side: the meshes — a
+    /// mesh collider's triangles come from the store the frame draws from,
+    /// made now if nothing has asked yet, headless included — and, for a
+    /// step `big` enough to spread, the same pool the draw list is
+    /// culled across, made now if no frame has made it, so the engine keeps
+    /// one set of threads for 3D rather than one per subsystem.
+    pub fn physics_inputs(&mut self, big: bool) -> (&Meshes, Option<&JobPool>) {
+        if big {
+            self.jobs
+                .get_or_insert_with(JobPool::with_available_parallelism);
+        }
+        (
+            self.meshes.get_or_insert_with(Meshes::new),
+            self.jobs.as_ref().filter(|_| big),
+        )
     }
 
     /// Reads `default.render.ron` under `root` the first time a frame has a

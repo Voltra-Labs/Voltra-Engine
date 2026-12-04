@@ -45,6 +45,7 @@ fn a_2d_and_a_3d_body_both_fall_in_the_same_ticks() {
         (fell_2d - fell_3d).abs() < 1e-3,
         "the same ticks: {fell_2d} and {fell_3d}"
     );
+    assert_eq!(headless.physics_3d().steps(), 60, "one 3D step a tick");
 }
 
 #[test]
@@ -57,6 +58,7 @@ fn a_3d_collider_with_no_body_is_not_stepped() {
 
     headless.step(10, FRAME);
 
+    assert_eq!(headless.physics_3d().steps(), 0, "the 3D world ran");
     assert_eq!(
         headless.world().get::<Transform3D>(floor),
         Some(&Transform3D::default())
