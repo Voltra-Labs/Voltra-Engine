@@ -115,6 +115,10 @@ pub struct Editor {
     pub(crate) euler_hints: crate::euler_hint::EulerHints,
     /// The surface material file the inspector has open, if any.
     pub(crate) surface_doc: Option<crate::surface_doc::SurfaceDoc>,
+    /// The 3D view's camera and toggles; see [`crate::view3d`].
+    pub(crate) view3d: crate::view3d::Viewport3D,
+    /// Whether the viewport shows the 2D or the 3D view, and each scene's.
+    pub(crate) views: crate::view3d::dimension::ViewMemory,
 }
 
 impl Editor {

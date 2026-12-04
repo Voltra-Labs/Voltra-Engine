@@ -1,7 +1,8 @@
 //! Central panel: the rendered scene image.
 //!
 //! Layout only. What the pointer and keyboard do with it is
-//! [`crate::camera2d::ViewportCamera2D`]'s job.
+//! [`crate::camera2d::ViewportCamera2D`]'s job in the 2D view and
+//! [`crate::view3d`]'s in the 3D one.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
@@ -58,6 +59,16 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if !whole && !editor.view.show_game_camera(frame.world, frame.camera) {
                     no_camera(ui, &scene);
                 }
+                return;
+            }
+
+            // The 3D view: the editor's 3D camera over the 3D world, and none
+            // of the 2D tools below — picking, placing and gizmos in 3D are
+            // stages 146 and 147.
+            if editor.views.dimension() == crate::view3d::dimension::Dimension::D3 {
+                editor.gizmo.cancel_drag();
+                editor.marquee.cancel();
+                crate::view3d::show(editor, ui, frame, &scene);
                 return;
             }
 

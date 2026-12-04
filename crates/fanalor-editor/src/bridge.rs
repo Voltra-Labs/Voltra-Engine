@@ -6,7 +6,8 @@
 //! arrived is applied and answered: an edit only while editing, as one undo
 //! entry under an "AI: …" label, so a person's Ctrl+Z takes it back like
 //! their own; play, step and stop through the toolbar's own paths; a
-//! screenshot from the viewport as this frame drew it.
+//! screenshot from the viewport as this frame drew it; the 3D view's camera
+//! placed as a person would fly it.
 
 mod atlas;
 mod comforts;
@@ -16,6 +17,7 @@ mod read;
 mod search;
 mod tiles;
 mod unsaved;
+mod view3d;
 
 use base64::Engine;
 use fanalor_bridge::{Command, Pending};
@@ -54,6 +56,8 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // The documents a prefab is open over, the scene first; empty
             // outside prefab mode.
             "prefab_trail": editor.prefab_mode.trail().collect::<Vec<_>>(),
+            // Which view the viewport shows: "2D" or "3D".
+            "view": editor.views.dimension().label(),
         })),
         Command::Read => read::entities(frame.world, &editor.registry),
         Command::Snap { .. } | Command::Console { .. } | Command::Settings { .. } => {
@@ -236,6 +240,11 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             crate::netplay::configure(editor, settings)?;
             Ok(crate::netplay::status(editor, frame))
         }
+        Command::ViewCamera3D {
+            position,
+            target,
+            projection,
+        } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
         Command::Screenshot => {
             let shot = frame.capture_viewport();
             let png = shot.png_bytes().map_err(|e| e.to_string())?;

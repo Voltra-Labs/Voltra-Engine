@@ -18,6 +18,7 @@ use crate::paint::PaintTool;
 use crate::play::PlayState;
 use crate::tool::Tool;
 use crate::view::ViewMode;
+use crate::view3d::dimension::Dimension;
 
 /// Square transport buttons, in points.
 ///
@@ -92,7 +93,13 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // tools or the transport.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 views(editor, ui, frame);
-                not_shown_3d(ui, frame);
+                ui.separator();
+                dimensions(editor, ui, frame);
+                let three = editor.views.dimension() == Dimension::D3;
+                if three {
+                    preview(editor, ui);
+                }
+                not_shown(ui, frame, three);
             });
         });
         // A second row in prefab mode: where the author is, and the way
@@ -157,30 +164,65 @@ fn views(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     }
 }
 
-/// Says so when the scene holds 3D entities: the 2D view neither draws nor
-/// picks them, and a scene that looks empty should not be taken for one.
-fn not_shown_3d(ui: &mut Ui, frame: &UiFrame<'_>) {
+/// The 2D/3D switch, the view on screen pressed: which world the
+/// viewport's scene view shows, remembered for the scene. Reversed for the
+/// right-to-left layout, as [`views`] is.
+fn dimensions(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
+    for dimension in Dimension::ALL.into_iter().rev() {
+        let on = editor.views.dimension() == dimension;
+        let button = egui::Button::selectable(on, dimension.label());
+        if ui.add(button).on_hover_text(dimension.hint()).clicked() {
+            let assets = frame.textures.root().to_path_buf();
+            editor.views.set(dimension, editor.document.path(), &assets);
+        }
+    }
+}
+
+/// The 3D view's preview sun and sky, pressed while on.
+fn preview(editor: &mut Editor, ui: &mut Ui) {
+    let button = egui::Button::selectable(editor.view3d.preview, crate::icons::SUN)
+        .min_size(egui::Vec2::splat(BUTTON));
+    let hint = "Preview sun and sky — light a scene that has no light or environment of its \
+                own, in the editor only; never saved. Each turns off by itself when the scene \
+                brings its own";
+    if ui.add(button).on_hover_text(hint).clicked() {
+        editor.view3d.preview = !editor.view3d.preview;
+    }
+}
+
+/// Says so when the scene holds entities of the dimension the view does
+/// not show — the 2D view neither draws nor picks 3D ones, the 3D view 2D
+/// ones — so a scene that looks empty is not taken for one.
+fn not_shown(ui: &mut Ui, frame: &UiFrame<'_>, three: bool) {
     // One with both transforms (a file that broke the rule) is drawn by its
-    // 2D one, so it is not counted as hidden.
-    let count = frame
-        .world
-        .query::<fanalor_scene::Transform3D>()
-        .filter(|(entity, _)| {
-            frame
-                .world
-                .get::<fanalor_scene::Transform2D>(*entity)
-                .is_none()
-        })
-        .count();
+    // 2D one, so it is counted as 2D.
+    let world = &*frame.world;
+    let count = if three {
+        world.query::<fanalor_scene::Transform2D>().count()
+    } else {
+        world
+            .query::<fanalor_scene::Transform3D>()
+            .filter(|(entity, _)| world.get::<fanalor_scene::Transform2D>(*entity).is_none())
+            .count()
+    };
     if count == 0 {
         return;
     }
     let noun = if count == 1 { "entity" } else { "entities" };
-    ui.label(egui::RichText::new(format!("{count} 3D {noun} not shown")).weak())
-        .on_hover_text(
-            "the scene view is 2D: it draws and picks 2D entities only. Edit 3D ones \
-             in the hierarchy and the inspector; a 3D view is to come",
-        );
+    let (other, hint) = if three {
+        (
+            "2D",
+            "the 3D view draws 3D entities only: switch to 2D to see the 2D ones, or the \
+             Game view for the game's whole frame",
+        )
+    } else {
+        (
+            "3D",
+            "the 2D view draws and picks 2D entities only: switch to 3D to see the 3D ones",
+        )
+    };
+    ui.label(egui::RichText::new(format!("{count} {other} {noun} not shown")).weak())
+        .on_hover_text(hint);
 }
 
 /// One square transport button.

@@ -13,6 +13,7 @@ use crate::spawn;
 mod game_menu;
 mod snap_menu;
 mod spawn_items;
+mod view_menu;
 use crate::undo::SceneView;
 
 use crate::scene_dialogs::{self, Then};
@@ -173,6 +174,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 snap_menu::show(ui, &mut editor.snap);
             });
 
+            ui.menu_button("View", |ui| view_menu::show(editor, ui, frame));
             ui.menu_button("Physics", |ui| {
                 ui.checkbox(&mut editor.show_colliders, "Show colliders");
 
