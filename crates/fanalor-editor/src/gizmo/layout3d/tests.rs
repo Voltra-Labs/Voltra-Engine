@@ -1,3 +1,5 @@
+use super::super::handle::CENTRE_HALF;
+use super::super::handle3d::Handle3D;
 use fanalor_render::glam::Quat;
 
 use super::super::screen3d::tests::looking;
