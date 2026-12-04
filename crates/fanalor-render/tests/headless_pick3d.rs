@@ -1,7 +1,8 @@
 //! The editor's ID pass on a headless device: a pick names the front of
 //! two overlapping cubes and the point on its face, a masked quad is
 //! picked only where it is opaque, and the selection outline borders the
-//! selected mesh and nothing else.
+//! selected mesh and nothing else — in the rest of the selection's
+//! colour, and round a selected mesh hidden behind another.
 
 mod common;
 
@@ -28,7 +29,8 @@ fn pick(gpu: &mut Gpu, scene: &IdScene3D<'_>, pointer: Vec2) -> PickPixels {
         gpu.device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device answers");
-        if let Some(pixels) = gpu.renderer.picked_3d() {
+        if let Some(answer) = gpu.renderer.picked_3d() {
+            let pixels = answer.expect("the readback maps");
             assert_eq!(pixels.tag, 11);
             assert!(!gpu.renderer.pick_3d_busy());
             return pixels;
@@ -161,6 +163,151 @@ fn a_masked_quad_is_picked_only_where_it_is_opaque() {
     let cut_away = pick(&mut gpu, &scene, Vec2::new(40.0, 32.0));
     let (_, behind) = cut_away.nearest().expect("drawn");
     assert_eq!(behind.id, 2, "through the cut-out half, the cube behind");
+}
+
+/// `instances` of `mesh` drawn through `view` into `target`, read back.
+fn picture(
+    gpu: &mut Gpu,
+    target: &RenderTarget,
+    view: fanalor_render::render3d::View3D,
+    draw_list: &[MeshDraw3D<'_>],
+    instances: &[fanalor_render::render3d::Instance3D],
+) -> Vec<u8> {
+    let scene = fanalor_render::render3d::Scene3D {
+        view,
+        instances,
+        draws: draw_list,
+        clear: CLEAR,
+        lighting: fanalor_render::render3d::Lighting3D::DARK,
+        time: 0.0,
+        casters: fanalor_render::render3d::ShadowCasters3D::NONE,
+        environment: None,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
+    };
+    gpu.renderer.render_3d_into(
+        target,
+        &scene,
+        &fanalor_render::render3d::Look3D::NEUTRAL,
+        fanalor_render::Layer::EMPTY,
+    );
+    read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+}
+
+/// The colour at `(x, y)` of a `SIZE`² picture.
+fn at(pixels: &[u8], x: i32, y: i32) -> [u8; 4] {
+    let i = (y as usize * SIZE as usize + x as usize) * 4;
+    [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+}
+
+/// Whether some pixel within `width` of `(x, y)` is one `is`.
+fn near(pixels: &[u8], x: i32, y: i32, width: i32, is: fn([u8; 4]) -> bool) -> bool {
+    (-width..=width).any(|dy| {
+        (-width..=width).any(|dx| {
+            let (nx, ny) = (x + dx, y + dy);
+            (0..SIZE as i32).contains(&nx)
+                && (0..SIZE as i32).contains(&ny)
+                && is(at(pixels, nx, ny))
+        })
+    })
+}
+
+fn is_yellow(p: [u8; 4]) -> bool {
+    p[0] > 200 && p[1] > 200 && p[2] < 40
+}
+
+fn is_blue(p: [u8; 4]) -> bool {
+    p[2] > 200 && p[0] < 40 && p[1] < 40
+}
+
+#[test]
+fn the_outline_of_the_rest_of_the_selection_shows_through_what_hides_it() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let material = unlit(&mut gpu.renderer);
+    let view = looking_down_minus_z(60.0, None);
+    // Red, selected but not the primary, 6 m ahead; green, unselected,
+    // 3.5 m ahead and to the left, hiding the red cube's left part.
+    let instances = [
+        instance(Vec3::new(0.6, 0.0, -6.0), Quat::IDENTITY, 1.0, RED),
+        instance(Vec3::new(-0.3, 0.0, -3.5), Quat::IDENTITY, 1.0, GREEN),
+    ];
+    let format = gpu.renderer.context().format();
+    let target = RenderTarget::new(&gpu.device, "hidden", format, SIZE, SIZE, Filter::Linear);
+    // The selected cube alone: its whole silhouette, hidden part included.
+    let alone = picture(
+        &mut gpu,
+        &target,
+        view,
+        &draws(&mesh, &material, &[(0, 1)]),
+        &instances[..1],
+    );
+    let plain = picture(
+        &mut gpu,
+        &target,
+        view,
+        &draws(&mesh, &material, &[(0, 2)]),
+        &instances,
+    );
+    let hidden = (0..SIZE as i32)
+        .flat_map(|y| (0..SIZE as i32).map(move |x| (x, y)))
+        .filter(|&(x, y)| is_red(at(&alone, x, y)) && is_green(at(&plain, x, y)))
+        .count();
+    assert!(
+        hidden > 10,
+        "the green cube hides part of the red: {hidden}"
+    );
+    let width = 2;
+    gpu.renderer.outline_3d(
+        &target,
+        &IdScene3D {
+            view,
+            instances: &instances[..1],
+            ids: &[Outline3D::OTHER],
+            draws: &draws(&mesh, &material, &[(0, 1)]),
+            time: 0.0,
+        },
+        &Outline3D {
+            primary: [0.0, 0.0, 1.0, 1.0],
+            other: [1.0, 1.0, 0.0, 1.0],
+            width: width as f32,
+        },
+    );
+    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE);
+    let (mut edge, mut over_green) = (0, 0);
+    for y in 0..SIZE as i32 {
+        for x in 0..SIZE as i32 {
+            let after = at(&outlined, x, y);
+            assert!(!is_blue(after), "({x}, {y}): no primary was selected");
+            if !is_yellow(after) {
+                assert_eq!(
+                    at(&plain, x, y),
+                    after,
+                    "({x}, {y}) changed without being edge"
+                );
+                continue;
+            }
+            edge += 1;
+            assert!(
+                !is_red(at(&alone, x, y)),
+                "({x}, {y}): the edge is outside the silhouette"
+            );
+            assert!(
+                near(&alone, x, y, width, is_red),
+                "({x}, {y}) borders no part of the selected cube"
+            );
+            if is_green(at(&plain, x, y)) {
+                over_green += 1;
+            }
+        }
+    }
+    assert!(edge > 40, "the edge goes round the cube: {edge} pixels");
+    assert!(
+        over_green > 3,
+        "the edge of the hidden part is drawn over the cube hiding it: {over_green}"
+    );
 }
 
 #[test]

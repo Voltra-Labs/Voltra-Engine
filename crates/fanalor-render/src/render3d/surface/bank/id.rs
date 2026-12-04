@@ -10,10 +10,16 @@ use super::SurfaceBank;
 
 impl SurfaceBank {
     /// A bank of the ID pass's pipelines ([`SurfacePass::Id`]), drawing
-    /// ids and depth into [`PICK_FORMAT`](crate::render3d::PICK_FORMAT)
-    /// against `layouts`' shadow frame — a frame uniform alone, which is
-    /// all a cut-out's `surface()` may read beside its material.
-    pub fn id(device: &wgpu::Device, layouts: &SurfaceLayouts) -> Self {
+    /// ids and depth into `format` — the pick's
+    /// [`PICK_FORMAT`](crate::render3d::PICK_FORMAT) or the outline's
+    /// [`MASK_FORMAT`](crate::render3d::MASK_FORMAT) — against `layouts`'
+    /// shadow frame: a frame uniform alone, which is all a cut-out's
+    /// `surface()` may read beside its material.
+    pub fn id(
+        device: &wgpu::Device,
+        layouts: &SurfaceLayouts,
+        format: wgpu::TextureFormat,
+    ) -> Self {
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("surface-3d-id-layout"),
             bind_group_layouts: &[Some(&layouts.shadow_frame), Some(&layouts.material)],
@@ -22,7 +28,7 @@ impl SurfaceBank {
         Self {
             pass: SurfacePass::Id,
             layout,
-            format: crate::render3d::pick::PICK_FORMAT,
+            format,
             samples: 1,
             standard: SurfaceShader::standard(),
             modules: HashMap::new(),

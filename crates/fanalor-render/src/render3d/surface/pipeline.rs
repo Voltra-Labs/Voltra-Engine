@@ -3,7 +3,7 @@
 use super::key::{AlphaClass, SurfaceKey, SurfacePass, SurfaceVertex};
 use crate::render3d::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 use crate::render3d::instance::Instance3D;
-use crate::render3d::pick::{pick_id_layout, PICK_FORMAT};
+use crate::render3d::pick::pick_id_layout;
 use crate::render3d::shadow::{SHADOW_DEPTH_COMPARE, SHADOW_FORMAT};
 use crate::render3d::vertex::Vertex3D;
 use crate::render3d::winding::Winding;
@@ -37,7 +37,7 @@ pub(super) fn build(
     match key.pass {
         SurfacePass::Main => {}
         SurfacePass::Shadow => return build_shadow(device, layout, module, key),
-        SurfacePass::Id => return build_id(device, layout, module, key),
+        SurfacePass::Id => return build_id(device, layout, module, format, key),
     }
     let coverage = samples > 1;
     let (entry, blend, write) = match key.alpha {
@@ -150,7 +150,10 @@ fn build_shadow(
 }
 
 /// The ID pass's pipeline for `key`: the instance's id and the fragment's
-/// depth into [`PICK_FORMAT`], depth tested and written as the main pass
+/// depth into `format` — the pick's
+/// [`PICK_FORMAT`](crate::render3d::PICK_FORMAT) or the outline's
+/// [`MASK_FORMAT`](crate::render3d::MASK_FORMAT), which keeps the id
+/// alone — depth tested and written as the main pass
 /// is (reversed Z), one sample, the ids from a third vertex buffer
 /// ([`pick_id_layout`]). An opaque surface writes wherever it covers
 /// (`fs_id`); a masked or blended one runs `surface()` and writes only
@@ -160,6 +163,7 @@ fn build_id(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     module: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
     key: SurfaceKey,
 ) -> wgpu::RenderPipeline {
     let entry = match key.alpha {
@@ -185,7 +189,7 @@ fn build_id(
             entry_point: Some(entry),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format: PICK_FORMAT,
+                format,
                 blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],

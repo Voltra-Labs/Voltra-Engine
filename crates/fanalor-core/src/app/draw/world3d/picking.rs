@@ -111,10 +111,14 @@ impl Picker3D {
     /// The pick in flight, once it is back, answered against `world`.
     /// Never waits.
     pub fn collect(&mut self, renderer: &mut Renderer, world: &World) {
-        let Some(pixels) = renderer.picked_3d() else {
+        let Some(back) = renderer.picked_3d() else {
             return;
         };
         let Some(flight) = self.flight.take() else {
+            return;
+        };
+        // Lost: the flight is cleared so the next pick is drawn.
+        let Ok(pixels) = back else {
             return;
         };
         self.answer = Some(answer(

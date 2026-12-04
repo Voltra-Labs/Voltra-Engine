@@ -171,9 +171,11 @@ fn id_vertex(in: IdVertexOut) -> VertexOut {
 
 // What an ID pass's pixel holds: the id, and the fragment's depth's bits
 // (WebGL2 cannot copy a depth texture to a buffer, so the depth rides in
-// the colour).
-fn id_texel(in: IdVertexOut) -> vec2<u32> {
-    return vec2<u32>(in.id, bitcast<u32>(in.clip.z));
+// the colour). Four channels: the pick's target is `Rgba32Uint`, the only
+// unsigned format WebGL2 surely reads back; the outline's one-channel mask
+// keeps the first.
+fn id_texel(in: IdVertexOut) -> vec4<u32> {
+    return vec4<u32>(in.id, bitcast<u32>(in.clip.z), 0u, 0u);
 }
 
 // `v` made unit length, or `fallback` where it has none.

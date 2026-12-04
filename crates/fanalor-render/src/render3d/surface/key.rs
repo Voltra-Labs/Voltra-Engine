@@ -40,7 +40,9 @@ pub enum SurfacePass {
     /// surface with no fragment stage, a masked one cut out (`fs_cutout`).
     Shadow,
     /// The editor's ID pass (stage 146): each fragment's instance id and
-    /// depth into [`PICK_FORMAT`](crate::render3d::PICK_FORMAT), depth
+    /// depth into the bank's target — the pick's
+    /// [`PICK_FORMAT`](crate::render3d::PICK_FORMAT), or the outline's
+    /// [`MASK_FORMAT`](crate::render3d::MASK_FORMAT), the id alone — depth
     /// tested and written whatever the alpha class — an opaque surface
     /// whole (`fs_id`), a masked or blended one where it shows
     /// (`fs_id_cutout`) — so a click picks what is seen.

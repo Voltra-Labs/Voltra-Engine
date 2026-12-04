@@ -20,17 +20,29 @@ const MAPPED: u8 = 2;
 /// The map failed: the pick is lost, said once it is collected.
 const FAILED: u8 = 3;
 
-/// Bytes a texel: [`PICK_FORMAT`]'s two `u32`s.
-const TEXEL_BYTES: u32 = 8;
+/// Bytes a texel: [`PICK_FORMAT`]'s four `u32`s, the first two read.
+const TEXEL_BYTES: u32 = 16;
 
 /// A copy's rows are padded to 256 bytes.
 const ROW_BYTES: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
 
+/// A pick that will never come back: its readback would not map, or the
+/// device would not poll. What it was drawn round and tagged, so the
+/// caller can answer the click as landing on nothing instead of waiting
+/// for it for ever.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PickLost {
+    /// The window the pick was drawn round.
+    pub window: PickWindow,
+    /// What the caller tagged it with.
+    pub tag: u64,
+}
+
 /// Draws picks into a [`PICK_SIDE`]² target and reads them back — one in
-/// flight at a time. [`record`](Self::record) draws and copies it,
-/// [`submitted`](Self::submitted) asks for the map once the caller has
-/// submitted, and [`collect`](Self::collect), a frame or more later,
-/// answers it without waiting for the GPU.
+/// flight at a time. The renderer records one and asks for its map once
+/// it is submitted ([`Renderer::pick_3d`](crate::Renderer::pick_3d)), and
+/// [`collect`](Self::collect), a frame or more later, answers it without
+/// waiting for the GPU.
 ///
 /// The target is the size of the window whatever the view's size: the
 /// window's projection is cropped to it ([`PickWindow::crop`]), so a
@@ -67,12 +79,7 @@ impl PickPass3D {
             view_formats: &[],
         });
         let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("pick-3d-readback"),
-            size: u64::from(ROW_BYTES) * u64::from(PICK_SIDE),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+        let readback = readback_buffer(device);
         Self {
             buffers: IdBuffers::new(device, layouts, "pick-3d-frame"),
             target,
@@ -95,7 +102,7 @@ impl PickPass3D {
     /// `true`, then [`submitted`](Self::submitted) once `encoder` is.
     /// `false`, recording nothing, while a pick is in flight or when the
     /// scene's ids are not one an instance (said: a caller bug).
-    pub fn record(
+    pub(crate) fn record(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -173,7 +180,7 @@ impl PickPass3D {
     /// Asks for the recorded pick's readback to be mapped, now that the
     /// encoder [`record`](Self::record) wrote into is submitted. Nothing
     /// without one.
-    pub fn submitted(&mut self) {
+    pub(crate) fn submitted(&mut self) {
         if !std::mem::take(&mut self.unsubmitted) {
             return;
         }
@@ -189,46 +196,72 @@ impl PickPass3D {
     }
 
     /// The pick in flight, once its readback has mapped: its texels and
-    /// its tag. Polls the device without waiting; `None` while it is still
-    /// on its way, and when there is none.
-    pub fn collect(&mut self, device: &wgpu::Device) -> Option<PickPixels> {
+    /// its tag — or, when it will never come back, that it is lost (said
+    /// in the log). Polls the device without waiting; `None` while it is
+    /// still on its way, and when there is none.
+    ///
+    /// A lost pick frees the pass: its readback is made anew, so a map
+    /// still pending on the old one can never be mistaken for the next
+    /// pick's.
+    pub fn collect(&mut self, device: &wgpu::Device) -> Option<Result<PickPixels, PickLost>> {
         let (window, tag) = self.pending?;
         if self.unsubmitted {
             return None;
         }
         if self.state.load(Ordering::Acquire) == WAITING {
             if let Err(e) = device.poll(wgpu::PollType::Poll) {
-                log::warn!("polling for a 3D pick failed: {e}");
+                log::warn!("polling for a 3D pick failed ({e}); the click lands on nothing");
+                return Some(Err(self.lose(device, window, tag)));
             }
         }
         match self.state.load(Ordering::Acquire) {
             MAPPED => {}
             FAILED => {
-                log::warn!("a 3D pick's readback would not map; the click is lost");
-                self.state.store(FREE, Ordering::Release);
-                self.pending = None;
-                return None;
+                log::warn!("a 3D pick's readback would not map; the click lands on nothing");
+                return Some(Err(self.lose(device, window, tag)));
             }
             _ => return None,
         }
         let texels = match self.readback.get_mapped_range(..) {
             Ok(view) => read_texels(&view),
             Err(e) => {
-                log::warn!("a 3D pick's readback was not mapped ({e:?}); read as nothing");
-                Vec::new()
+                // Said to be mapped and not: never unmapped, made anew.
+                log::warn!(
+                    "a 3D pick's readback was not mapped ({e:?}); the click lands on nothing"
+                );
+                return Some(Err(self.lose(device, window, tag)));
             }
         };
         self.readback.unmap();
         self.state.store(FREE, Ordering::Release);
         self.pending = None;
-        let mut texels = texels;
-        pad(&mut texels);
-        Some(PickPixels {
+        Some(Ok(PickPixels {
             window,
             tag,
             texels,
-        })
+        }))
     }
+
+    /// The pick in flight given up: the pass freed, with a readback and
+    /// state of its own so the old map's callback, whenever it runs,
+    /// touches neither.
+    fn lose(&mut self, device: &wgpu::Device, window: PickWindow, tag: u64) -> PickLost {
+        self.readback = readback_buffer(device);
+        self.state = Arc::new(AtomicU8::new(FREE));
+        self.pending = None;
+        self.unsubmitted = false;
+        PickLost { window, tag }
+    }
+}
+
+/// The buffer a pick's texels are copied into and mapped from.
+fn readback_buffer(device: &wgpu::Device) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("pick-3d-readback"),
+        size: u64::from(ROW_BYTES) * u64::from(PICK_SIDE),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    })
 }
 
 /// The window's texels out of the padded rows of `bytes`.
@@ -239,8 +272,8 @@ fn read_texels(bytes: &[u8]) -> Vec<PickTexel> {
         let row = bytes
             .get(start..start + (PICK_SIDE * TEXEL_BYTES) as usize)
             .unwrap_or(&[]);
-        for texel in row.as_chunks::<8>().0 {
-            let [i0, i1, i2, i3, d0, d1, d2, d3] = *texel;
+        for texel in row.as_chunks::<16>().0 {
+            let [i0, i1, i2, i3, d0, d1, d2, d3, ..] = *texel;
             texels.push(PickTexel {
                 id: u32::from_le_bytes([i0, i1, i2, i3]),
                 depth: f32::from_bits(u32::from_le_bytes([d0, d1, d2, d3])),

@@ -4,7 +4,7 @@
 
 use super::ids::IdBuffers;
 use super::scene::IdScene3D;
-use super::PICK_FORMAT;
+use super::MASK_FORMAT;
 use crate::render3d::depth::{DepthTarget, DEPTH_CLEAR};
 use crate::render3d::surface::{SurfaceBank, SurfaceLayouts};
 
@@ -244,7 +244,7 @@ impl OutlinePass3D {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: PICK_FORMAT,
+            format: MASK_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });

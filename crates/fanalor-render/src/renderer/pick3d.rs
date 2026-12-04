@@ -3,15 +3,19 @@
 
 use super::Renderer;
 use crate::render3d::surface::SurfaceBank;
-use crate::render3d::{IdScene3D, Outline3D, OutlinePass3D, PickPass3D, PickPixels, PickWindow};
+use crate::render3d::{
+    IdScene3D, Outline3D, OutlinePass3D, PickLost, PickPass3D, PickPixels, PickWindow, MASK_FORMAT,
+    PICK_FORMAT,
+};
 use crate::target::RenderTarget;
 
 /// What the renderer keeps for the ID passes, each made with its first
-/// use: the bank of ID pipelines both draw through, the pick and the
-/// outline.
+/// use: the banks of ID pipelines they draw through — one a target
+/// format, the pick's and the outline mask's — the pick and the outline.
 #[derive(Debug, Default)]
 pub(super) struct Pick3D {
-    bank: Option<SurfaceBank>,
+    pick_bank: Option<SurfaceBank>,
+    mask_bank: Option<SurfaceBank>,
     pick: Option<PickPass3D>,
     outline: Option<OutlinePass3D>,
 }
@@ -31,8 +35,8 @@ impl Renderer {
         let layouts = self.surface_layouts().clone();
         let state = &mut self.pick3d;
         let bank = state
-            .bank
-            .get_or_insert_with(|| SurfaceBank::id(&device, &layouts));
+            .pick_bank
+            .get_or_insert_with(|| SurfaceBank::id(&device, &layouts, PICK_FORMAT));
         let pick = state
             .pick
             .get_or_insert_with(|| PickPass3D::new(&device, &layouts));
@@ -49,10 +53,11 @@ impl Renderer {
         true
     }
 
-    /// The pick [`pick_3d`](Self::pick_3d) drew, once it has come back;
-    /// never waits for the GPU. `None` while it is on its way and when
-    /// none was asked for.
-    pub fn picked_3d(&mut self) -> Option<PickPixels> {
+    /// The pick [`pick_3d`](Self::pick_3d) drew, once it has come back —
+    /// or [`PickLost`] when it never will, which frees the pick for the
+    /// next; never waits for the GPU. `None` while it is on its way and
+    /// when none was asked for.
+    pub fn picked_3d(&mut self) -> Option<Result<PickPixels, PickLost>> {
         let device = self.ctx.device().clone();
         self.pick3d.pick.as_mut()?.collect(&device)
     }
@@ -87,8 +92,8 @@ impl Renderer {
             state.outline = None;
         }
         let bank = state
-            .bank
-            .get_or_insert_with(|| SurfaceBank::id(&device, &layouts));
+            .mask_bank
+            .get_or_insert_with(|| SurfaceBank::id(&device, &layouts, MASK_FORMAT));
         let pass = state
             .outline
             .get_or_insert_with(|| OutlinePass3D::new(&device, &layouts, output.format()));

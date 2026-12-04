@@ -19,8 +19,11 @@ pub const PICK_SIDE: u32 = 2 * PICK_RADIUS + 1;
 /// `size` pixels: what the pick pass draws, through [`crop`](Self::crop),
 /// into a target of its own size. The square may reach past the view's
 /// edge; those pixels are read as nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PickWindow {
+    /// The pointer, in pixels from the view's top left: where its ray
+    /// runs through, not floored to a pixel.
+    pub pointer: Vec2,
     /// The pointer's pixel, from the view's top left.
     pub pixel: UVec2,
     /// The view's size in pixels.
@@ -42,7 +45,11 @@ impl PickWindow {
         if pixel.x >= size.x || pixel.y >= size.y {
             return None;
         }
-        Some(Self { pixel, size })
+        Some(Self {
+            pointer,
+            pixel,
+            size,
+        })
     }
 
     /// The centre of the view's pixel `pixel` (from its top left; may be
@@ -53,6 +60,16 @@ impl PickWindow {
         Vec2::new(
             2.0 * (pixel.x + 0.5) / size.x - 1.0,
             1.0 - 2.0 * (pixel.y + 0.5) / size.y,
+        )
+    }
+
+    /// The exact pointer in normalised device coordinates: where a ray
+    /// through what was clicked runs, not its pixel's centre.
+    pub fn pointer_ndc(&self) -> Vec2 {
+        let size = self.size.as_vec2();
+        Vec2::new(
+            2.0 * self.pointer.x / size.x - 1.0,
+            1.0 - 2.0 * self.pointer.y / size.y,
         )
     }
 

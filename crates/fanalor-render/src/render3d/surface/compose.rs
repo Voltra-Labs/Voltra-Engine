@@ -108,7 +108,7 @@ fn fs_cutout(vertex: VertexOut, @builtin(front_facing) front: bool) {
 
 // The editor's ID pass: an opaque surface's id and depth, whole.
 @fragment
-fn fs_id(vertex: IdVertexOut) -> @location(0) vec2<u32> {
+fn fs_id(vertex: IdVertexOut) -> @location(0) vec4<u32> {
     return id_texel(vertex);
 }
 
@@ -116,7 +116,7 @@ fn fs_id(vertex: IdVertexOut) -> @location(0) vec2<u32> {
 // mask above its cutoff, a blend above `ID_ALPHA_FLOOR` — so a click
 // through a leaf's cut-out or a glass's clear part picks what is behind.
 @fragment
-fn fs_id_cutout(vertex: IdVertexOut, @builtin(front_facing) front: bool) -> @location(0) vec2<u32> {
+fn fs_id_cutout(vertex: IdVertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<u32> {
     let in = surface_input(id_vertex(vertex), front);
     let s = surface(in);
     if s.alpha < max(surface_cutoff(), ID_ALPHA_FLOOR) {

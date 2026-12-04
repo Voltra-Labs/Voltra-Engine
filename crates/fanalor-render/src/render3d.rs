@@ -51,8 +51,8 @@ pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
 pub use pass::Pass3D;
 pub use pick::{
-    unproject, IdScene3D, Outline3D, OutlinePass3D, PickPass3D, PickPixels, PickTexel, PickWindow,
-    PICK_FORMAT, PICK_NONE,
+    unproject, IdScene3D, Outline3D, OutlinePass3D, PickLost, PickPass3D, PickPixels, PickTexel,
+    PickWindow, MASK_FORMAT, PICK_FORMAT, PICK_NONE,
 };
 pub use scene::{Look3D, MeshDraw3D, Overlay3D, Scene3D};
 pub use shadow::{
