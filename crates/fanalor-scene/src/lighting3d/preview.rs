@@ -9,7 +9,13 @@
 //! so no save, snapshot, undo entry or bridge read can ever see it.
 //! Each half turns off by itself when the scene brings its own: the sun
 //! when the world holds any 3D light, the sky when it holds an
-//! [`Environment3D`].
+//! [`Environment3D`] the view would draw.
+//!
+//! An environment on a `Camera3D` is that camera's, not the scene's: the
+//! editor's view, through no camera, is not given it (`gather_for` with no
+//! camera skips it), so it does not turn the preview sky off either —
+//! Godot's editor viewport likewise keeps its preview environment beside a
+//! camera's own environment and gives way only to a `WorldEnvironment`.
 
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec3;
@@ -17,7 +23,7 @@ use fanalor_render::render3d::{DirectionalLight, ShadowSettings3D};
 
 use super::Gathered3D;
 use crate::environment3d::{Background3D, Environment3D};
-use crate::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use crate::{Camera3D, DirectionalLight3D, PointLight3D, SpotLight3D};
 
 /// The way the preview sun's light travels: down at some 55°, from behind
 /// the right shoulder of a view from the front-right — Godot's preview
@@ -50,13 +56,17 @@ impl Preview3D {
 
     /// What `world` gets when the author `wants` the preview: the sun
     /// unless the world holds any 3D light, the sky unless it holds an
-    /// [`Environment3D`]. Off when not wanted.
+    /// [`Environment3D`] on an entity that is not a camera — the rule
+    /// [`gather_for`](super::gather_for) with no camera follows, so the
+    /// view is never left with neither sky. Off when not wanted.
     pub fn for_world(world: &World, wants: bool) -> Self {
         let has = |any: Option<usize>| any.is_some_and(|n| n > 0);
         let lit = has(world.components::<DirectionalLight3D>().map(|c| c.len()))
             || has(world.components::<PointLight3D>().map(|c| c.len()))
             || has(world.components::<SpotLight3D>().map(|c| c.len()));
-        let environment = has(world.components::<Environment3D>().map(|c| c.len()));
+        let environment = world
+            .query::<Environment3D>()
+            .any(|(e, _)| world.get::<Camera3D>(e).is_none());
         Self {
             sun: wants && !lit,
             sky: wants && !environment,
@@ -135,7 +145,13 @@ mod tests {
         );
         let env = world.spawn();
         world.insert(env, SceneId::new());
+        world.insert(env, Camera3D::default());
         world.insert(env, Environment3D::default());
+        assert!(
+            Preview3D::for_world(&world, true).sky,
+            "a camera's environment is not the editor view's"
+        );
+        world.remove::<Camera3D>(env);
         assert_eq!(Preview3D::for_world(&world, true), Preview3D::OFF);
         world.despawn(lamp);
         let sun = world.spawn();
