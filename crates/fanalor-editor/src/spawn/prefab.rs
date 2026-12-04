@@ -59,7 +59,7 @@ pub(crate) fn model(
         return (Vec::new(), None);
     }
     let at = Transform3D::default();
-    match prefab::spawn(frame.world, registry, frame.prefabs.get(handle), &at) {
+    match prefab::spawn(frame.world, registry, frame.prefabs.get(handle), at) {
         Ok(instance) => {
             frame.resolve_assets_of(&instance.entities);
             let root = instance.root();

@@ -151,8 +151,7 @@ fn spawned(root: &Scratch) -> (Prefabs, World, Entity) {
     let mut world = World::new();
     let handle = prefabs.load(&model_path());
     let at = Transform3D::default();
-    let instance =
-        prefab::spawn(&mut world, &registry(), prefabs.get(handle), &at).expect("spawns");
+    let instance = prefab::spawn(&mut world, &registry(), prefabs.get(handle), at).expect("spawns");
     let model = instance.root().expect("one root");
     (prefabs, world, model)
 }
