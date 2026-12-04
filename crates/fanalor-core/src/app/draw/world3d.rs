@@ -250,13 +250,16 @@ impl World3D {
             })
             .collect();
         let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
+        // Drawn only by a shot clearing to it (`clear`'s rule).
+        let shows = matches!(shot.camera.clear, fanalor_scene::CameraClear::Background)
+            && picture != Picture3D::Overlay;
         let resolved = self.skies.resolve(
             renderer,
             &gathered.background,
-            gathered.sky_ambient.is_some(),
+            (gathered.sky_ambient.is_some(), shows),
             self.settings.unwrap_or_default().radiance_size,
         );
-        let environment = resolved.key.and_then(|key| self.skies.map(key));
+        let environment = resolved.key.as_ref().and_then(|key| self.skies.map(key));
         let (clear, sky) = clear(
             shot.camera.clear,
             picture == Picture3D::Overlay,

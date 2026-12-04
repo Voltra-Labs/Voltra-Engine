@@ -1,13 +1,14 @@
 //! What a sky's environment map is made from, as the map cache keys it.
 
-use fanalor_assets::Handle;
-use fanalor_render::render3d::{Panorama, SkyGradient};
+use fanalor_assets::AssetPath;
+use fanalor_render::render3d::SkyGradient;
 
 /// What a map was made from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum SkyKey {
-    /// A panorama file, by its handle.
-    Panorama(Handle<Panorama>),
+    /// A panorama file, by its path: the store's handle for it changes
+    /// when it lets the pixels go, while the map made from them is kept.
+    Panorama(AssetPath),
     /// A gradient that lights, by its colours' bits.
     Gradient([u32; 9]),
 }
