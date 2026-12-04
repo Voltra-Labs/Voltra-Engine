@@ -19,6 +19,7 @@ mod keyframes;
 mod lag;
 mod lights3d;
 mod physics;
+mod physics3d;
 mod prefab;
 mod scene;
 mod shadows3d;
@@ -92,6 +93,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
     benches.extend(physics::benches());
+    benches.extend(physics3d::benches());
     benches.extend(ui::benches());
     benches.extend(text::benches());
     benches.extend(scene::benches());
