@@ -6,7 +6,7 @@ use crate::bloom::BloomPass;
 use crate::context::GpuContext;
 use crate::graph::{RenderGraph, Slot, TexturePool};
 use crate::lights::{LightPass, Lighting};
-use crate::post::{Grade, PostPass, PostSettings};
+use crate::post::{Exposed, Grade, PostPass, PostSettings};
 
 /// The passes the frame's graph is built from, and what lights it.
 pub(super) struct Chain<'a> {
@@ -23,6 +23,9 @@ pub(super) struct Chain<'a> {
     /// How the grade treats the picture: a 2D picture, a 2D overlay or a 3D
     /// picture through its tone curve.
     pub mode: Grade,
+    /// How a 3D picture is exposed before its curve; [`Exposed::SIMPLE`]
+    /// for a 2D one, which ignores it.
+    pub exposure: Exposed<'a>,
 }
 
 /// The frame's render graph: the scene lit when the frame is, bloom over
@@ -43,7 +46,7 @@ pub(super) fn record_post(
     post: &PostSettings,
 ) {
     let (device, queue) = (ctx.device(), ctx.queue());
-    let (grade, mode) = (chain.grade, chain.mode);
+    let (grade, mode, exposure) = (chain.grade, chain.mode, chain.exposure);
     let mut graph = RenderGraph::new();
     graph.time_with(timer);
     let drawn = graph.import(scene);
@@ -79,6 +82,7 @@ pub(super) fn record_post(
             post,
             aspect,
             mode,
+            exposure,
         );
     });
     if let Err(e) = graph.run(device, encoder, transients) {

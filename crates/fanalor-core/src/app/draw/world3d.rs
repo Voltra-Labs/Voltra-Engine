@@ -21,6 +21,7 @@ mod clear;
 mod from_sky;
 mod lights;
 mod previews;
+mod readout;
 mod shadows;
 mod shot;
 mod skies;
@@ -30,6 +31,7 @@ mod surfaces;
 
 pub(in crate::app) use clear::Picture3D;
 pub(in crate::app) use previews::SurfacePreviews;
+pub use readout::ExposureReadout;
 use skies::Skies;
 pub(in crate::app) use sources::{shader_seconds, Sources3D};
 use surfaces::Surfaces;
@@ -66,6 +68,14 @@ pub(in crate::app) struct World3D {
     /// Whether the editor's game view asked, during the last layout, to
     /// show the game's whole frame.
     pub game_view: bool,
+    /// How long the last frame advanced, in seconds: how far an automatic
+    /// exposure adapts when it is drawn.
+    pub frame_seconds: f32,
+    /// The cameras whose exposure problem was said, and which.
+    exposure_warned: HashSet<(Entity, &'static str)>,
+    /// The screen camera last drawn: its entity and its exposure, for a
+    /// readout.
+    pub last_exposed: Option<(Entity, fanalor_render::render3d::Exposure3D)>,
 }
 
 impl World3D {
@@ -78,6 +88,7 @@ impl World3D {
             .settings
             .get_or_insert_with(|| render_settings::read(root));
         renderer.set_msaa(settings.msaa);
+        renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
     }
 
@@ -163,4 +174,10 @@ impl World3D {
             }
         }
     }
+}
+
+/// The eye an automatic exposure adapts for `camera`: its index and
+/// generation, so a respawned camera starts over.
+pub(in crate::app) fn eye_of(camera: Entity) -> u64 {
+    u64::from(camera.generation()) << 32 | u64::from(camera.index())
 }

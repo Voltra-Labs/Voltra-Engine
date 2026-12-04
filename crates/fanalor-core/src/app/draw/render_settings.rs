@@ -7,7 +7,8 @@ use std::path::Path;
 /// root:
 ///
 /// ```ron
-/// (version: 1, msaa: 4, shadow_resolution: 2048, radiance_size: Some(256))
+/// (version: 1, msaa: 4, shadow_resolution: 2048, radiance_size: Some(256),
+///  light_units: Physical)
 /// ```
 ///
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
@@ -15,8 +16,9 @@ use std::path::Path;
 /// once a frame draws a 3D camera: a 2D game never opens it.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
-/// The format version this build reads. `shadow_resolution` (stage 140)
-/// and `radiance_size` (stage 141) came with defaults, so a file written
+/// The format version this build reads. `shadow_resolution` (stage 140),
+/// `radiance_size` (stage 141) and `light_units` (stage 142) came with
+/// defaults, so a file written
 /// before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
@@ -42,6 +44,10 @@ pub struct RenderSettings {
     /// for its reflections; `None`, the default, is the renderer's — 256
     /// natively, 128 on WebGL2.
     pub radiance_size: Option<u32>,
+    /// How 3D lights are shown and typed, and whether a camera's exposure
+    /// is read: `Simple`, the default, or `Physical`. Never what a light
+    /// stores.
+    pub light_units: fanalor_scene::LightUnits,
 }
 
 impl Default for RenderSettings {
@@ -50,6 +56,7 @@ impl Default for RenderSettings {
             msaa: fanalor_render::render3d::Hdr3D::DEFAULT_SAMPLES,
             shadow_resolution: 2048,
             radiance_size: None,
+            light_units: fanalor_scene::LightUnits::Simple,
         }
     }
 }
@@ -64,6 +71,8 @@ struct RenderFile {
     shadow_resolution: u32,
     #[serde(default)]
     radiance_size: Option<u32>,
+    #[serde(default)]
+    light_units: fanalor_scene::LightUnits,
 }
 
 fn default_msaa() -> u32 {
@@ -115,6 +124,7 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
         msaa: file.msaa,
         shadow_resolution: shadows,
         radiance_size: file.radiance_size,
+        light_units: file.light_units,
     })
 }
 
@@ -168,6 +178,13 @@ mod tests {
             })
         );
         assert_eq!(
+            parse_render_settings("(version: 1, light_units: Physical)"),
+            Ok(RenderSettings {
+                light_units: fanalor_scene::LightUnits::Physical,
+                ..RenderSettings::default()
+            })
+        );
+        assert_eq!(
             parse_render_settings("(version: 1)"),
             Ok(RenderSettings::default())
         );
@@ -203,6 +220,10 @@ mod tests {
                 "radiance_size 100",
             ),
             ("(version: 1, radiance_size: Some(16))", "radiance_size 16"),
+            (
+                "(version: 1, light_units: Lux)",
+                "not a render settings file",
+            ),
             (
                 "(version: 1, radiance_size: Some(4096))",
                 "radiance_size 4096",

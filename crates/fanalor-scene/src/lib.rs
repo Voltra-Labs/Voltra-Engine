@@ -33,6 +33,7 @@ pub mod keyframes;
 pub mod lag_compensated;
 pub mod light;
 mod light3d;
+pub mod light_units;
 pub mod lighting3d;
 pub mod line2d;
 pub mod locale;
@@ -100,6 +101,7 @@ pub use joint::{
 pub use keyframes::{AnimationClip, AnimationClips, AnimationPlayer};
 pub use lag_compensated::LagCompensated;
 pub use light::{LightCone, LightShadows, PointLight2D};
+pub use light_units::{LightUnits, Photometric};
 pub use line2d::{Line2D, LineCap, LineJoint, LineTexture};
 pub use locale::Locale;
 pub use material::PhysicsMaterial;

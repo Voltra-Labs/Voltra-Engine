@@ -24,9 +24,9 @@ pub use app::draw::render_settings::{
 };
 pub use app::headless::{Headless, HeadlessError, Screenshot, ScreenshotError};
 pub use app::{
-    parse_bus_layout, parse_sorting_layers, App, LoadStats, Net, SceneChangeStatus, SceneLoad,
-    StreamingStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT, DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET,
-    DEFAULT_SORTING_LAYERS, NET_COUNTERS,
+    parse_bus_layout, parse_sorting_layers, App, ExposureReadout, LoadStats, Net,
+    SceneChangeStatus, SceneLoad, StreamingStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT,
+    DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET, DEFAULT_SORTING_LAYERS, NET_COUNTERS,
 };
 pub use game::Game;
 pub use input::{

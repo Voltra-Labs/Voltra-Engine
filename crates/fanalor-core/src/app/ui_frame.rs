@@ -108,6 +108,9 @@ pub struct UiFrame<'a> {
     /// Set by [`show_game_frame`](Self::show_game_frame): the next frame
     /// draws the viewport as the game draws its window.
     pub(super) game_frame: &'a mut bool,
+    /// The exposure the game's screen camera was last drawn at, while the
+    /// game view draws the game's frame.
+    pub(super) exposure_3d: Option<crate::ExposureReadout>,
     /// Loaded textures as egui knows them, for a panel that draws one.
     pub(super) thumbnails: &'a HashMap<Handle<Texture>, TextureId>,
     /// The scene as this frame drew it, graded: what `capture_viewport`
@@ -232,6 +235,13 @@ impl<'a> UiFrame<'a> {
         fanalor_scene::camera::shots_3d(self.world)
             .iter()
             .any(|s| s.target.is_none())
+    }
+
+    /// The exposure the game's 3D screen camera was last drawn at, while the
+    /// game view shows the game's frame ([`show_game_frame`](Self::show_game_frame));
+    /// `None` otherwise. For a readout over the view.
+    pub fn exposure_3d(&self) -> Option<crate::ExposureReadout> {
+        self.exposure_3d
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.

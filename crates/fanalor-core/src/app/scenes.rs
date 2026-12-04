@@ -198,6 +198,10 @@ impl App {
         // touches the new scene never had.
         self.physics_world.reset();
         self.pending_physics.clear();
+        // A camera's eye adapted to the old scene; the new one starts over.
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.reset_exposure();
+        }
         self.scenes.loaded.clear();
     }
 

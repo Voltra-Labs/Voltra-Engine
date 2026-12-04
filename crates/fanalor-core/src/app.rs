@@ -74,6 +74,7 @@ use crate::time::Clock;
 use crate::ui::{EguiLayer, TextureId};
 use crate::window::WindowConfig;
 pub use bus_layout::{parse_bus_layout, DEFAULT_BUS_LAYOUT};
+pub use draw::world3d::ExposureReadout;
 pub use input_map::DEFAULT_INPUT_MAP;
 pub use loading::{LoadStats, SceneChangeStatus, StreamingStats, DEFAULT_LOAD_BUDGET};
 pub use net_counters::NET_COUNTERS;

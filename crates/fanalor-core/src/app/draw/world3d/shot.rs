@@ -10,7 +10,7 @@ use fanalor_scene::draw3d::PARALLEL_FROM;
 use fanalor_scene::MeshInstance3D;
 
 use super::clear::{clear, Picture3D};
-use super::{from_sky, shadows, Sources3D, World3D};
+use super::{eye_of, from_sky, shadows, Sources3D, World3D};
 use fanalor_assets::Meshes;
 
 impl World3D {
@@ -138,7 +138,19 @@ impl World3D {
             },
             environment,
         };
-        let look = shot.camera.look();
+        let units = self.settings.unwrap_or_default().light_units;
+        let mut look = shot.camera.look(units);
+        look.eye = eye_of(camera);
+        if units == fanalor_scene::LightUnits::Physical {
+            if let Some(problem) = shot.camera.exposure.problem() {
+                if self.exposure_warned.insert((camera, problem)) {
+                    log::warn!("the Camera3D on {camera:?}: {problem}");
+                }
+            }
+        }
+        if picture != Picture3D::Texture {
+            self.last_exposed = Some((camera, look.exposure));
+        }
         match (output, picture) {
             (Some(target), Picture3D::Texture) => renderer.render_3d_texture(target, &scene, &look),
             (Some(target), _) => renderer.render_3d_into(target, &scene, &look, ui),

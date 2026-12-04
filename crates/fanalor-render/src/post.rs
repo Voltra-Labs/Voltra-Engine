@@ -10,9 +10,11 @@ use wgpu::util::DeviceExt;
 use crate::bloom::BloomSettings;
 use crate::shader;
 
+mod exposed;
 mod grade;
 mod uniform;
 
+pub use exposed::Exposed;
 pub use grade::{Grade, PictureAlpha};
 use uniform::PostUniform;
 
@@ -62,6 +64,9 @@ pub struct PostPass {
     sampler: wgpu::Sampler,
     /// Bound in the glow's place when there is none: black adds nothing.
     no_bloom: wgpu::TextureView,
+    /// Bound in an adapted exposure's place when the exposure is fixed or
+    /// the picture is 2D: never read.
+    no_exposure: wgpu::TextureView,
 }
 
 impl PostPass {
@@ -107,6 +112,16 @@ impl PostPass {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -128,23 +143,29 @@ impl PostPass {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let no_bloom = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("post-no-bloom"),
-                size: wgpu::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                // Zeroed by wgpu on creation: black.
-                format: crate::bloom::BLOOM_FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let placeholder = |label| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d {
+                        width: 1,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    // Zeroed by wgpu on creation: black.
+                    format: crate::bloom::BLOOM_FORMAT,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        };
+        let (no_bloom, no_exposure) = (
+            placeholder("post-no-bloom"),
+            placeholder("post-no-exposure"),
+        );
         Self {
             pipeline,
             variants: grade::Variants::new(pipeline_layout, format),
@@ -152,6 +173,7 @@ impl PostPass {
             uniform,
             sampler,
             no_bloom,
+            no_exposure,
         }
     }
 
@@ -179,12 +201,14 @@ impl PostPass {
             settings,
             aspect,
             Grade::Picture,
+            Exposed::SIMPLE,
         );
     }
 
     /// [`record`](Self::record), graded as `grade` says: a 2D picture, a
     /// 2D overlay (unpremultiplied, graded, premultiplied again) or a 3D
-    /// picture through its tone curve.
+    /// picture through its tone curve, exposed as `exposure` says (a 2D
+    /// picture ignores it).
     #[allow(clippy::too_many_arguments)]
     pub fn record_as(
         &self,
@@ -197,6 +221,7 @@ impl PostPass {
         settings: &PostSettings,
         aspect: f32,
         grade: Grade,
+        exposure: Exposed<'_>,
     ) {
         let pipeline = match grade {
             Grade::Picture => &self.pipeline,
@@ -205,7 +230,11 @@ impl PostPass {
         queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::bytes_of(&PostUniform::new(settings, aspect).with_grade(grade)),
+            bytemuck::bytes_of(
+                &PostUniform::new(settings, aspect)
+                    .with_grade(grade)
+                    .with_exposure(&exposure),
+            ),
         );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("post-bind-group"),
@@ -226,6 +255,12 @@ impl PostPass {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(bloom.unwrap_or(&self.no_bloom)),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(
+                        exposure.adapted.unwrap_or(&self.no_exposure),
+                    ),
                 },
             ],
         });

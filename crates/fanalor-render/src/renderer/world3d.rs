@@ -20,6 +20,7 @@ impl Renderer {
     /// recent.
     pub fn begin_frame(&mut self) {
         self.state3d.begin_frame();
+        self.exposure3d.begin_frame();
     }
 
     /// How many 3D shots' target sets are kept: for a test, or a memory
@@ -168,6 +169,21 @@ impl Renderer {
         let targets = self.state3d.acquire(&device, hdr, size);
         pass.record(&device, self.ctx.queue(), &mut encoder, targets, scene);
         self.gpu_timer.end(&mut encoder, scope);
+        Self::expose(
+            &mut self.exposure3d,
+            (&device, self.ctx.queue()),
+            &mut encoder,
+            (targets.picture(), hdr),
+            &look.exposure,
+            look.eye,
+        );
+        let exposure = Self::exposed(&self.exposure3d, &look.exposure, look.eye);
+        // Bloom's threshold is in light as exposed: under a fixed exposure
+        // it is moved by the scale; an adapted one is Not yet.
+        let mut post = look.post;
+        if exposure.adapted.is_none() {
+            post.bloom.threshold /= crate::render3d::Exposure3D::scale(exposure.ev100);
+        }
         let unlit = Lighting::default();
         record_post(
             &self.ctx,
@@ -180,6 +196,7 @@ impl Renderer {
                 normals: None,
                 layers: None,
                 mode: Grade::Tonemap(look.tonemap, alpha),
+                exposure,
             },
             &mut self.transients,
             &mut self.gpu_timer,
@@ -187,7 +204,7 @@ impl Renderer {
             targets.picture(),
             view,
             size,
-            &look.post,
+            &post,
         );
         self.state3d.pass = Some(pass);
         let scope = self.gpu_timer.begin(&mut encoder, "hud");

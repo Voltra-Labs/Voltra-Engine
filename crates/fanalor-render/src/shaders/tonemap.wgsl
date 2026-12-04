@@ -83,6 +83,21 @@ fn tone(colour: vec3<f32>, curve: f32) -> vec3<f32> {
     return agx(c);
 }
 
+// A camera's adapted exposure, 1 × 1: EV100 as a coarse eighth (red) plus
+// the rest (green). A placeholder when the exposure is fixed.
+@group(0) @binding(4)
+var exposure_map: texture_2d<f32>;
+
+// What the stored light is multiplied by: 2^(15 − EV100), the EV100 fixed
+// or adapted (`render3d::Exposure3D::scale`). One that is not a finite
+// number exposes at 15.
+fn exposure_scale() -> f32 {
+    let adapted = textureLoad(exposure_map, vec2<i32>(0, 0), 0);
+    let ev = select(params.exposure.x, adapted.r + adapted.g, params.exposure.y > 0.5 && adapted.a > 0.5);
+    let ok = (bitcast<u32>(ev) & 0x7f800000u) != 0x7f800000u;
+    return exp2(15.0 - select(15.0, ev, ok));
+}
+
 // Both samples come before any choice: WebGPU allows `textureSample` in
 // uniform control flow only.
 @fragment
@@ -91,7 +106,7 @@ fn fs_tonemap(in: VertexOutput) -> @location(0) vec4<f32> {
     let glowing = textureSample(glow, source_sampler, in.uv).rgb;
     let alpha = sampled.a;
     let bloomed = sampled.rgb + glowing * params.bloom.x;
-    let exposed = bloomed / max(alpha, 1e-6) * params.tint_exposure.a;
+    let exposed = bloomed / max(alpha, 1e-6) * params.tint_exposure.a * exposure_scale();
     let c = grade(tone(exposed, params.bloom.y) * params.tint_exposure.rgb, in.uv);
     // Premultiplied for the composite; straight for a render texture,
     // which sprites blend by its alpha (`bloom.z`).

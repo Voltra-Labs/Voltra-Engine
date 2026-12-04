@@ -12,6 +12,9 @@ pub(super) struct PostUniform {
     /// x: bloom intensity, y: the tone curve's number, z: 1 for a 3D
     /// picture in straight alpha; w unused.
     bloom: [f32; 4],
+    /// A 3D picture's exposure: x the fixed EV100, y 1 to read the adapted
+    /// one instead; zw unused.
+    exposure: [f32; 4],
 }
 
 impl PostUniform {
@@ -21,6 +24,19 @@ impl PostUniform {
             self.bloom[1] = curve.index();
             self.bloom[2] = f32::from(u8::from(alpha == super::PictureAlpha::Straight));
         }
+        self
+    }
+
+    /// Exposed as `exposure` says: its fixed EV100 (15 when not finite),
+    /// or the adapted one when it has a target.
+    pub(super) fn with_exposure(mut self, exposure: &super::Exposed<'_>) -> Self {
+        let ev = exposure.ev100;
+        self.exposure = [
+            if ev.is_finite() { ev } else { 15.0 },
+            f32::from(u8::from(exposure.adapted.is_some())),
+            0.0,
+            0.0,
+        ];
         self
     }
 
@@ -45,6 +61,7 @@ impl PostUniform {
                 0.0,
                 0.0,
             ],
+            exposure: [15.0, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -71,5 +88,11 @@ mod tests {
         assert_eq!(u.tint_exposure, [0.0, 1.0, 2.0, 1.0]);
         assert_eq!(u.grade, [0.0, 1.0, 1.0, 1.0]);
         assert_eq!(u.bloom[0], 0.0);
+        assert_eq!(u.exposure, [15.0, 0.0, 0.0, 0.0], "EV100 15 unless told");
+        let bad = super::super::Exposed {
+            ev100: f32::NAN,
+            adapted: None,
+        };
+        assert_eq!(u.with_exposure(&bad).exposure[0], 15.0);
     }
 }

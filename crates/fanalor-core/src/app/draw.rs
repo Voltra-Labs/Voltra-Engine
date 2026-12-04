@@ -162,6 +162,11 @@ impl App {
         self.lines.clear();
 
         let gpu_particles = renderer.particle_pipelines().is_some();
+        let exposure_3d = if game_frame {
+            self.world3d.exposure_readout(renderer)
+        } else {
+            None
+        };
         let mut frame = UiFrame {
             world: &mut self.world,
             camera: &mut renderer.camera,
@@ -204,6 +209,7 @@ impl App {
             net: &mut self.net,
             gpu_particles,
             game_frame: &mut self.world3d.game_view,
+            exposure_3d,
             previews: &mut self.world3d.previews,
         };
         {
