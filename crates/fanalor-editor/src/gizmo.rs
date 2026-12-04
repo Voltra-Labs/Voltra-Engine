@@ -30,7 +30,7 @@ pub mod screen3d;
 pub mod shape;
 pub mod update3d;
 
-use fanalor_core::egui::{PointerButton, Response};
+use fanalor_core::egui::{Key, PointerButton, Response};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
@@ -50,6 +50,13 @@ pub struct Gizmo {
     /// The rest of the selection, carried by the drag, with their world
     /// transforms when it began. See [`follow`].
     followers: Vec<(Entity, Transform2D)>,
+    /// Whether the primary hangs under a selected entity, which carries
+    /// it: then the drag places the gizmo and moves the followers, and
+    /// writing the primary too would move it twice.
+    primary_carried: bool,
+    /// The primary's and the followers' own transforms when the drag
+    /// began: what an Escape puts back.
+    started: Vec<(Entity, Transform2D)>,
     /// The 3D view's grab, between a press on a handle and its release
     /// ([`update3d`]). At most one of it and `drag` is live: one view has
     /// the viewport at a time.
@@ -87,9 +94,18 @@ impl Gizmo {
     pub fn cancel_2d_drag(&mut self) {
         self.drag = None;
         self.followers.clear();
+        self.primary_carried = false;
+        self.started.clear();
     }
 
     /// Abandons a grab in the 3D view alone: the 2D view has the viewport.
+    ///
+    /// What the drag did so far stays, as a release would leave it: the
+    /// callers — the view switched to 2D, prefab mode entered or left, the
+    /// world replaced — end the drag because the view or the world went
+    /// away, and putting values back into a world that may no longer be
+    /// the one dragged in is worse than keeping them. Escape, which means
+    /// "undo this drag", puts them back ([`update3d`]).
     pub fn cancel_3d_drag(&mut self) {
         self.held3d = None;
         self.hot3d = None;
@@ -137,6 +153,23 @@ impl Gizmo {
             };
         }
 
+        // Escape: everything back where the drag found it, and no claim
+        // this frame, so the history records nothing.
+        let escaped = !response.ctx.egui_wants_keyboard_input()
+            && response.ctx.input(|input| input.key_pressed(Key::Escape));
+        if self.drag.is_some() && escaped {
+            for &(entity, local) in &self.started {
+                if let Some(transform) = frame.world.get_mut::<Transform2D>(entity) {
+                    *transform = local;
+                }
+            }
+            self.cancel_2d_drag();
+            return GizmoOutcome {
+                consumed: true,
+                dragging: None,
+            };
+        }
+
         let Some(pointer) = response.interact_pointer_pos().or(response.hover_pos()) else {
             return GizmoOutcome {
                 consumed: self.drag.is_some(),
@@ -160,7 +193,12 @@ impl Gizmo {
             // is; the entity stores a transform local to its parent. This is
             // the one conversion between the two, and it is why the drag
             // arithmetic needs to know nothing about the hierarchy.
-            if !hierarchy::set_world_transform_2d(frame.world, entity, &updated) {
+            let written = if self.primary_carried {
+                frame.world.get::<Transform2D>(entity).is_some()
+            } else {
+                hierarchy::set_world_transform_2d(frame.world, entity, &updated)
+            };
+            if !written {
                 // Despawned mid-drag, its Transform2D removed, or its parent
                 // collapsed to a point. Ending the drag is the whole response:
                 // there is nothing left to transform.
@@ -202,6 +240,11 @@ impl Gizmo {
 
         self.drag = Some(Drag::begin(entity, tool, handle, cursor_world, start));
         self.followers = follow::followers(frame.world, entity, selection);
+        self.primary_carried = follow::primary_is_carried(frame.world, entity, selection);
+        self.started = std::iter::once(entity)
+            .chain(self.followers.iter().map(|&(e, _)| e))
+            .filter_map(|e| Some((e, *frame.world.get::<Transform2D>(e)?)))
+            .collect();
         GizmoOutcome {
             consumed: true,
             dragging: Some(entity),

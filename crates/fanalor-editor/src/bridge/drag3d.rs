@@ -97,7 +97,7 @@ pub(super) fn drag(
     // Through the middle as well, so a turn knows which way it went round.
     drag.change_at(from.lerp(to, 0.5), None);
     let change = drag.change_at(to, tools.snap.increment(tool, false));
-    let mut held = Held3D::new(drag, vec![(target, start)], world, tools.hints);
+    let mut held = Held3D::new(drag, target, vec![(target, start)], world, tools.hints);
     if held.apply(world, change, tools.hints) {
         Ok(())
     } else {

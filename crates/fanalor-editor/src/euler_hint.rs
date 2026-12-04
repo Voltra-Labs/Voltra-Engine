@@ -66,12 +66,22 @@ impl EulerHints {
     /// `rotation` set on `entity` by a drag, shown as `degrees`: what the
     /// gizmo's rotate tool writes every frame, so the inspector shows the
     /// angles the drag turned through — 400° about Y after a turn and a bit
-    /// — rather than the quaternion's own.
-    pub(crate) fn shown(&mut self, entity: Entity, rotation: Quat, degrees: Vec3) {
-        remember(
-            self.by_entity.entry(entity).or_default(),
-            Hint { rotation, degrees },
-        );
+    /// — rather than the quaternion's own. `replacing` is the rotation the
+    /// same drag wrote last frame, whose hint this one takes the place of:
+    /// a drag leaves one hint, not one a frame, so the angles typed before
+    /// it are still there for an undo to come back to.
+    pub(crate) fn shown(
+        &mut self,
+        entity: Entity,
+        replacing: Option<Quat>,
+        rotation: Quat,
+        degrees: Vec3,
+    ) {
+        let kept = self.by_entity.entry(entity).or_default();
+        if let Some(old) = replacing {
+            kept.retain(|hint| hint.rotation != old);
+        }
+        remember(kept, Hint { rotation, degrees });
     }
 
     /// Forgets the entities that are gone: an index the allocator hands out
@@ -214,7 +224,7 @@ mod tests {
         for step in 1..=40 {
             let rotation = Quat::from_rotation_y((step as f32 * 10.0).to_radians());
             shown = nearest_degrees(rotation, shown);
-            hints.shown(e, rotation, shown);
+            hints.shown(e, None, rotation, shown);
         }
         let last = Quat::from_rotation_y(400f32.to_radians());
         let read = hints.degrees(e, last);

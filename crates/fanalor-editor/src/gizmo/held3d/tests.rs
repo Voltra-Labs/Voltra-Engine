@@ -41,7 +41,13 @@ fn held(
         start_scale: carried.primary.scale,
     };
     let drag = Drag3D::begin_at(grip, carried.frame.origin + Vec3::X);
-    Held3D::new(drag, carried.entities, world, &mut EulerHints::default())
+    Held3D::new(
+        drag,
+        carried.primary_entity,
+        carried.entities,
+        world,
+        &mut EulerHints::default(),
+    )
 }
 
 fn at(world: &World, e: Entity) -> Vec3 {
@@ -215,3 +221,5 @@ fn local_space_and_the_scale_tool_take_the_primary_s_axes() {
     ));
     assert!(same_turn(of(Tool::Scale, HandleSpace::Global), turn, 1e-6));
 }
+
+mod parents;

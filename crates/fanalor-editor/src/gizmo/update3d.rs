@@ -4,11 +4,12 @@
 //! The frame around the pure parts, as [`Gizmo::update`] is for 2D:
 //! [`Layout3D`] decides which handle is under the pointer, [`Drag3D`] what
 //! the drag does, [`Held3D`] writes it to what it carries. A release ends
-//! the drag wherever it happens; a primary despawned mid-drag ends it; a
+//! the drag wherever it happens; Escape ends it with everything put back;
+//! a primary despawned mid-drag ends it; a
 //! click (no drag) is left to the view to select with, so the inside of
 //! the rotate gizmo still selects what is under it, as in 2D.
 
-use fanalor_core::egui::{PointerButton, Response, Ui};
+use fanalor_core::egui::{Key, PointerButton, Response, Ui};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 
@@ -52,13 +53,6 @@ impl Gizmo {
         snap: &Snap,
         hints: &mut EulerHints,
     ) -> GizmoOutcome {
-        if self.held3d.is_some() && !response.is_pointer_button_down_on() {
-            self.cancel_3d_drag();
-            return GizmoOutcome {
-                consumed: true,
-                dragging: None,
-            };
-        }
         let corner = response.rect.min;
         let local = |p: fanalor_core::egui::Pos2| Vec2::new(p.x - corner.x, p.y - corner.y);
         let pointer = response
@@ -67,18 +61,32 @@ impl Gizmo {
             .map(local);
 
         if let Some(held) = self.held3d.as_mut() {
-            let dragging = Some(held.primary());
-            let Some(ray) = pointer.and_then(|p| screen.ray(p)) else {
+            // Escape: everything back where the drag found it, and no claim
+            // this frame, so the history sees no change and records none.
+            let escaped = !response.ctx.egui_wants_keyboard_input()
+                && response.ctx.input(|input| input.key_pressed(Key::Escape));
+            if escaped {
+                held.restore(world);
+                self.cancel_3d_drag();
                 return GizmoOutcome {
                     consumed: true,
-                    dragging,
+                    dragging: None,
                 };
-            };
-            let invert = response.ctx.input(|input| input.modifiers.command);
-            let change = held
-                .drag
-                .change(ray, snap.increment(held.drag.tool, invert));
-            if !held.apply(world, change, hints) {
+            }
+            // The release ends the drag wherever it happens — after the
+            // pointer's last position is written, so a quick flick lands
+            // where it was let go.
+            let released = !response.is_pointer_button_down_on();
+            let mut live = true;
+            if let Some(ray) = pointer.and_then(|p| screen.ray(p)) {
+                let invert = response.ctx.input(|input| input.modifiers.command);
+                let change = held
+                    .drag
+                    .change(ray, snap.increment(held.drag.tool, invert));
+                live = held.apply(world, change, hints);
+            }
+            let dragging = Some(held.primary());
+            if released || !live {
                 self.cancel_3d_drag();
                 return GizmoOutcome {
                     consumed: true,
@@ -138,7 +146,7 @@ impl Gizmo {
         let Some(drag) = Drag3D::begin(grip, ray) else {
             return GizmoOutcome::default();
         };
-        let held = Held3D::new(drag, carried.entities, world, hints);
+        let held = Held3D::new(drag, carried.primary_entity, carried.entities, world, hints);
         let dragging = Some(held.primary());
         self.hot3d = Some(handle);
         self.held3d = Some(held);
