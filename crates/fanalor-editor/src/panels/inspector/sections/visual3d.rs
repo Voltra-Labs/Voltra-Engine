@@ -26,6 +26,7 @@ pub(super) fn show(
 ) -> Option<&'static str> {
     let mut claim = None;
     let root = frame.textures.root().to_path_buf();
+    let units = editor.light_units.get(&root);
     let mut material = None;
     if let Some(instance) = gate(
         frame.world.get_mut::<MeshInstance3D>(entity),
@@ -44,7 +45,7 @@ pub(super) fn show(
         egui::CollapsingHeader::new("surface material")
             .default_open(true)
             .show(ui, |ui| {
-                surface_material::show(ui, frame, &mut editor.surface_doc, path);
+                surface_material::show(ui, frame, &mut editor.surface_doc, path, units);
             });
     }
     if let Some(light) = gate(
@@ -54,7 +55,7 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[DirectionalLight3D::NAME]);
-        claim = claim.or(directional_light3d::show(ui, light));
+        claim = claim.or(directional_light3d::show(ui, light, units));
     }
     if let Some(light) = gate(
         frame.world.get_mut::<PointLight3D>(entity),
@@ -63,7 +64,7 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[PointLight3D::NAME]);
-        claim = claim.or(point_light3d::show(ui, light));
+        claim = claim.or(point_light3d::show(ui, light, units));
     }
     if let Some(light) = gate(
         frame.world.get_mut::<SpotLight3D>(entity),
@@ -72,7 +73,7 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[SpotLight3D::NAME]);
-        claim = claim.or(spot_light3d::show(ui, light));
+        claim = claim.or(spot_light3d::show(ui, light, units));
     }
     if let Some(environment) = gate(
         frame.world.get_mut::<Environment3D>(entity),
@@ -81,7 +82,7 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[Environment3D::NAME]);
-        claim = claim.or(environment3d::show(ui, entity, environment));
+        claim = claim.or(environment3d::show(ui, entity, environment, units));
     }
     claim
 }

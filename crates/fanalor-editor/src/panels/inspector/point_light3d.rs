@@ -1,13 +1,17 @@
 //! A 3D point light, and the fields it shares with a spot light.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
-use fanalor_scene::PointLight3D;
+use fanalor_scene::{LightUnits, Photometric, PointLight3D};
 
-use super::active;
+use super::{active, light_energy};
 
 /// The light's colour (linear, picked in sRGB), energy, range and layers;
 /// what it cannot draw with, under them.
-pub(super) fn show(ui: &mut Ui, light: &mut PointLight3D) -> Option<&'static str> {
+pub(super) fn show(
+    ui: &mut Ui,
+    light: &mut PointLight3D,
+    units: LightUnits,
+) -> Option<&'static str> {
     ui.label(RichText::new(PointLight3D::NAME).strong())
         .on_hover_text(
             "lights the 3D world from the entity's position, every way, by the inverse square to \
@@ -17,7 +21,12 @@ pub(super) fn show(ui: &mut Ui, light: &mut PointLight3D) -> Option<&'static str
     egui::Grid::new("point_light3d")
         .num_columns(2)
         .show(ui, |ui| {
-            claim = shared(ui, &mut light.color, &mut light.energy, &mut light.range);
+            claim = shared(
+                ui,
+                (&mut light.color, &mut light.energy, &mut light.range),
+                units,
+                Photometric::PointLumens,
+            );
         });
     claim = claim.or(super::light_layers::show(
         ui,
@@ -30,12 +39,15 @@ pub(super) fn show(ui: &mut Ui, light: &mut PointLight3D) -> Option<&'static str
     claim
 }
 
-/// The colour, energy and range rows of a point or spot light, in a grid.
+/// The colour, energy and range rows of a point or spot light, in a grid:
+/// the energy as it is stored in simple `units`; in physical ones its flux
+/// in lumens (`lumens`: all round for a point, a spot's for a spot) and
+/// its intensity in candela, either typed.
 pub(super) fn shared(
     ui: &mut Ui,
-    color: &mut [f32; 3],
-    energy: &mut f32,
-    range: &mut f32,
+    (color, energy, range): (&mut [f32; 3], &mut f32, &mut f32),
+    units: LightUnits,
+    lumens: Photometric,
 ) -> Option<&'static str> {
     let mut claim = None;
     ui.label("colour");
@@ -46,14 +58,46 @@ pub(super) fn shared(
     }
     ui.end_row();
 
-    ui.label("energy").on_hover_text(
-        "at 1 m, 1 lights as a sun of 1 does (simple units: the intensity over K = 1.2·2¹⁵ cd)",
-    );
-    claim = claim.or(active(
-        &ui.add(DragValue::new(energy).speed(0.01).range(0.0..=f32::MAX)),
-        "Set light energy",
-    ));
-    ui.end_row();
+    match units {
+        LightUnits::Simple => {
+            ui.label("energy").on_hover_text(
+                "at 1 m, 1 lights as a sun of 1 does (simple units: the intensity over                  K = 1.2·2¹⁵ cd)",
+            );
+            claim = claim.or(light_energy::field(
+                ui,
+                energy,
+                units,
+                Photometric::Candela,
+                "Set light energy",
+            ));
+            ui.end_row();
+        }
+        LightUnits::Physical => {
+            ui.label("flux").on_hover_text(if lumens == Photometric::SpotLumens {
+                "lumens: π times its candela, whatever its cone (a narrower cone is not brighter)"
+            } else {
+                "lumens, all round: 4π times its candela — a 60 W bulb's 800"
+            });
+            claim = claim.or(light_energy::field(
+                ui,
+                energy,
+                units,
+                lumens,
+                "Set light energy",
+            ));
+            ui.end_row();
+            ui.label("intensity")
+                .on_hover_text("candela: the light along any one ray (stored as cd over K)");
+            claim = claim.or(light_energy::field(
+                ui,
+                energy,
+                units,
+                Photometric::Candela,
+                "Set light energy",
+            ));
+            ui.end_row();
+        }
+    }
 
     ui.label("range")
         .on_hover_text("metres to where it gives nothing; not scaled with the entity");

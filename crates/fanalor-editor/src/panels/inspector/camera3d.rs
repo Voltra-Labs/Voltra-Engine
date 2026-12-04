@@ -5,18 +5,22 @@ use fanalor_core::egui::{self, Color32, DragValue, RichText, Ui};
 use fanalor_render::render3d::Tonemap;
 use fanalor_scene::{Camera3D, CameraClear, Projection3D};
 
-use super::{active, post_fields};
+use super::{active, camera3d_exposure, post_fields};
 
 /// The kinds of projection, as the dropdown names them.
 const KINDS: [&str; 2] = ["Perspective", "Orthographic"];
 
 /// The camera's projection, priority, active flag, clear colour, tone
-/// curve and grade.
+/// curve, exposure — greyed under simple light `units` — and grade.
 ///
 /// Switching the kind keeps the near plane and starts the other kind's
 /// own fields at their defaults. A projection that cannot be drawn as
 /// written says why under the fields, in the words the log uses.
-pub(super) fn show(ui: &mut Ui, camera: &mut Camera3D) -> Option<&'static str> {
+pub(super) fn show(
+    ui: &mut Ui,
+    camera: &mut Camera3D,
+    units: fanalor_scene::LightUnits,
+) -> Option<&'static str> {
     ui.label(RichText::new(Camera3D::NAME).strong())
         .on_hover_text("looks down the entity's −Z; every active camera draws, by priority");
 
@@ -139,6 +143,7 @@ pub(super) fn show(ui: &mut Ui, camera: &mut Camera3D) -> Option<&'static str> {
             });
         ui.end_row();
     });
+    claim = claim.or(camera3d_exposure::show(ui, &mut camera.exposure, units));
     claim = claim.or(post_fields::show(ui, "camera3d_post", &mut camera.post));
     if let Some(problem) = camera.projection.problem() {
         ui.label(RichText::new(problem).color(Color32::from_rgb(230, 120, 80)));

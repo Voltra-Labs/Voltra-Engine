@@ -25,6 +25,7 @@ pub(super) fn show(
     frame: &mut UiFrame<'_>,
     slot: &mut Option<SurfaceDoc>,
     path: &AssetPath,
+    units: fanalor_scene::LightUnits,
 ) {
     let root = frame.textures.root().to_path_buf();
     let revision = revision(frame, path);
@@ -118,7 +119,7 @@ pub(super) fn show(
             );
         }
     }
-    fields::show(ui, doc.standard_mut());
+    fields::show(ui, doc.standard_mut(), units);
     custom::show(ui, doc);
     // Written once the pointer is let go, no popup is open and nothing is
     // being typed: one write per gesture, not one a frame of a drag.

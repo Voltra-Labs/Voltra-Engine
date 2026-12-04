@@ -2,9 +2,9 @@
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_ecs::Entity;
-use fanalor_scene::{Ambient3D, Environment3D, Fog3D};
+use fanalor_scene::{Ambient3D, Environment3D, Fog3D, LightUnits, Photometric};
 
-use super::active;
+use super::{active, light_energy};
 
 mod background;
 
@@ -19,6 +19,7 @@ pub(super) fn show(
     ui: &mut Ui,
     entity: Entity,
     environment: &mut Environment3D,
+    units: LightUnits,
 ) -> Option<&'static str> {
     ui.label(RichText::new(Environment3D::NAME).strong()).on_hover_text(
         "on a camera, that camera's; on any other entity, the world's, for every camera without one",
@@ -34,17 +35,7 @@ pub(super) fn show(
             claim = claim.or(ambient(ui, &mut environment.ambient));
             ui.end_row();
 
-            ui.label("ambient energy")
-                .on_hover_text("what the ambient colour, or the sky's light, is multiplied by");
-            claim = claim.or(active(
-                &ui.add(
-                    DragValue::new(&mut environment.ambient_energy)
-                        .speed(0.01)
-                        .range(0.0..=f32::MAX),
-                ),
-                "Set ambient",
-            ));
-            ui.end_row();
+            claim = claim.or(ambient_energy(ui, environment, units));
 
             ui.label("background")
                 .on_hover_text("what is drawn where no mesh is");
@@ -73,6 +64,46 @@ pub(super) fn show(
                 .small(),
         );
     }
+    claim
+}
+
+/// The ambient energy row: under physical `units` a colour's ambient as
+/// the luminance, in nits, of a white sky lighting that much; the sky's own
+/// light is in its file, so with `FromSky` it stays a multiplier.
+fn ambient_energy(
+    ui: &mut Ui,
+    environment: &mut Environment3D,
+    units: LightUnits,
+) -> Option<&'static str> {
+    let from_sky = environment.ambient == Ambient3D::FromSky;
+    let claim = if units == LightUnits::Physical && !from_sky {
+        ui.label("ambient luminance").on_hover_text(
+            "nits of a uniform sky giving the ambient colour (stored as nits over K = 1.2·2¹⁵)",
+        );
+        light_energy::field(
+            ui,
+            &mut environment.ambient_energy,
+            units,
+            Photometric::Nits,
+            "Set ambient",
+        )
+    } else {
+        ui.label("ambient energy").on_hover_text(if from_sky {
+            "what the sky's light is multiplied by: a panorama's texel of 1 is K = 1.2·2¹⁵ nits"
+        } else {
+            "what the ambient colour is multiplied by"
+        });
+        active(
+            &ui.add(
+                DragValue::new(&mut environment.ambient_energy)
+                    .speed(0.01)
+                    .range(0.0..=f32::MAX)
+                    .suffix(if from_sky { "×" } else { "" }),
+            ),
+            "Set ambient",
+        )
+    };
+    ui.end_row();
     claim
 }
 

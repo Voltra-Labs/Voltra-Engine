@@ -115,6 +115,9 @@ pub struct Editor {
     pub(crate) euler_hints: crate::euler_hint::EulerHints,
     /// The surface material file the inspector has open, if any.
     pub(crate) surface_doc: Option<crate::surface_doc::SurfaceDoc>,
+    /// The project's light units, which the inspector's light fields
+    /// label and convert by.
+    pub(crate) light_units: crate::light_units::ProjectLightUnits,
 }
 
 impl Editor {
