@@ -5,7 +5,7 @@ mod error;
 mod layout;
 mod upload;
 
-pub use decode::{decode_image, decode_png, DecodedImage};
+pub use decode::{decode_image, decode_image_within, decode_png, DecodedImage, MAX_DECODE_SIDE};
 pub use error::TextureError;
 pub use layout::bind_group_layout;
 pub use upload::reinterprets_srgb;
@@ -55,7 +55,9 @@ pub struct Texture {
 }
 
 impl Texture {
-    /// Uploads tightly packed RGBA8 pixels.
+    /// Uploads tightly packed RGBA8 pixels. An image with no pixels, or a
+    /// side over the device's `max_texture_dimension_2d`, is refused with
+    /// [`TextureError::Size`] before anything is made.
     pub fn from_rgba8(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -65,6 +67,7 @@ impl Texture {
         height: u32,
         filter: Filter,
     ) -> Result<Self, TextureError> {
+        decode::check_size(width, height, device.limits().max_texture_dimension_2d)?;
         let expected = (width as usize) * (height as usize) * 4;
         if rgba.len() != expected {
             return Err(TextureError::SizeMismatch {

@@ -19,6 +19,16 @@ pub enum TextureError {
         /// The stated height, in pixels.
         height: u32,
     },
+    /// The image has no pixels, or a side over what may be decoded or the
+    /// device may hold: refused before any pixel is allocated.
+    Size {
+        /// Its width, in pixels.
+        width: u32,
+        /// Its height, in pixels.
+        height: u32,
+        /// The longest side allowed, in pixels.
+        max: u32,
+    },
 }
 
 impl fmt::Display for TextureError {
@@ -34,6 +44,10 @@ impl fmt::Display for TextureError {
                 f,
                 "pixel data is {actual} bytes but {width}x{height} RGBA needs {expected}"
             ),
+            Self::Size { width, height, max } => write!(
+                f,
+                "a {width}x{height} image cannot be a texture: each side must be 1 to {max} pixels"
+            ),
         }
     }
 }
@@ -42,7 +56,7 @@ impl Error for TextureError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Decode(e) => Some(e),
-            Self::SizeMismatch { .. } => None,
+            Self::SizeMismatch { .. } | Self::Size { .. } => None,
         }
     }
 }
