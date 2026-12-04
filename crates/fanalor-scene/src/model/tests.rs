@@ -28,8 +28,13 @@ struct NodeSpec {
 
 /// A car: a two-primitive body (Wood, Metal) holding two wheels named
 /// alike and a lamp holding an eye. `rename` names the lamp otherwise;
-/// `wheel_x` moves the first wheel.
-fn car(rename: Option<&'static str>, wheel_x: f32) -> (GltfBuilder, Vec<NodeSpec>) {
+/// `wheel_x` moves the first wheel; `front_wheel` adds a third wheel, at
+/// x = 9, before the other two among the car's children.
+fn car(
+    rename: Option<&'static str>,
+    wheel_x: f32,
+    front_wheel: bool,
+) -> (GltfBuilder, Vec<NodeSpec>) {
     let mut b = GltfBuilder::new();
     let wood = b.add_material_json(r#"{"name":"Wood"}"#);
     let metal = b.add_material_json(r#"{"name":"Metal"}"#);
@@ -53,7 +58,7 @@ fn car(rename: Option<&'static str>, wheel_x: f32) -> (GltfBuilder, Vec<NodeSpec
     b.add_top_level_json(
         r#""cameras":[{"type":"perspective","perspective":{"yfov":0.8,"znear":0.1}}]"#,
     );
-    let nodes = vec![
+    let mut nodes = vec![
         NodeSpec {
             name: "Car",
             t: [1.0, 2.0, 3.0],
@@ -100,6 +105,18 @@ fn car(rename: Option<&'static str>, wheel_x: f32) -> (GltfBuilder, Vec<NodeSpec
             children: vec![],
         },
     ];
+    if front_wheel {
+        nodes.push(NodeSpec {
+            name: "Wheel",
+            t: [9.0, 0.0, 0.0],
+            r: Quat::IDENTITY,
+            s: [1.0, 1.0, 1.0],
+            mesh: Some(wheel),
+            extra: "",
+            children: vec![],
+        });
+        nodes[0].children = vec![5, 1, 2, 3];
+    }
     for n in &nodes {
         let mesh = n
             .mesh
@@ -135,7 +152,18 @@ fn model_path() -> AssetPath {
 }
 
 fn write_car(root: &Scratch, rename: Option<&'static str>, wheel_x: f32) -> Vec<NodeSpec> {
-    let (builder, nodes) = car(rename, wheel_x);
+    write_car_with(root, rename, wheel_x, false)
+}
+
+/// [`write_car`], with a third wheel first among the car's children when
+/// `front_wheel`.
+fn write_car_with(
+    root: &Scratch,
+    rename: Option<&'static str>,
+    wheel_x: f32,
+    front_wheel: bool,
+) -> Vec<NodeSpec> {
+    let (builder, nodes) = car(rename, wheel_x, front_wheel);
     std::fs::create_dir_all(root.join("models")).expect("the folder");
     std::fs::write(root.join(model_path().as_str()), builder.to_gltf()).expect("written");
     nodes
@@ -158,12 +186,16 @@ fn spawned(root: &Scratch) -> (Prefabs, World, Entity) {
 
 /// The entity spawned from the record at `path`.
 fn part(world: &World, path: &str) -> Entity {
-    let record = record_id(path);
+    part_of(world, record_id(path))
+}
+
+/// The entity spawned from `record`.
+fn part_of(world: &World, record: SceneId) -> Entity {
     world
         .query::<PrefabPart>()
         .find(|(_, part)| part.record == record)
         .map(|(entity, _)| entity)
-        .unwrap_or_else(|| panic!("no part for {path:?}"))
+        .unwrap_or_else(|| panic!("no part for {record:?}"))
 }
 
 fn local(n: &NodeSpec) -> Mat4 {
@@ -235,9 +267,9 @@ fn every_part_names_its_sub_assets_and_extra_primitives_are_children() {
         .get::<Camera3D>(part(&world, "Car/Lamp/Eye"))
         .expect("the eye's camera");
     assert!(!eye.active, "a model's camera does not take the view");
-    // The root, the car, its second primitive, two wheels, the lamp and
-    // the eye.
-    assert_eq!(world.query::<PrefabPart>().count(), 7);
+    // The root, the import record, the car, its second primitive, two
+    // wheels, the lamp and the eye.
+    assert_eq!(world.query::<PrefabPart>().count(), 8);
 }
 
 #[test]
@@ -330,6 +362,10 @@ fn a_renamed_node_is_a_new_record_and_its_old_override_is_reported() {
     let lamp = part(&world, "Car/Lamp");
     world.get_mut::<PointLight3D>(lamp).expect("a light").energy = 3.0;
     prefab::refresh_overrides(&mut world, &registry(), &mut prefabs, lamp).expect("compared");
+    // Its child is overridden too: despawned with it, and said as well.
+    let eye = part(&world, "Car/Lamp/Eye");
+    world.get_mut::<Camera3D>(eye).expect("a camera").priority = 4;
+    prefab::refresh_overrides(&mut world, &registry(), &mut prefabs, eye).expect("compared");
 
     write_car(&root, Some("Torch"), 0.5);
     let changed = prefabs.reload(&model_path());
@@ -343,13 +379,15 @@ fn a_renamed_node_is_a_new_record_and_its_old_override_is_reported() {
         "the new record is the file's"
     );
     assert!(world.is_alive(part(&world, "Car/Torch/Eye")));
-    assert_eq!(report.lost.len(), 1);
-    assert_eq!(report.lost[0].record, record_id("Car/Lamp"));
-    assert_eq!(report.lost[0].name.as_deref(), Some("Lamp"));
-    assert_eq!(
-        report.lost[0].components,
-        vec![PointLight3D::NAME.to_owned()]
-    );
+    let mut lost = report.lost.clone();
+    lost.sort_by_key(|l| l.name.clone());
+    assert_eq!(lost.len(), 2, "{lost:?}");
+    assert_eq!(lost[0].name.as_deref(), Some("Eye"));
+    assert_eq!(lost[0].record, record_id("Car/Lamp/Eye"));
+    assert_eq!(lost[0].components, vec![Camera3D::NAME.to_owned()]);
+    assert_eq!(lost[1].record, record_id("Car/Lamp"));
+    assert_eq!(lost[1].name.as_deref(), Some("Lamp"));
+    assert_eq!(lost[1].components, vec![PointLight3D::NAME.to_owned()]);
 }
 
 #[test]
@@ -359,6 +397,15 @@ fn saving_import_settings_resyncs_an_open_instance() {
     let (mut prefabs, mut world, model) = spawned(&root);
     let wheel = part(&world, "Car/Wheel[0]");
     override_colour(&mut world, &mut prefabs, wheel);
+    // A top node moved in the instance: the scale is not on it, so a new
+    // one still reaches it.
+    let car = part(&world, "Car");
+    world
+        .get_mut::<Transform3D>(car)
+        .expect("a transform")
+        .translation
+        .y = 9.0;
+    prefab::refresh_overrides(&mut world, &registry(), &mut prefabs, car).expect("compared");
 
     let mut settings = ModelImport {
         scale: 0.5,
@@ -368,24 +415,45 @@ fn saving_import_settings_resyncs_an_open_instance() {
         "Wood".to_owned(),
         AssetPath::new("materials/oak.material.ron").expect("valid"),
     );
-    settings.write(&root, &model_path()).expect("saved");
+    super::write_import(&root, &model_path(), &settings).expect("saved");
     let changed = prefabs.reload(&ModelImport::path_for(&model_path()));
     assert_eq!(changed, vec![model_path()]);
     prefab::sync_sources(&mut world, &registry(), &mut prefabs, &changed);
 
-    let car = world
-        .get::<Transform3D>(part(&world, "Car"))
-        .expect("a transform");
-    assert!((car.translation - Vec3::new(0.5, 1.0, 1.5)).length() < 1e-6);
-    assert!((car.scale - Vec3::splat(1.0)).length() < 1e-6);
-    // A child is in its parent's frame: scaled through it, not again.
-    let want = Mat4::from_scale(Vec3::splat(0.5)) * local(&nodes[0]) * local(&nodes[1]);
-    let got = Mat4::from(world_matrix_3d(&world, wheel));
-    let error = largest_difference(got, want);
-    assert!(error < 1e-5, "off by {error}");
+    let scaled = world
+        .get::<Transform3D>(part_of(&world, super::record_path::import_id()))
+        .expect("the import record");
+    assert!((scaled.scale - Vec3::splat(0.5)).length() < 1e-6);
+    let moved = world.get::<Transform3D>(car).expect("a transform");
+    assert_eq!(
+        moved.translation,
+        Vec3::new(1.0, 9.0, 3.0),
+        "the override kept"
+    );
+    let mut moved_car = local(&nodes[0]);
+    moved_car.w_axis.y = 9.0;
+    let want = Mat4::from_scale(Vec3::splat(0.5)) * moved_car;
+    let error = largest_difference(Mat4::from(world_matrix_3d(&world, car)), want);
+    assert!(
+        error < 1e-5,
+        "the car scaled under its override: off by {error}"
+    );
+    let want = Mat4::from_scale(Vec3::splat(0.5)) * moved_car * local(&nodes[1]);
+    let error = largest_difference(Mat4::from(world_matrix_3d(&world, wheel)), want);
+    assert!(
+        error < 1e-5,
+        "a child is scaled through its parent: off by {error}"
+    );
     assert_eq!(
         world
-            .get::<MeshInstance3D>(part(&world, "Car"))
+            .get::<PointLight3D>(part(&world, "Car/Lamp"))
+            .map(|l| l.range),
+        Some(3.5),
+        "a range in metres is scaled with the model"
+    );
+    assert_eq!(
+        world
+            .get::<MeshInstance3D>(car)
             .and_then(|m| m.material.clone()),
         Some(AssetPath::new("materials/oak.material.ron").expect("valid"))
     );
@@ -420,7 +488,7 @@ fn a_model_that_will_not_read_spawns_nothing_and_broken_settings_fall_back() {
     .expect("written");
     let changed = prefabs.reload(&model_path());
     assert_eq!(changed, vec![model_path()]);
-    assert_eq!(prefabs.get(handle).len(), 7);
+    assert_eq!(prefabs.get(handle).len(), 8);
 }
 
 #[test]
@@ -440,3 +508,6 @@ fn an_instance_of_a_model_is_never_written_over_its_file() {
         "the glTF is untouched, byte for byte"
     );
 }
+
+mod compose;
+mod robust;

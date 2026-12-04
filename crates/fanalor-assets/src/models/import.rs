@@ -141,14 +141,13 @@ impl ModelImport {
         ron::ser::to_string_pretty(self, crate::pretty_ron()).map_err(|e| e.to_string())
     }
 
-    /// Writes `model`'s settings under `root`, after checking them: what
-    /// the editor's Save does. A file holding only defaults is still
+    /// The file's text for these settings, after checking them: what a
+    /// save writes (`fanalor_scene::model::write_import`, which replaces
+    /// the file atomically). A file holding only defaults is still
     /// written, so the save is visible beside the model.
-    pub fn write(&self, root: &Path, model: &AssetPath) -> Result<(), String> {
+    pub fn file_text(&self) -> Result<String, String> {
         self.check()?;
-        let text = self.to_ron()?;
-        let full = root.join(Self::path_for(model).as_str());
-        std::fs::write(&full, text + "\n").map_err(|e| format!("{}: {e}", full.display()))
+        Ok(self.to_ron()? + "\n")
     }
 }
 

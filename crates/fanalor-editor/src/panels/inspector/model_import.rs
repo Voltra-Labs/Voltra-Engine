@@ -118,7 +118,7 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, mo
             )
             .clicked()
         {
-            match draft.settings.write(frame.prefabs.root(), model) {
+            match fanalor_scene::model::write_import(frame.prefabs.root(), model, &draft.settings) {
                 Ok(()) => {
                     draft.saved = draft.settings.clone();
                     draft.problem = None;

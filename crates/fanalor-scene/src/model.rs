@@ -20,12 +20,14 @@
 mod parts;
 pub mod record_path;
 mod records;
+mod write_import;
 
 use fanalor_assets::AssetPath;
 
 pub use parts::{insert_camera, insert_light, PHOTOMETRIC_K};
 pub use record_path::record_id;
-pub use records::{model_name, scene_file};
+pub use records::{model_name, scene_file, IMPORT_NAME};
+pub use write_import::write_import;
 
 /// Whether `path` is a model file a prefab can be read from: a `.gltf` or
 /// a `.glb`.
