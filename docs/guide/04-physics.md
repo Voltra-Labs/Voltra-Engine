@@ -166,7 +166,37 @@ crate. Stopping play in the editor puts every broken joint back.
 
 ## Queries
 
-`fanalor_physics` answers ray casts, shape casts and point queries against
+`fanalor_physics2d` answers ray casts, shape casts and point queries against
 the world's colliders, filtered by `CollisionLayers`.
 
 Physics ▸ Show colliders draws every shape and contact in the editor.
+
+## 3D bodies
+
+3D has its own pair, beside the 2D one and never touching it:
+
+- **`Collider3D`** — `Sphere`, `Box`, `Capsule`, `Cylinder`, a
+  `ConvexHull` of points, or a triangle `Mesh`, with an `offset` from the
+  entity's origin. A mesh collider is for level geometry: on a dynamic
+  body it is refused, and the inspector says so under the shape.
+- **`RigidBody3D`** — `Static`, `Kinematic` or `Dynamic`, as in 2D; its
+  mass is a total in kilograms or a density in kg/m³, and each axis of
+  travel and of turning can be locked.
+- **`PhysicsMaterial`** — the same component as 2D's.
+
+```rust
+let crate_box = world.spawn();
+world.insert(crate_box, Transform3D::from_translation(Vec3::new(0.0, 2.0, 0.0)));
+world.insert(crate_box, Collider3D::cuboid(Vec3::splat(0.5)));
+world.insert(crate_box, RigidBody3D::new_dynamic(10.0));
+```
+
+The 3D world steps in the same fixed tick, after 2D, and only while some
+entity has a `RigidBody3D`. `app.gravity_3d` is −9.81 m/s² along Y.
+
+A body may have children that take no part in physics — a model, a
+light, a camera arm — and they follow it. A body or a collider cannot be
+a child, in either dimension: the hierarchy refuses the parenting.
+
+Not yet in 3D: contact events, sensors, layers, sleeping, colliders on a
+body's children, queries, continuous collision, characters and joints.

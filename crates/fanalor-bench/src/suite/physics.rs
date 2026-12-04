@@ -1,7 +1,7 @@
 //! Physics steps: many bodies in contact, and a pile settling.
 
 use fanalor_ecs::World;
-use fanalor_physics::PhysicsWorld;
+use fanalor_physics2d::PhysicsWorld2D;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, RigidBody2D, Transform2D};
 
@@ -70,7 +70,7 @@ fn crate_at(world: &mut World, at: Vec2) {
 /// 1 000 boxes in 50 columns of 20, each resting on the one below and the
 /// bottom row on a floor: every body awake and in contact from the first
 /// step, the solver's working case rather than free fall.
-fn columns() -> (World, PhysicsWorld) {
+fn columns() -> (World, PhysicsWorld2D) {
     let mut world = World::new();
     floor(&mut world, Vec2::new(0.0, -0.5), Vec2::new(60.0, 0.5));
     for column in 0..50 {
@@ -79,12 +79,12 @@ fn columns() -> (World, PhysicsWorld) {
             crate_at(&mut world, Vec2::new(x, 0.5 + row as f32));
         }
     }
-    (world, PhysicsWorld::with_step(STEP))
+    (world, PhysicsWorld2D::with_step(STEP))
 }
 
 /// A 20-row pyramid of 210 boxes on one floor, from the moment it is
 /// placed: the contacts form, the impulses warm up, the pile settles.
-fn pyramid() -> (World, PhysicsWorld) {
+fn pyramid() -> (World, PhysicsWorld2D) {
     let mut world = World::new();
     floor(&mut world, Vec2::new(0.0, -0.5), Vec2::new(40.0, 0.5));
     let rows = 20;
@@ -94,5 +94,5 @@ fn pyramid() -> (World, PhysicsWorld) {
             crate_at(&mut world, Vec2::new(x, 0.5 + row as f32));
         }
     }
-    (world, PhysicsWorld::with_step(STEP))
+    (world, PhysicsWorld2D::with_step(STEP))
 }

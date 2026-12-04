@@ -19,7 +19,8 @@ fanalor-core.workspace = true
 fanalor-ecs.workspace = true
 # The 3D draw list culls across a pool, as the frame does.
 fanalor-jobs.workspace = true
-fanalor-physics.workspace = true
+fanalor-physics2d.workspace = true
+fanalor-physics3d.workspace = true
 fanalor-render.workspace = true
 fanalor-scene.workspace = true
 # The device the GPU benchmarks make, the way the headless tests make theirs.

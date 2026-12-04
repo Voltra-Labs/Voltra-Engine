@@ -277,7 +277,7 @@ Fanalor-Engine/
 │   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
 │   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
 │   ├── fanalor-scene/     # Transform2D, Sprite2D, and the geometry they become
-│   ├── fanalor-physics/   # rigid bodies, integration, contact detection
+│   ├── fanalor-physics2d/ # rigid bodies, integration, contact detection
 │   ├── fanalor-nav/       # navigation grids baked from colliders, A* paths
 │   ├── fanalor-net/       # datagram transports (UDP, WebSocket) and connections
 │   ├── fanalor-replication/ # snapshots and deltas to clients, interpolation, prediction
@@ -482,6 +482,7 @@ a row is added below as each stage lands.
 | 139 | Lights and the environment: `PointLight3D`, `SpotLight3D`, up to four suns, light layers; forward with each mesh's eight most important lights; a gradient sky, ambient energy, height fog | done |
 | 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
 | 141 | Image-based light from an HDR sky: the render half and the panorama loader built; the scene, wiring, editor, docs and review to do (`docs/superpowers/STATUS.md`) | in progress |
+| 148 | 3D physics I: `fanalor-physics3d` over `parry3d` geometry — `RigidBody3D`, `Collider3D` (sphere, box, capsule, cylinder, hull, mesh), SAP broad phase, feature-keyed warm starting, TGS Soft with two-tangent friction and restitution, stepped after 2D in the fixed tick; the stack and pile gate; `fanalor-physics` renamed `fanalor-physics2d` | done |
 
 ## Contributing
 

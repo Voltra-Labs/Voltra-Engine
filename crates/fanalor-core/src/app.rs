@@ -16,6 +16,7 @@ mod loading;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod net_counters;
+mod open;
 mod particles;
 mod pending_physics;
 mod prefab_sync;
@@ -57,11 +58,11 @@ use std::sync::Arc;
 use fanalor_assets::{AssetPath, AssetWatcher, Atlases, Clips, Fonts, Textures};
 use fanalor_audio::Audio;
 use fanalor_ecs::{Entity, World};
-use fanalor_physics::PhysicsWorld;
-use fanalor_render::glam::Vec2;
+use fanalor_physics2d::PhysicsWorld2D;
+use fanalor_physics3d::PhysicsWorld3D;
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_render::{LineBatch, RenderTarget, Renderer};
 use fanalor_scene::{ComponentRegistry, Prefabs};
-use winit::event_loop::EventLoop;
 use winit::window::Window;
 
 use crate::app::audio::SceneAudio;
@@ -221,12 +222,18 @@ pub struct App {
     framing: SceneFraming,
     /// The simulation: its fixed clock, its tuning, and the contact impulses
     /// that have to survive from one step to the next.
-    physics_world: PhysicsWorld,
+    physics_world: PhysicsWorld2D,
     /// World gravity, in world units per second squared.
     ///
     /// Negative y is down, matching the scene's axes. A game that wants
     /// top-down movement sets this to zero rather than reaching for a flag.
     pub gravity: Vec2,
+    /// The 3D simulation: its tuning, each collider's geometry and the
+    /// impulses warm starting reads. It steps in the same fixed tick as the
+    /// 2D one, after it, and only while the world holds a 3D body.
+    physics_world_3d: PhysicsWorld3D,
+    /// The 3D world's gravity, in metres per second squared; y is up.
+    pub gravity_3d: Vec3,
     /// Overlay segments, emptied and rebuilt by the UI every frame.
     lines: LineBatch,
     /// Tilemap chunks kept from one frame's sprite batch to the next.
@@ -267,38 +274,4 @@ pub struct App {
     /// see `app/web.rs`.
     #[cfg(target_arch = "wasm32")]
     web: web::WebState,
-}
-
-/// Earth-ish gravity, in world units per second squared.
-///
-/// Negative y is down, matching the scene's axes. Not zero, because a physics
-/// world that does nothing until a magic number is typed teaches nothing about
-/// whether physics is working.
-const DEFAULT_GRAVITY: Vec2 = Vec2::new(0.0, -9.81);
-
-impl App {
-    /// An app opening a window as `config` describes, saving under a
-    /// directory named after its title until told otherwise.
-    pub fn new(config: WindowConfig) -> Self {
-        Self {
-            // Named after the window until the game says otherwise: the
-            // title is the one name every app already has.
-            saves: crate::saves::Saves::for_game(&config.title),
-            config,
-            // Set here rather than in `Default`, which cannot express a
-            // non-zero field without hand-writing the whole impl for a struct
-            // that is otherwise all `None`.
-            gravity: DEFAULT_GRAVITY,
-            ..Default::default()
-        }
-    }
-
-    /// Runs the game until its window closes.
-    ///
-    /// On the web this returns at once, the browser driving the loop from
-    /// then on; natively it returns when the loop ends.
-    pub fn run(self) {
-        let event_loop = EventLoop::new().expect("failed to create event loop");
-        platform::run(self, event_loop);
-    }
 }

@@ -1,7 +1,7 @@
 //! What a caller steers and reads of the simulation: the run switch, single
 //! steps, and the last step's contacts, events and broken joints.
 
-use fanalor_physics::{CollisionEvent, Contact, PhysicsWorld};
+use fanalor_physics2d::{CollisionEvent2D, Contact2D, PhysicsWorld2D};
 
 use super::App;
 
@@ -25,22 +25,32 @@ impl App {
     }
 
     /// The last physics step's contacts.
-    pub fn contacts(&self) -> &[Contact] {
+    pub fn contacts(&self) -> &[Contact2D] {
         self.physics_world.contacts()
     }
 
     /// What began and ended touching in the last physics step.
-    pub fn events(&self) -> &[CollisionEvent] {
+    pub fn events(&self) -> &[CollisionEvent2D] {
         self.physics_world.events()
     }
 
     /// The joints the last physics step broke.
-    pub fn broken_joints(&self) -> &[fanalor_physics::JointBroken] {
+    pub fn broken_joints(&self) -> &[fanalor_physics2d::JointBroken] {
         self.physics_world.broken_joints()
     }
 
     /// The simulation, to tune or to reset after loading a scene.
-    pub fn physics_mut(&mut self) -> &mut PhysicsWorld {
+    pub fn physics_mut(&mut self) -> &mut PhysicsWorld2D {
         &mut self.physics_world
+    }
+
+    /// The 3D simulation: what its last step found touching, its tuning.
+    pub fn physics_3d(&self) -> &fanalor_physics3d::PhysicsWorld3D {
+        &self.physics_world_3d
+    }
+
+    /// The 3D simulation, to tune or to reset.
+    pub fn physics_3d_mut(&mut self) -> &mut fanalor_physics3d::PhysicsWorld3D {
+        &mut self.physics_world_3d
     }
 }

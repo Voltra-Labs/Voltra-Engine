@@ -5,7 +5,7 @@ use fanalor_render::glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 /// Marks an entity with a collider as a character a game moves with
-/// `fanalor_physics::character::move_and_slide`, and holds how it slides and
+/// `fanalor_physics2d::character::move_and_slide`, and holds how it slides and
 /// what it touched.
 ///
 /// Godot's `CharacterBody2D`: a velocity in, a move that stops at walls and

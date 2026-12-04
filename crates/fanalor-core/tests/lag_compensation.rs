@@ -14,7 +14,7 @@ use fanalor_core::net::{Conditioned, LinkConditions, MemoryNetwork, NetConfig, N
 use fanalor_core::replication::{
     Interest, LagCompensation, NetOwner, Prediction, ReplicationConfig, ViewTime,
 };
-use fanalor_core::{App, Headless, QueryFilter, Rewound};
+use fanalor_core::{App, Headless, QueryFilter, Rewound2D};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, LagCompensated, Replicated, SceneId, Transform2D};
@@ -47,7 +47,7 @@ struct Shot {
 }
 
 /// A ray straight up through `x`.
-fn up(rewound: &Rewound<'_>, x: f32) -> Option<Entity> {
+fn up(rewound: &Rewound2D<'_>, x: f32) -> Option<Entity> {
     rewound
         .ray(Vec2::new(x, -10.0), Vec2::Y, 20.0, QueryFilter::new())
         .map(|hit| hit.entity)
@@ -127,7 +127,7 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                         .and_then(|h| h.newest())
                         .map_or(0.0, f64::from);
                     let rewound = tick.net.rewound(tick.world, peer);
-                    let live = Rewound::live(tick.world);
+                    let live = Rewound2D::live(tick.world);
                     recorded.borrow_mut().push(Shot {
                         rewound: up(&rewound, x) == Some(near),
                         live: up(&live, x) == Some(near),

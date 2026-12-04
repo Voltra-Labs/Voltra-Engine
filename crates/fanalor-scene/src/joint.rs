@@ -1,7 +1,7 @@
 //! Joints: two bodies held to each other, or one held to the world.
 //!
 //! Box2D's revolute, distance, weld, wheel, prismatic and mouse joints,
-//! solved by `fanalor-physics`
+//! solved by `fanalor-physics2d`
 //! inside the same sub-steps as the contacts. A [`Joint2D`] lives on any
 //! entity and names the two bodies it joins, Godot's `PinJoint2D` shape
 //! rather than Unity's component-on-the-body: one entity holds one component

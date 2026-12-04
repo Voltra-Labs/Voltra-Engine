@@ -108,18 +108,38 @@ fn a_physics_body_cannot_be_parented() {
 }
 
 #[test]
-fn nothing_can_be_parented_to_a_physics_body_either() {
-    // The parent moves under the solver every step, and the child's local
-    // transform would be measured against a frame nothing else knows about.
+fn a_body_may_have_children_that_are_not_physics() {
+    // ARCHITECTURE, "Bodies, children and compounds": a body's model, light
+    // or camera arm follows it through the hierarchy; the solver reads only
+    // the root's transform, so a child that is not physics changes nothing.
     let mut world = World::new();
     let body = spawn(&mut world);
     world.insert(body, Collider2D::Circle { radius: 1.0 });
+    world.insert(body, crate::RigidBody2D::new_dynamic(1.0));
     let child = spawn(&mut world);
 
-    assert_eq!(
-        set_parent(&mut world, child, body),
-        Err(HierarchyError::PhysicsBody)
-    );
+    assert_eq!(set_parent(&mut world, child, body), Ok(()));
+}
+
+#[test]
+fn a_collider_cannot_be_a_child_in_either_dimension() {
+    // A collider under a body would be a compound (stage 149); under
+    // anything else, a static collider placed by the hierarchy (149 too).
+    let mut world = World::new();
+    let parent = spawn(&mut world);
+    let flat = spawn(&mut world);
+    world.insert(flat, Collider2D::Circle { radius: 1.0 });
+    let solid = spawn(&mut world);
+    world.insert(solid, crate::Collider3D::sphere(1.0));
+    let body = spawn(&mut world);
+    world.insert(body, crate::RigidBody3D::new_dynamic(1.0));
+
+    for child in [flat, solid, body] {
+        assert_eq!(
+            can_parent(&world, child, parent),
+            Err(HierarchyError::PhysicsBody)
+        );
+    }
 }
 
 #[test]

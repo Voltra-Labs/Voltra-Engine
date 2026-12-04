@@ -6,6 +6,7 @@
 //! of here is what stops a game binary carrying it forever.
 
 use crate::app::App;
+use fanalor_physics3d::PhysicsWorld3D;
 
 /// The simulation switch, plus the requests that override it for one frame.
 #[derive(Debug, Default)]
@@ -67,6 +68,7 @@ impl App {
         // session's impulses warm-starting its first contact, nor its debt.
         if self.simulation.take_reset() {
             self.physics_world.reset();
+            self.physics_world_3d.reset();
         }
 
         // Requested steps run unconditionally: a Step press while paused must
@@ -102,6 +104,22 @@ impl App {
             {
                 let _step = fanalor_profile::scope("step");
                 self.physics_world.step_once(&mut self.world, self.gravity);
+            }
+            // The 3D world after the 2D one, in the same tick: the two never
+            // interact, and a world with no 3D body (every 2D game) pays
+            // nothing for it.
+            if PhysicsWorld3D::has_bodies(&self.world) {
+                let _step = fanalor_profile::scope("step 3d");
+                // A big 3D world spreads its step over the engine's pool rather
+                // than starting threads of its own.
+                let big = self
+                    .world
+                    .components::<fanalor_scene::Collider3D>()
+                    .map_or(0, |all| all.len())
+                    >= fanalor_physics3d::broad::PARALLEL_COLLIDERS;
+                let (meshes, jobs) = self.world3d.physics_inputs(big);
+                self.physics_world_3d
+                    .step_on(&mut self.world, meshes, self.gravity_3d, step, jobs);
             }
             // Where the lag-compensated colliders ended this step: the
             // server's tick, as its snapshot will say.

@@ -15,7 +15,7 @@
 use fanalor_core::egui::{PointerButton, Response};
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
-use fanalor_physics::{query, QueryFilter};
+use fanalor_physics2d::{query, QueryFilter};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{BodyType, Joint2D, JointKind, RigidBody2D, SceneId, Transform2D};
 
@@ -142,7 +142,7 @@ fn grab(world: &mut World, at: Vec2) -> Option<Entity> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fanalor_physics::PhysicsWorld;
+    use fanalor_physics2d::PhysicsWorld2D;
     use fanalor_scene::Collider2D;
 
     fn crate_at(world: &mut World, at: Vec2) -> Entity {
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(held.anchor_a, Vec2::new(0.25, 0.0), "held where pressed");
         assert!(world.get::<SceneId>(joint).is_none(), "transient");
         world.get_mut::<Joint2D>(joint).expect("joint").anchor_b = Vec2::new(3.25, 1.0);
-        let mut physics = PhysicsWorld::new();
+        let mut physics = PhysicsWorld2D::new();
         for _ in 0..120 {
             physics.step_once(&mut world, Vec2::new(0.0, -10.0));
         }
@@ -196,7 +196,7 @@ mod tests {
         // anchor at half the offset would be gripped at half the distance.
         assert!((held.anchor_a - at).length() < 1e-6, "{}", held.anchor_a);
         world.get_mut::<Joint2D>(joint).expect("joint").anchor_b = Vec2::new(2.4, 1.0);
-        let mut physics = PhysicsWorld::new();
+        let mut physics = PhysicsWorld2D::new();
         for _ in 0..120 {
             physics.step_once(&mut world, Vec2::new(0.0, -10.0));
         }

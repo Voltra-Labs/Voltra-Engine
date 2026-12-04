@@ -6,7 +6,6 @@ use fanalor_ecs::{Entity, World};
 
 use super::parent::Parent;
 use crate::scene_id::SceneId;
-use crate::{Collider2D, RigidBody2D};
 
 /// Points every [`Parent`] link at the entity its [`SceneId`] names.
 ///
@@ -43,7 +42,7 @@ pub fn resolve_parents(world: &mut World) {
         // file. Warned rather than repaired: dropping the link or the body
         // would both be edits to someone's scene, made without asking, on the
         // strength of a rule this build happens to have today.
-        if world.get::<RigidBody2D>(entity).is_some() || world.get::<Collider2D>(entity).is_some() {
+        if super::link::takes_part_in_physics(world, entity) {
             log::warn!(
                 "{entity:?} is parented and takes part in physics; the solver reads its transform as world space"
             );

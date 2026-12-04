@@ -99,6 +99,27 @@ stages land, for the 0.5 entry.
   carries `RECEIVES_SHADOWS` above the directional bits.
   `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
   `DrawList3D` the casters.
+- **`fanalor-physics` is `fanalor-physics2d`** (stage 148): the crate, its
+  path and `fanalor_physics::` are renamed, and its dimensioned types end
+  in `2D` — `PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`,
+  `RayHit2D`, `ShapeHit2D`, `PoseHistory2D`, `Rewound2D`, `Slide2D`. The
+  old type names compile for 0.5 with a deprecation warning, in
+  `fanalor_physics2d` and in `fanalor_core`'s re-exports; a manifest
+  naming `fanalor-physics` must name `fanalor-physics2d`.
+- **3D rigid bodies** (stage 148): `RigidBody3D` and `Collider3D` (sphere,
+  box, capsule, cylinder, convex hull, triangle mesh) in `fanalor-scene`,
+  registered, inspected and saved; the new `fanalor-physics3d` steps them
+  in core's fixed tick after 2D, only while a 3D body exists, with
+  `PhysicsMaterial`'s friction and restitution. `App` gains `gravity_3d`,
+  `physics_3d` and `physics_3d_mut`. A body — 2D or 3D — may now have
+  children that take no part in physics (they follow it); a body or a
+  collider is still refused as a child, and `HierarchyError::PhysicsBody`
+  says "a body or a collider cannot be a child".
+  `PhysicsWorld3D::step_on` steps on a caller's job pool (core hands it
+  the 3D draw list's), `steps()` counts steps since the last reset, and
+  `Headless::physics_3d` reads the world. An entity whose transform cannot
+  be a world pose (parented, missing, non-finite, a zero rotation) is left
+  out with one warning; a non-finite velocity starts from rest.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
