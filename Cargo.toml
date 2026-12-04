@@ -70,6 +70,12 @@ cpal = "0.18.2"
 # The decoder, trimmed the way `image` is: WAV (`pcm` is its codec) and OGG
 # (`vorbis` is its codec). `default` would also drag in FLAC, MKV, ADPCM and
 # three metadata parsers for formats no scene names.
+symphonia = { version = "0.6.1", default-features = false, features = [
+    "wav",
+    "pcm",
+    "ogg",
+    "vorbis",
+] }
 # 3D collision geometry: shapes, contact manifolds with feature ids, mass
 # properties, a mesh's internal edges. The dynamics are ours (ARCHITECTURE,
 # "Physics: `parry3d` geometry, our dynamics"); only `fanalor-physics3d` may
@@ -78,12 +84,6 @@ cpal = "0.18.2"
 # whole workspace. 0.31 needs glam 0.33.7 or later, which the caret on `glam`
 # above resolves to: one glam, and parry's `Vector` is `Vec3`.
 parry3d = { version = "0.31.1", default-features = false, features = ["required-features", "std", "alloc"] }
-symphonia = { version = "0.6.1", default-features = false, features = [
-    "wav",
-    "pcm",
-    "ogg",
-    "vorbis",
-] }
 # Immediate-mode UI for the editor. `egui-wgpu` is pinned to wgpu 29 and cannot
 # be used against wgpu 30, so the backend is ours; `epaint` is the tessellated
 # output it consumes, and is all the render layer needs to know about.
