@@ -112,6 +112,18 @@ impl Meshes {
         }
     }
 
+    /// The bounds of the mesh `path` names about its origin, when it is
+    /// loaded: a built-in's own; `None` for a mesh file not read — every
+    /// one until a mesh file format is (glTF, stage 143), so a caller
+    /// falls back to the stand-in's box. Reads only: nothing is loaded or
+    /// warned about.
+    pub fn bounds_of(&self, path: &MeshPath) -> Option<Aabb3> {
+        match path {
+            MeshPath::Builtin(mesh) => self.bounds(self.builtin(*mesh)),
+            MeshPath::File(_) => None,
+        }
+    }
+
     /// The handle of a built-in mesh.
     pub fn builtin(&self, mesh: BuiltinMesh) -> Handle<Mesh3D> {
         typed(self.builtins[mesh as usize])
@@ -180,6 +192,18 @@ mod tests {
         let bounds = meshes.bounds(sphere.handle).expect("current");
         assert!((bounds.max.y - 0.5).abs() < 1e-5);
         assert!(meshes.gpu(sphere.handle).is_none(), "not uploaded yet");
+    }
+
+    #[test]
+    fn a_builtin_s_bounds_are_its_own_and_an_unread_file_has_none() {
+        let meshes = Meshes::new();
+        let plane = meshes
+            .bounds_of(&MeshPath::Builtin(BuiltinMesh::Plane))
+            .expect("a built-in");
+        assert!((plane.max.x - 0.5).abs() < 1e-5 && plane.max.y.abs() < 1e-5);
+        let file = MeshPath::File(AssetPath::new("models/crate.glb").expect("a path"));
+        assert_eq!(meshes.bounds_of(&file), None);
+        assert!(meshes.warned.is_empty(), "reading bounds warns of nothing");
     }
 
     #[test]
