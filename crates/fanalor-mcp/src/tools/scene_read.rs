@@ -8,7 +8,9 @@ use crate::Project;
 
 /// The scene at `path`: every entity's id, name, parent's id and
 /// components, each component as the RON the file holds — what
-/// `component_set` takes back.
+/// `component_set` takes back — and the project's light units; under
+/// physical ones, each light's stored energy in lux, lumens and candela,
+/// or nits (`photometric`, by component).
 pub fn scene_read(project: &Project, path: &str) -> ToolResult {
     let (asset, full) = project.resolve(path).map_err(ToolError::from_cause)?;
     let text = std::fs::read_to_string(&full)
@@ -17,6 +19,7 @@ pub fn scene_read(project: &Project, path: &str) -> ToolResult {
     // a component tool takes now.
     let file = fanalor_scene::format::parse(&text)
         .map_err(|e| ToolError(format!("{}: {e}", asset.as_str())))?;
+    let units = super::photometric::light_units(project.assets());
     let entities: Vec<Value> = file
         .entities
         .iter()
@@ -36,17 +39,34 @@ pub fn scene_read(project: &Project, path: &str) -> ToolResult {
                 .iter()
                 .map(|(name, raw)| (name.clone(), Value::String(raw.get_ron().to_owned())))
                 .collect();
-            json!({
+            let mut entity = json!({
                 "id": record.id.0.to_string(),
                 "name": name,
                 "parent": parent,
                 "components": components,
-            })
+            });
+            let photometric: Map<String, Value> = if units == fanalor_scene::LightUnits::Physical {
+                record
+                    .components
+                    .iter()
+                    .filter_map(|(name, raw)| {
+                        super::photometric::describe(name, raw)
+                            .map(|text| (name.clone(), Value::String(text)))
+                    })
+                    .collect()
+            } else {
+                Map::new()
+            };
+            if !photometric.is_empty() {
+                entity["photometric"] = Value::Object(photometric);
+            }
+            entity
         })
         .collect();
     Ok(json!({
         "path": asset.as_str(),
         "version": file.version,
+        "light_units": format!("{units:?}"),
         "entities": entities,
     }))
 }
