@@ -11664,8 +11664,8 @@ is, which pairs are looked at, how impulses are found and remembered — is
     `physics3d/pile/1k-bodies`
     5.1 ms a step — the pile's mean over its first four seconds, the drop
     and settling, with the machine partly loaded: not the gate's figure.
-- **Web**: `cargo xtask dist --web` builds it; the wasm sizes before and after
-  are in `docs/WEB.md`.
+- **Web**: `cargo xtask dist --web` builds it; the player's wasm grew from 18.8 MB
+  to 19.9 MB (5.56 to 5.91 MB gzipped; `docs/WEB.md`), parry included.
 - **What the engines do**: Box2D v3 — the soft step, the loop, the
   relax and restitution passes, the speculative distance; Rapier — the
   same parry, feature-id warm starting and the precomputed `I⁻¹(r×n)`,

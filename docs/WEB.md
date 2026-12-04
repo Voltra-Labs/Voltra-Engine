@@ -61,8 +61,12 @@ a bucket behind a CDN. What the server should do:
 - **Serve `.wasm` as `application/wasm`.** Every mainstream host does. With
   another type the loader still works, a little slower, and says so in the
   console.
-- **Compress.** The wasm is about 13 MB and about 4 MB gzipped; hosts that
-  gzip or brotli on the fly need nothing more.
+- **Compress.** The wasm is about 20 MB and about 6 MB gzipped; hosts that
+  gzip or brotli on the fly need nothing more. 3D physics (stage 148,
+  `parry3d` and `fanalor-physics3d`) took the player from 18 827 822 to
+  19 934 717 bytes (+5.9 %), 5 558 117 to 5 913 739 gzipped (`gzip -9`,
+  +6.4 %): `cargo xtask dist --web` for the sandbox build, before and
+  after the stage.
 - **HTTPS**, or `localhost`: WebGPU is only offered to secure pages. Over
   plain HTTP elsewhere the game falls back to WebGL2.
 
