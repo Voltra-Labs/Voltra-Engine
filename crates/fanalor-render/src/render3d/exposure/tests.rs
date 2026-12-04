@@ -86,3 +86,57 @@ fn problems_are_named_and_the_default_is_simple() {
     assert!(upside_down.problem().is_some());
     assert!(AutoSettings::of(&Exposure3D::SIMPLE).is_none());
 }
+
+#[test]
+fn an_exposure_is_held_within_its_range_and_says_so() {
+    assert_eq!(
+        Exposure3D::scale(1e9),
+        Exposure3D::scale(Exposure3D::MAX_EV100)
+    );
+    assert_eq!(Exposure3D::scale(-1e9), 35f32.exp2());
+    assert!(Exposure3D::scale(-1e9).is_finite() && Exposure3D::scale(1e9) > 0.0);
+    assert!(Exposure3D::Manual { ev100: 99.0 }.problem().is_some());
+    assert!(Exposure3D::Manual { ev100: 40.0 }.problem().is_none());
+    let wide = Exposure3D::Auto {
+        min_ev100: -100.0,
+        max_ev100: 100.0,
+        compensation: 0.0,
+        speed_up: 1.0,
+        speed_down: 1.0,
+    };
+    assert!(wide.problem().is_some());
+    let held = AutoSettings::of(&wide).expect("automatic");
+    assert_eq!((held.min_ev100, held.max_ev100), (-20.0, 40.0));
+}
+
+#[test]
+fn a_partial_auto_reads_its_defaults() {
+    let read: Exposure3D = ron::from_str("Auto(max_ev100: 12.0)").expect("reads");
+    assert_eq!(
+        read,
+        Exposure3D::Auto {
+            min_ev100: -2.0,
+            max_ev100: 12.0,
+            compensation: 0.0,
+            speed_up: 3.0,
+            speed_down: 1.0,
+        }
+    );
+    assert_eq!(
+        ron::from_str::<Exposure3D>("Auto()").expect("reads"),
+        Exposure3D::AUTO
+    );
+}
+
+#[test]
+fn what_is_darker_than_the_darkest_scene_is_only_dark() {
+    let auto = AutoSettings::of(&Exposure3D::AUTO).expect("automatic");
+    // A part at the dark log would alone aim exactly at the minimum.
+    assert!((auto.target(auto.dark_log()) - auto.min_ev100).abs() < 1e-5);
+    // Compensation moves it with the target.
+    let brighter = AutoSettings {
+        compensation: 1.0,
+        ..auto
+    };
+    assert!((brighter.dark_log() - auto.dark_log() - 1.0).abs() < 1e-6);
+}

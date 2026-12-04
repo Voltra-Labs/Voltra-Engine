@@ -4,9 +4,16 @@
 //
 // - `fs_luminance` meters the picture into a 256² level: each texel the
 //   centre-weighted average of `log2` luminance over four bilinear taps,
-//   stored as (weight · log, weight), so a later average of averages is
-//   still their ratio. A tap that is not a finite number weighs nothing:
-//   NaN cannot poison the meter.
+//   stored as (weight · log, weight, dark weight), so a later average of
+//   averages is still their ratio. The picture is premultiplied: a tap's
+//   luminance is unpremultiplied before its log and weighs its alpha, so
+//   an overlay's soft edge meters as the light it is, not darker. A tap
+//   darker than the darkest scene the camera adapts to — a black clear,
+//   the night sky past a window — weighs nothing in the average (forty
+//   per cent of black would otherwise aim it six EV too bright) and counts
+//   in the dark weight instead: a picture with nothing else aims at the
+//   darkest exposure. A tap that is not a finite number weighs nothing at
+//   all: NaN cannot poison the meter.
 // - `fs_reduce` takes a level to a quarter on each side: four bilinear
 //   taps, each the average of a 2 × 2 block, average 4 × 4 texels — down
 //   to 1 × 1.
@@ -61,16 +68,28 @@ fn finite(v: f32) -> bool {
 const MIN_LOG: f32 = -20.0;
 const MAX_LOG: f32 = 16.0;
 
-// One tap: (weight · log2 luminance, weight). The picture is premultiplied,
-// so a transparent texel (an overlay's background) weighs nothing.
-fn meter(uv: vec2<f32>, centre: f32) -> vec2<f32> {
+// The log2 stored luminance under which a tap only counts as dark: the
+// one whose exposure alone would be the range's minimum (`AutoSettings::
+// dark_log`).
+fn dark_log() -> f32 {
+    return exposure.range.x - exposure.step.w + exposure.range.z;
+}
+
+// One tap: (weight · log2 luminance, weight, dark weight). The picture is
+// premultiplied: the luminance is divided by alpha before its log, and the
+// tap weighs its alpha, so a transparent texel (an overlay's background)
+// weighs nothing and a half-covered one meters its own light.
+fn meter(uv: vec2<f32>, centre: f32) -> vec3<f32> {
     let texel = textureSample(source, source_sampler, uv);
-    let luminance = dot(texel.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let alpha = clamp(texel.a, 0.0, 1.0);
+    let luminance = dot(texel.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) / max(alpha, 1e-6);
     let ok = finite(luminance) && finite(texel.a);
     let l = select(1.0, luminance, ok);
     let log_l = clamp(log2(max(l, exp2(MIN_LOG))), MIN_LOG, MAX_LOG);
-    let w = select(0.0, centre * clamp(texel.a, 0.0, 1.0), ok);
-    return vec2<f32>(w * log_l, w);
+    let w = select(0.0, centre * alpha, ok);
+    // Black is dark whatever the range: under 2⁻²⁰ the log is clamped.
+    let dark = l <= exp2(MIN_LOG) || log_l < dark_log();
+    return vec3<f32>(select(w * log_l, 0.0, dark), select(w, 0.0, dark), select(0.0, w, dark));
 }
 
 // The meter's level's side: `exposure::LUMINANCE_SIZE`.
@@ -87,7 +106,7 @@ fn fs_luminance(in: VertexOutput) -> @location(0) vec4<f32> {
         + meter(in.uv + vec2<f32>(q, -q), centre)
         + meter(in.uv + vec2<f32>(-q, q), centre)
         + meter(in.uv + vec2<f32>(q, q), centre);
-    return vec4<f32>(sum * 0.25, 0.0, 1.0);
+    return vec4<f32>(sum * 0.25, 1.0);
 }
 
 @fragment
@@ -95,11 +114,11 @@ fn fs_reduce(in: VertexOutput) -> @location(0) vec4<f32> {
     // A texel here is 4 × 4 of the source; a bilinear tap on the corner
     // shared by a 2 × 2 block averages it.
     let t = 1.0 / vec2<f32>(textureDimensions(source));
-    let sum = textureSample(source, source_sampler, in.uv + vec2<f32>(-t.x, -t.y)).rg
-        + textureSample(source, source_sampler, in.uv + vec2<f32>(t.x, -t.y)).rg
-        + textureSample(source, source_sampler, in.uv + vec2<f32>(-t.x, t.y)).rg
-        + textureSample(source, source_sampler, in.uv + vec2<f32>(t.x, t.y)).rg;
-    return vec4<f32>(sum * 0.25, 0.0, 1.0);
+    let sum = textureSample(source, source_sampler, in.uv + vec2<f32>(-t.x, -t.y)).rgb
+        + textureSample(source, source_sampler, in.uv + vec2<f32>(t.x, -t.y)).rgb
+        + textureSample(source, source_sampler, in.uv + vec2<f32>(-t.x, t.y)).rgb
+        + textureSample(source, source_sampler, in.uv + vec2<f32>(t.x, t.y)).rgb;
+    return vec4<f32>(sum * 0.25, 1.0);
 }
 
 // EV100 split into a half float's coarse eighth and the rest.
@@ -110,14 +129,16 @@ fn split_ev(ev: f32) -> vec2<f32> {
 
 @fragment
 fn fs_adapt(in: VertexOutput) -> @location(0) vec4<f32> {
-    let metered = textureLoad(source, vec2<i32>(0, 0), 0).rg;
+    let metered = textureLoad(source, vec2<i32>(0, 0), 0).rgb;
     let last = textureLoad(previous, vec2<i32>(0, 0), 0);
     let min_ev = exposure.range.x;
     let max_ev = exposure.range.y;
-    // Nothing metered (every tap weightless) aims nowhere.
-    let has_target = metered.y > 1e-6;
+    // Only dark taps aim at the darkest exposure; nothing metered at all
+    // (every tap weightless) aims nowhere.
+    let lit = metered.y > 1e-6;
+    let has_target = lit || metered.z > 1e-6;
     let log_l = metered.x / max(metered.y, 1e-6);
-    let target_ev = clamp(log_l + exposure.step.w - exposure.range.z, min_ev, max_ev);
+    let target_ev = select(min_ev, clamp(log_l + exposure.step.w - exposure.range.z, min_ev, max_ev), lit);
     let target_ok = has_target && finite(target_ev);
     let last_ev = last.r + last.g;
     // A reset, or a texel never written (alpha 0), starts over.

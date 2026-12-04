@@ -1,7 +1,8 @@
 //! A 3D shot's exposure in pixels and EV: a manual EV100 scales the light
 //! by `2^(15 − EV100)`; an automatic one meters the picture on the GPU,
 //! walks towards it at its speed, holds on a still frame, starts over on
-//! a reset or a new eye, and is not poisoned by NaN light.
+//! a reset, a new eye or a cut, leaves black out, and is not poisoned by
+//! NaN light.
 
 mod common;
 
@@ -165,6 +166,13 @@ fn auto_exposure_converges_from_dark_to_bright_at_its_speed_and_holds() {
     assert!((falling - (held - 2.0)).abs() < 0.1, "{falling}");
 }
 
+/// One frame of the renderer, `seconds` long, drawn by `eye` alone.
+fn step(gpu: &mut Gpu, light: f32, exposure: Exposure3D, eye: u64) -> [u8; 4] {
+    gpu.renderer.begin_frame();
+    gpu.renderer.set_exposure_seconds(1.0 / 30.0);
+    frame(gpu, light, 1.0, CLEAR, exposure, eye)
+}
+
 #[test]
 fn a_reset_or_a_new_eye_starts_at_what_it_meters() {
     let Some(mut gpu) = gpu() else {
@@ -177,13 +185,89 @@ fn a_reset_or_a_new_eye_starts_at_what_it_meters() {
     let reset = gpu.renderer.read_exposure_now(1).expect("adapted");
     assert!((reset - metered(1.0)).abs() < 0.1, "{reset}");
     // A camera cut: eye 2 draws for the first time, at its own metering.
-    gpu.renderer.begin_frame();
-    gpu.renderer.set_exposure_seconds(1.0 / 30.0);
-    frame(&mut gpu, 0.05, 1.0, CLEAR, AUTO, 2);
+    step(&mut gpu, 0.05, AUTO, 2);
     let cut = gpu.renderer.read_exposure_now(2).expect("adapted");
     assert!((cut - metered(0.05)).abs() < 0.1, "{cut}");
-    // A manual exposure keeps no adaptation.
+}
+
+#[test]
+fn an_eye_cut_away_from_for_a_frame_starts_over() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    // Eye 1 dark on frames 1–3, kept (it adapted the frame before)…
+    for _ in 0..3 {
+        step(&mut gpu, 0.01, AUTO, 1);
+    }
+    let dark = gpu.renderer.read_exposure_now(1).expect("adapted");
+    assert!((dark - metered(0.01)).abs() < 0.1, "{dark}");
+    // …frame 4 drawn by eye 2 alone: eye 1 is cut away from, not yet let go.
+    step(&mut gpu, 0.01, AUTO, 2);
+    assert!(gpu.renderer.read_exposure_now(1).is_some(), "kept a frame");
+    // Frame 5, eye 1 again and bright: it starts at the bright metering,
+    // not one 0.1 EV step (3 EV/s · 1/30 s) up from the dark.
+    step(&mut gpu, 1.0, AUTO, 1);
+    let back = gpu.renderer.read_exposure_now(1).expect("adapted");
+    assert!(
+        (back - metered(1.0)).abs() < 0.1,
+        "{back}: want {}, not {}",
+        metered(1.0),
+        dark + 0.1
+    );
+    // Drawn on consecutive frames it walks instead: down 1/30 EV.
+    step(&mut gpu, 0.01, AUTO, 1);
+    let walked = gpu.renderer.read_exposure_now(1).expect("adapted");
+    assert!((walked - (back - 1.0 / 30.0)).abs() < 0.01, "{walked}");
+}
+
+#[test]
+fn a_manual_exposure_keeps_no_adaptation() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    step(&mut gpu, 0.5, Exposure3D::Manual { ev100: 12.0 }, 3);
     assert!(gpu.renderer.read_exposure_now(3).is_none());
+    // An eye that was automatic and turns manual adapts no more: let go
+    // two frames on.
+    step(&mut gpu, 0.5, AUTO, 4);
+    assert!(gpu.renderer.read_exposure_now(4).is_some());
+    for _ in 0..3 {
+        step(&mut gpu, 0.5, Exposure3D::SIMPLE, 4);
+    }
+    assert!(gpu.renderer.read_exposure_now(4).is_none());
+}
+
+#[test]
+fn black_is_left_out_of_the_meter() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let black = wgpu::Color {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    // Half the frame lit at 0.5, half cleared black: meters as the lit
+    // half alone (counted, black at 2⁻²⁰ would aim 9.8 EV lower).
+    gpu.renderer.begin_frame();
+    gpu.renderer.set_exposure_seconds(1.0 / 30.0);
+    frame(&mut gpu, 0.5, 0.5, black, AUTO, 1);
+    let ev = gpu.renderer.read_exposure_now(1).expect("adapted");
+    assert!(
+        (ev - metered(0.5)).abs() < 0.15,
+        "metered over the lit half: {ev}, want {}",
+        metered(0.5)
+    );
+    // An all-black frame aims at the darkest exposure, from a reset at once.
+    gpu.renderer.reset_exposure();
+    gpu.renderer.begin_frame();
+    frame(&mut gpu, 0.0, 0.001, black, AUTO, 1);
+    let night = gpu.renderer.read_exposure_now(1).expect("adapted");
+    assert!((night - (-2.0)).abs() < 0.01, "{night}");
 }
 
 #[test]
