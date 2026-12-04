@@ -6,7 +6,7 @@ use std::fmt;
 /// Why a texture could not be created.
 #[derive(Debug)]
 pub enum TextureError {
-    /// The bytes were not a PNG, or were a corrupt one.
+    /// The bytes were not a PNG or a JPEG, or were a corrupt one.
     Decode(image::ImageError),
     /// The pixel data does not match the stated dimensions.
     SizeMismatch {

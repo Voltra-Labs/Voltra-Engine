@@ -5,7 +5,7 @@ mod error;
 mod layout;
 mod upload;
 
-pub use decode::{decode_png, DecodedImage};
+pub use decode::{decode_image, decode_png, DecodedImage};
 pub use error::TextureError;
 pub use layout::bind_group_layout;
 pub use upload::reinterprets_srgb;

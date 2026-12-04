@@ -17,6 +17,7 @@ mod access;
 mod decode;
 mod generated;
 mod preload;
+mod provided;
 mod render_texture;
 
 pub(crate) use decode::decode_file;

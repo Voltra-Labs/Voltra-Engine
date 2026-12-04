@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use fanalor_render::texture::{decode_png, DecodedImage};
+use fanalor_render::texture::{decode_image, DecodedImage};
 
 use crate::error::AssetError;
 use crate::path::AssetPath;
@@ -24,7 +24,7 @@ pub(crate) fn decode_file(root: &Path, path: &AssetPath) -> Result<DecodedImage,
         path: full.clone(),
         source,
     })?;
-    decode_png(&bytes).map_err(|source| AssetError::Decode { path: full, source })
+    decode_image(&bytes).map_err(|source| AssetError::Decode { path: full, source })
 }
 
 #[cfg(test)]

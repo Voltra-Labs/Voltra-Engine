@@ -1,18 +1,19 @@
-//! 3D meshes under handles: the built-in primitives, and a magenta cube
-//! for a mesh that will not load.
+//! 3D meshes under handles: the built-in primitives, the primitives of
+//! the models [`Models`](crate::Models) loaded, and a magenta cube for a
+//! mesh that will not load.
 //!
-//! Generated on the CPU when the store is made and uploaded to the GPU by
-//! [`Meshes::upload`], so a 2D game that never draws 3D uploads nothing,
-//! and culling reads a mesh's bounds without a device. Mesh files arrive
-//! with glTF (stage 143): until then a [`MeshPath::File`] has nothing to
-//! read it, draws the magenta cube and is warned about once.
+//! Kept on the CPU and uploaded to the GPU by [`Meshes::upload`], so a 2D
+//! game that never draws 3D uploads nothing, and culling reads a mesh's
+//! bounds without a device. A model's primitive is a [`MeshPath::File`]
+//! naming its sub-asset (`models/crate.glb#Mesh0/Primitive0`); one no
+//! loaded model provides draws the magenta cube and is warned about once.
 
 pub mod builtin;
 pub mod mesh_path;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use fanalor_render::render3d::{Aabb3, Mesh3D, MeshData3D};
+use fanalor_render::render3d::{Aabb3, Mesh3D, MeshData3D, MeshDataError};
 use fanalor_render::wgpu;
 
 pub use builtin::BuiltinMesh;
@@ -52,6 +53,8 @@ pub struct Meshes {
     store: Assets<Entry>,
     /// Each built-in mesh's handle, in [`BuiltinMesh::ALL`]'s order.
     builtins: [Handle<Entry>; BuiltinMesh::ALL.len()],
+    /// The primitives models provided, by their sub-asset path.
+    files: HashMap<AssetPath, Handle<Entry>>,
     /// Paths already warned about, so a missing mesh is said once.
     warned: HashSet<AssetPath>,
 }
@@ -81,8 +84,51 @@ impl Meshes {
         Self {
             store,
             builtins,
+            files: HashMap::new(),
             warned: HashSet::new(),
         }
+    }
+
+    /// Stores `data` as the mesh `path` names — a model's primitive, by
+    /// its sub-asset path — and returns its handle. A path already stored
+    /// keeps its handle and takes the new triangles (hot reload: every
+    /// instance drawing it draws the new ones, re-uploaded next frame).
+    /// Triangles that cannot be drawn are refused and nothing changes.
+    pub fn insert_file(
+        &mut self,
+        path: &AssetPath,
+        data: MeshData3D,
+    ) -> Result<Handle<Mesh3D>, MeshDataError> {
+        data.check()?;
+        let bounds = data.bounds().ok_or(MeshDataError::Empty)?;
+        if let Some(&handle) = self.files.get(path) {
+            if let Some(entry) = self.store.get_mut(handle) {
+                entry.data = data;
+                entry.bounds = bounds;
+                entry.gpu = None;
+                return Ok(typed(handle));
+            }
+        }
+        let handle = self.store.insert(Entry {
+            data,
+            bounds,
+            gpu: None,
+            label: path.as_str().to_owned(),
+        });
+        self.files.insert(path.clone(), handle);
+        Ok(typed(handle))
+    }
+
+    /// Forgets the mesh `path` names — a primitive its model no longer
+    /// has: an instance naming it draws the magenta cube from then on.
+    /// Whether there was one.
+    pub fn remove_file(&mut self, path: &AssetPath) -> bool {
+        let Some(handle) = self.files.remove(path) else {
+            return false;
+        };
+        self.store.remove(handle);
+        self.warned.remove(path);
+        true
     }
 
     /// The mesh `path` names, or the magenta stand-in — warned about the
@@ -94,13 +140,19 @@ impl Meshes {
                 missing: false,
             },
             MeshPath::File(file) => {
+                if let Some(&handle) = self.files.get(file) {
+                    return ResolvedMesh {
+                        handle: typed(handle),
+                        missing: false,
+                    };
+                }
                 // Looked up before inserting: asked every frame, a clone of
                 // the path each time would be an allocation per instance.
                 if !self.warned.contains(file) {
                     self.warned.insert(file.clone());
                     log::warn!(
-                        "mesh {} cannot load: no mesh file format is read yet (glTF is planned); \
-                         drawing a magenta cube",
+                        "mesh {} is no loaded model's primitive (name one as \
+                         `models/crate.glb#Mesh0/Primitive0`); drawing a magenta cube",
                         file.as_str()
                     );
                 }
@@ -129,8 +181,8 @@ impl Meshes {
 
     /// Uploads every mesh not on the GPU yet. Cheap when all are.
     pub fn upload(&mut self, device: &wgpu::Device) {
-        for handle in self.builtins {
-            let Some(entry) = self.store.get_mut(handle) else {
+        for handle in self.builtins.iter().chain(self.files.values()) {
+            let Some(entry) = self.store.get_mut(*handle) else {
                 continue;
             };
             if entry.gpu.is_some() {
@@ -180,6 +232,45 @@ mod tests {
         let bounds = meshes.bounds(sphere.handle).expect("current");
         assert!((bounds.max.y - 0.5).abs() < 1e-5);
         assert!(meshes.gpu(sphere.handle).is_none(), "not uploaded yet");
+    }
+
+    #[test]
+    fn a_model_primitive_resolves_keeps_its_handle_when_replaced_and_goes_when_removed() {
+        let mut meshes = Meshes::new();
+        let path = AssetPath::new("models/crate.glb#Mesh0/Primitive0").expect("a path");
+        let triangle = |x: f32| MeshData3D {
+            vertices: [[0.0, 0.0], [x, 0.0], [0.0, 1.0]]
+                .map(|[px, py]| fanalor_render::render3d::Vertex3D {
+                    position: [px, py, 0.0],
+                    normal: [0.0, 0.0, 1.0],
+                    uv: [0.0; 2],
+                    tangent: [1.0, 0.0, 0.0, 1.0],
+                })
+                .to_vec(),
+            indices: vec![0, 1, 2],
+        };
+        let handle = meshes.insert_file(&path, triangle(1.0)).expect("drawable");
+        let resolved = meshes.resolve(&MeshPath::File(path.clone()));
+        assert_eq!(
+            resolved,
+            ResolvedMesh {
+                handle,
+                missing: false
+            }
+        );
+        // Re-imported wider: the same handle, the new bounds.
+        let again = meshes.insert_file(&path, triangle(3.0)).expect("drawable");
+        assert_eq!(again, handle);
+        assert!((meshes.bounds(handle).expect("current").max.x - 3.0).abs() < 1e-6);
+        // Triangles that cannot be drawn change nothing.
+        let mut broken = triangle(2.0);
+        broken.indices = vec![0, 1, 9];
+        assert!(meshes.insert_file(&path, broken).is_err());
+        assert!((meshes.bounds(handle).expect("current").max.x - 3.0).abs() < 1e-6);
+        // Gone from its model: the magenta cube.
+        assert!(meshes.remove_file(&path));
+        assert!(meshes.bounds(handle).is_none());
+        assert!(meshes.resolve(&MeshPath::File(path)).missing);
     }
 
     #[test]

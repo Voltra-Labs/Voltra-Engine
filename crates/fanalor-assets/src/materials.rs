@@ -47,6 +47,32 @@ impl Materials {
         handle
     }
 
+    /// Stores the surface material `file` under `path` — one a model
+    /// provides, by its sub-asset path (`models/crate.glb#Material0`) —
+    /// and returns its handle. A path already stored keeps its handle and
+    /// takes the new file, its revision bumped so its pipelines are made
+    /// again: a model's re-import reaches every mesh drawing it.
+    pub fn insert_surface(&mut self, path: &AssetPath, file: &MaterialFile) -> Handle<Material> {
+        self.revision += 1;
+        let mut material = Material::build_surface(file, None);
+        material.revision = self.revision;
+        for warning in &material.warnings {
+            log::warn!("material {}: {warning}", path.as_str());
+        }
+        if let Some(error) = &material.error {
+            log::warn!("material {} cannot be drawn with: {error}", path.as_str());
+        }
+        if let Some(&handle) = self.by_path.get(path) {
+            if let Some(slot) = self.store.get_mut(handle) {
+                *slot = material;
+                return handle;
+            }
+        }
+        let handle = self.store.insert(material);
+        self.by_path.insert(path.clone(), handle);
+        handle
+    }
+
     /// Reads every loaded material that `path` is — or whose shader `path`
     /// is — again. Answers whether one was.
     pub fn reload(&mut self, path: &AssetPath) -> bool {

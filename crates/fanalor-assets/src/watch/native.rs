@@ -9,8 +9,9 @@ use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 
 use super::{
-    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_panorama,
-    is_render_settings, is_scene, is_shader, is_sorting_layers, is_texture,
+    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_model,
+    is_model_buffer, is_panorama, is_render_settings, is_scene, is_shader, is_sorting_layers,
+    is_texture,
 };
 use crate::atlas::is_atlas;
 use crate::error::AssetError;
@@ -178,6 +179,8 @@ impl AssetWatcher {
             && !is_animation(name)
             && !is_animator(name)
             && !is_shader(name)
+            && !is_model(name)
+            && !is_model_buffer(name)
         {
             return None;
         }
