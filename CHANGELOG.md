@@ -103,7 +103,9 @@ stages land, for the 0.5 entry.
 ### Added
 - **glTF models** (stage 143): a new crate, `fanalor-gltf`, reads `.gltf`
   and `.glb` from bytes into engine-neutral model data — every accessor
-  range checked, sizes capped, URIs confined to the asset root, a file
+  range checked, counts capped and every vertex, index, buffer byte and
+  embedded image charged against a running total, URIs confined to the
+  asset root, a file
   requiring Draco, meshopt, KTX2/BasisU or WebP refused by name, flat
   normals and MikkTSpace tangents made when missing. `fanalor-assets`
   gains `Models`: a model's primitives go into `Meshes`, its materials
@@ -115,8 +117,12 @@ stages land, for the 0.5 entry.
   `Meshes::insert_file`/`remove_file`, `Materials::insert_surface`,
   `Textures::provide`; textures read JPEG as well as PNG
   (`fanalor_render::texture::decode_image`; the workspace `image` gains
-  `jpeg`, and `TEXTURE_EXTENSIONS` lists `jpg` and `jpeg`). Guide
-  chapter 12.
+  `jpeg`, and `TEXTURE_EXTENSIONS` lists `jpg` and `jpeg`). An image is
+  refused from its header when a side is 0 or over the device's limit
+  (`decode_image_within`, `TextureError::Size`), before its pixels are
+  decoded. `fs::read_at_most` reads a file refused from its size first;
+  `AssetWatcher::also_watch` passes on a file a model names whatever its
+  extension. Guide chapter 12.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,

@@ -83,9 +83,12 @@ without; its meshes draw as magenta cubes
   `textures/wood.png`.
 - **Data out of bounds**: an accessor reaching past its buffer, an index
   naming a vertex past the last, a buffer shorter than it says.
-- **Sizes over the caps**: 512 MiB of file or of buffers, 16 million
-  elements in one accessor, 16 384 primitives, 65 536 nodes, 1 024 images,
-  4 096 materials.
+- **Sizes over the caps**: 512 MiB of file, of buffers read and of
+  embedded images, 64 MiB of JSON, 16 million vertices and 48 million
+  indices across the whole file (counted each time a primitive reads
+  them), 16 million elements in one accessor, 16 384 primitives,
+  65 536 nodes, 1 024 images, 4 096 materials. A texture larger than the
+  GPU holds is refused from its header, before its pixels are decoded.
 - **A node tree that is not a tree**: a node with two parents, a loop.
 
 An instance naming a part of a refused model — or a part the model does
@@ -101,10 +104,13 @@ points and lines. Skins and animations are read past for now (stages
 Save the file again and every part follows: the meshes, materials and
 images swap their contents under the handles they had, so every instance
 drawing them draws the new ones, with nothing in the scene changed. A
-`.bin` beside a `.gltf` reloads the model too. A save that fails a check
+`.bin` beside a `.gltf` reloads the model too — under any name the file
+gives it, and even when it was missing at first. A save that fails a check
 keeps what was loaded and warns — an exporter's half-written file never
 turns a scene magenta. A primitive the new file no longer has draws the
-magenta cube.
+magenta cube. A material or image the new file dropped stays in its store
+(nothing draws it unless something still names it) until the scene is
+loaded again.
 
 ## Not yet
 

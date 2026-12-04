@@ -11565,10 +11565,27 @@ handles like a texture's, and a re-import replaces what is behind them.
   vertex count, the cap and the size; `Models` logs it once and stores a
   `ModelAsset` with `error` set and no parts, so a scene naming one of
   its primitives opens and draws the magenta cube, warned once by
-  `Meshes::resolve`. Caps (`Limits::DEFAULT`): 512 MiB file and buffers
-  (buffers capped on their declared lengths before anything is
-  fetched), 16 Mi elements an accessor (checked before allocating),
-  16 384 primitives, 65 536 nodes, 1 024 images, 4 096 materials. A node
+  `Meshes::resolve`. Caps (`Limits::DEFAULT`) are of two kinds. Counts
+  the JSON states, checked once it is deserialized — itself capped at
+  64 MiB (the `.gltf`, or a `.glb`'s first chunk by its declared length)
+  before `serde` runs: 16 384 primitives and meshes, 262 144 accessors
+  and buffer views, 1 024 buffers, images and cameras, 4 096 textures,
+  materials and lights, 65 536 nodes, 16 Mi elements an accessor. And
+  running totals (`budget.rs`) charged *before* what a count asks for is
+  allocated, however often the same thing is named: 16 Mi vertices (a
+  primitive's `POSITION` count, charged per primitive reading it, plus
+  the unwelded corners of flat normals; every other attribute must
+  match `POSITION`, checked from the JSON before it is read), 48 Mi
+  indices (read, made for an unindexed primitive, and a strip's or fan's
+  list), 512 MiB of buffer bytes actually arriving (the binary chunk,
+  `data:` URIs, each fetched file — and `fetch` is told what is left, so
+  `fs::read_at_most` refuses a larger file from its size before reading
+  it; a URI several buffers name is fetched once, each buffer copying
+  only its declared slice), 512 MiB of embedded image copies (a thousand
+  images on one view are charged a thousand times). File itself: 512 MiB,
+  checked from its size before it is read. An accessor with no buffer
+  view never reaches the reader: `gltf`'s validation refuses it as
+  missing data unless sparse, and sparse is refused. A node
   with two parents, a self-child or a loop is refused, so a later walk
   cannot recurse forever. A URI with any scheme but `data:` (RFC 3986's
   grammar, so `C:\` is one too) or an absolute path is refused before
@@ -11603,7 +11620,21 @@ handles like a texture's, and a re-import replaces what is behind them.
   `Textures::provide` (decoded on the CPU first: `decode_image`, PNG or
   JPEG by their bytes; the workspace `image` gained `jpeg`). Everything is
   prepared and checked on the CPU (`models/prepare.rs`) before any store
-  is touched, so a refusal never leaves a model half in.
+  is touched, so a refusal never leaves a model half in — except the
+  images, kept encoded and decoded one at a time as they are installed,
+  so a model never holds every image's pixels at once (a bad one is the
+  checker, not a refusal). A decode reads the header's size first and
+  refuses a side of 0 or over the device's `max_texture_dimension_2d`
+  (`decode_image_within`; `MAX_DECODE_SIDE` 16 384 without a device),
+  then sets `image::Limits` from that size (`max_alloc` = the size at 8
+  bytes a pixel, 16-bit RGBA's) — a 400 KB PNG declaring 22 000² never
+  allocates — and `Texture::from_rgba8` refuses the same before wgpu
+  sees it. Material factors are clamped into range (non-finite ones
+  read as their defaults) and a non-finite `TEXCOORD_0` reads as 0, each
+  warned; MikkTSpace's zero or non-finite tangents count as none. URIs
+  are judged after percent-decoding (`%2F`, `C%3A` are refused as
+  absolute and a scheme), a `%` takes exactly two hex digits, and
+  whitespace inside a `data:` URI's base64 is skipped.
 - **On demand, before the frame** (`fanalor-core`'s
   `world3d/models.rs`): each frame, a mesh instance's mesh or material
   path not seen before is split; a model part loads its file into the
@@ -11611,13 +11642,22 @@ handles like a texture's, and a re-import replaces what is behind them.
   judged once (a set of seen paths), so the per-instance cost is a hash
   lookup.
 - **Hot reload updates every handle.** `.gltf`, `.glb` and `.bin` are
-  watched; `Models::reload` takes a model file or a buffer one read,
+  watched, and any other file a model names beside it is passed on once
+  named (`AssetWatcher::also_watch`, fed from
+  `Models::take_new_dependencies` each frame). A buffer is a dependency
+  from the moment it is named, before it is read, and a refused load
+  keeps its dependencies — so the `.bin` whose absence refused a model
+  reloads it when it appears. `Models::reload` takes a model file or a
+  buffer one named,
   prepares it again and installs it under the handles the old parts had:
   `Meshes` replaces the triangles (re-uploaded next frame), `Materials`
   the file with a new revision (pipelines made again), `Textures` the
   pixels and bind groups. A primitive the file lost is removed from
   `Meshes` (its instances draw the cube); a lost material stays as it
-  was. A re-import that is refused keeps everything and warns.
+  was. A re-import that is refused keeps everything and warns. Every
+  `#ImageN` texture of a reloaded model has its editor thumbnail
+  refreshed, as a reloaded texture's is. Materials and images a re-import
+  no longer has stay in their stores until the next load of a scene.
 - **Tests**: `fanalor-gltf` — `uri.rs` (schemes, `data:`, percent
   escapes), `tangents.rs` (a wall, a floor and its mirror, a sheared
   triangle against Lengyel's tangent, all within 1e-4; flat normals),
