@@ -26,6 +26,7 @@ fn cancelling_ends_the_drag() {
             transform(),
         )),
         followers: Vec::new(),
+        ..Gizmo::default()
     };
 
     gizmo.cancel_drag();
@@ -86,6 +87,7 @@ fn a_live_drag_reports_its_own_tool() {
             transform(),
         )),
         followers: Vec::new(),
+        ..Gizmo::default()
     };
 
     assert_eq!(gizmo.active_tool(), Some(Tool::Rotate));

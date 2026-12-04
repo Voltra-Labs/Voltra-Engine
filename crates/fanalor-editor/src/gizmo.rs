@@ -14,10 +14,20 @@
 //! manipulator this way; three would mean three copies of the grab, release and
 //! despawned-mid-drag handling below.
 
+pub mod change3d;
+pub mod constraint3d;
 pub mod drag;
+pub mod drag3d;
+pub mod draw3d;
 pub mod follow;
+pub mod grip3d;
 pub mod handle;
+pub mod handle3d;
+pub mod held3d;
+pub mod layout3d;
+pub mod screen3d;
 pub mod shape;
+pub mod update3d;
 
 use fanalor_core::egui::{PointerButton, Response};
 use fanalor_core::UiFrame;
@@ -38,6 +48,12 @@ pub struct Gizmo {
     /// The rest of the selection, carried by the drag, with their world
     /// transforms when it began. See [`follow`].
     followers: Vec<(Entity, Transform2D)>,
+    /// The 3D view's grab, between a press on a handle and its release
+    /// ([`update3d`]). At most one of it and `drag` is live: one view has
+    /// the viewport at a time.
+    held3d: Option<held3d::Held3D>,
+    /// The 3D handle under the pointer, or held: drawn lit.
+    hot3d: Option<handle3d::Handle3D>,
 }
 
 /// What one frame of gizmo interaction did.
@@ -61,8 +77,20 @@ impl Gizmo {
     /// ending it: a play-mode Stop despawns and respawns every entity, so the
     /// `Entity` and the anchors a [`Drag`] holds are all stale.
     pub fn cancel_drag(&mut self) {
+        self.cancel_2d_drag();
+        self.cancel_3d_drag();
+    }
+
+    /// Abandons a grab in the 2D view alone: the 3D view has the viewport.
+    pub fn cancel_2d_drag(&mut self) {
         self.drag = None;
         self.followers.clear();
+    }
+
+    /// Abandons a grab in the 3D view alone: the 2D view has the viewport.
+    pub fn cancel_3d_drag(&mut self) {
+        self.held3d = None;
+        self.hot3d = None;
     }
 
     /// What a live drag is doing, if one is live.
@@ -71,7 +99,9 @@ impl Gizmo {
     /// mid-drag changes what the next grab will do, and the history has to keep
     /// calling this one what it started as.
     pub fn active_tool(&self) -> Option<Tool> {
-        self.drag.map(|drag| drag.tool)
+        self.drag
+            .map(|drag| drag.tool)
+            .or(self.held3d.as_ref().map(|held| held.drag.tool))
     }
 
     /// Applies one frame of interaction, reporting what it did.

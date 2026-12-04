@@ -263,12 +263,13 @@ pub(crate) fn leave(editor: &mut Editor, frame: &mut UiFrame<'_>) -> Result<Asse
 pub(crate) fn drop_held_tools(editor: &mut Editor) {
     drop_held_2d_tools(editor);
     editor.tools3d.cancel();
+    editor.gizmo.cancel_3d_drag();
 }
 
 /// Lets go of the 2D view's drags alone — the gizmo's, a shape handle's,
 /// the marquee and a paint stroke — while the 3D view has the viewport.
 pub(crate) fn drop_held_2d_tools(editor: &mut Editor) {
-    editor.gizmo.cancel_drag();
+    editor.gizmo.cancel_2d_drag();
     editor.shape.cancel_drag();
     editor.marquee.cancel();
     editor.paint.cancel_stroke();

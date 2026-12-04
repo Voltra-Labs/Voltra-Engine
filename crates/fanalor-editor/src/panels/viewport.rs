@@ -10,10 +10,10 @@ use fanalor_core::UiFrame;
 use crate::editor::Editor;
 use crate::paint::PaintTool;
 use crate::play::PlayState;
-use crate::tool::Tool;
 use crate::view;
 
 mod drop;
+mod keys;
 mod select;
 
 /// What the viewport image is multiplied by while the editor is not editing.
@@ -63,16 +63,17 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             }
 
             // The 3D view: the editor's 3D camera over the 3D world, its own
-            // picking, box and drop, and none of the 2D tools below — gizmos
-            // in 3D are stage 147.
+            // gizmo, picking, box and drop, and none of the 2D tools below.
             if editor.views.dimension() == crate::view3d::dimension::Dimension::D3 {
                 crate::prefab_mode::drop_held_2d_tools(editor);
+                keys::transform_tools(editor, ui, &scene);
                 crate::view3d::show(editor, ui, frame, &scene);
                 return;
             }
-            // The 2D view: a 3D box or pick left over from the 3D view is let
-            // go of.
+            // The 2D view: a 3D box, pick or grab left over from the 3D view
+            // is let go of.
             editor.tools3d.cancel();
+            editor.gizmo.cancel_3d_drag();
 
             // `W`, `E` and `R` pick the transform tool, `B`, `U` and `D` the
             // paint tools. Scoped the same way the camera scopes its own keys —
@@ -83,18 +84,9 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 .selection
                 .primary()
                 .filter(|&e| frame.world.get::<fanalor_scene::Tilemap>(e).is_some());
-            if scene.hovered() && !ui.ctx().egui_wants_keyboard_input() {
+            keys::transform_tools(editor, ui, &scene);
+            if keys::scoped(ui, &scene) {
                 ui.input(|i| {
-                    if i.pointer.secondary_down() {
-                        return;
-                    }
-                    for tool in Tool::ALL {
-                        if i.key_pressed(tool.key()) {
-                            editor.tool = tool;
-                            editor.paint.set_tool(None);
-                            editor.shape.set_editing(None);
-                        }
-                    }
                     // Only with a layer to paint: arming a brush with nothing
                     // to paint on would leave the gizmo hidden for no reason.
                     if selected_layer.is_some() {

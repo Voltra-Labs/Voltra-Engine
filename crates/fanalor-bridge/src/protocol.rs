@@ -161,16 +161,27 @@ pub enum Command {
     },
     /// What a gizmo drag of `entity` with `tool` — `move`, `rotate` or
     /// `scale` — from `from` to `to`, world units, does: snapped as the
-    /// viewport's would be, one undo entry.
+    /// viewport's would be, one undo entry. Two numbers a point drag a 2D
+    /// entity, three a 3D one, by the handle `axis` names.
     Drag {
         /// The entity to drag.
         entity: String,
         /// The gizmo tool: `move`, `rotate` or `scale`.
         tool: String,
         /// Where the drag starts, in world units.
-        from: [f32; 2],
+        from: DragPoint,
         /// Where the drag ends, in world units.
-        to: [f32; 2],
+        to: DragPoint,
+        /// The 3D handle: `x`, `y` or `z` (an arm, or a ring for
+        /// `rotate`), `xy`, `yz` or `xz` (a plane, `move` only) or `view`
+        /// (the view ring, `rotate` only). None moves freely by `to − from`,
+        /// turns about `y`, scales uniformly. Not for a 2D drag.
+        #[serde(default)]
+        axis: Option<String>,
+        /// The 3D handles' space: `global` or `local`; the editor's
+        /// toolbar setting when none. Not for a 2D drag.
+        #[serde(default)]
+        space: Option<String>,
     },
     /// The Console's lines at `level` (`error` … `trace`, default `info`)
     /// or louder holding `filter`, the last `last` of them.
@@ -378,6 +389,29 @@ pub enum Command {
         #[serde(default)]
         bandwidth: Option<u32>,
     },
+}
+
+/// A point a [`Command::Drag`] names, world units: `[x, y]` in the 2D
+/// world, `[x, y, z]` in the 3D one.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DragPoint {
+    /// A 2D world point.
+    D2([f32; 2]),
+    /// A 3D world point.
+    D3([f32; 3]),
+}
+
+impl From<[f32; 2]> for DragPoint {
+    fn from(point: [f32; 2]) -> Self {
+        Self::D2(point)
+    }
+}
+
+impl From<[f32; 3]> for DragPoint {
+    fn from(point: [f32; 3]) -> Self {
+        Self::D3(point)
+    }
 }
 
 impl Command {

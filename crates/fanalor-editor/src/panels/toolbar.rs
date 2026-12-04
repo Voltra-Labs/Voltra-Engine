@@ -31,6 +31,8 @@ const BUTTON: f32 = 28.0;
 /// depending on the state, as every transport control is.
 const BUTTONS: f32 = 3.0;
 
+mod handles;
+
 pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     egui::Panel::top("transport").show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -98,6 +100,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 let three = editor.views.dimension() == Dimension::D3;
                 if three {
                     preview(editor, ui);
+                    handles::show(editor, ui);
                 }
                 not_shown(ui, frame, three);
             });

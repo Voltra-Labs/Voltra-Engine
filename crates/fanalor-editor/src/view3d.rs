@@ -11,7 +11,8 @@
 //! the icons of lights, cameras and sounds first ([`icons`]) — a box
 //! selects on the CPU ([`marquee`]), a prefab dropped from the browser
 //! lands on what is under the pointer ([`drop`]), and the selection is
-//! outlined. Gizmos in 3D are stage 147.
+//! outlined, and the gizmo (stage 147, [`crate::gizmo::update3d`]) moves,
+//! turns and scales it.
 
 pub mod axis_view;
 pub mod axis_widget;
@@ -21,9 +22,12 @@ pub mod dimension;
 pub mod drop;
 pub mod grid;
 pub mod icons;
+pub mod inset;
+pub mod lines3d;
 pub mod marquee;
 pub mod navigate;
 pub mod outline;
+pub mod overlays;
 pub mod picking;
 pub mod user_state;
 
@@ -35,6 +39,9 @@ use fanalor_render::render3d::{Overlay3D, View3D};
 use fanalor_scene::lighting3d::Preview3D;
 
 use crate::editor::Editor;
+use crate::gizmo::handle3d::{HandlePivot, HandleSpace};
+use crate::gizmo::screen3d::Screen3D;
+use crate::gizmo::update3d::Stance3D;
 use crate::selection::Click;
 use camera::ViewportCamera3D;
 use marquee::Marquee3D;
@@ -54,6 +61,12 @@ pub struct Viewport3D {
     /// Whether lit surfaces are tinted by the shadow cascade they read
     /// (View ▸ Cascade debug view).
     pub cascade_tint: bool,
+    /// Which way the move and rotate handles point (the toolbar's
+    /// Global / Local).
+    pub space: HandleSpace,
+    /// Where the gizmo stands over a selection (the toolbar's Pivot /
+    /// Centre).
+    pub pivot: HandlePivot,
 }
 
 impl Default for Viewport3D {
@@ -62,6 +75,8 @@ impl Default for Viewport3D {
             camera: ViewportCamera3D::default(),
             preview: true,
             cascade_tint: false,
+            space: HandleSpace::default(),
+            pivot: HandlePivot::default(),
         }
     }
 }
@@ -83,6 +98,15 @@ impl Viewport3D {
             picks: Vec::new(),
             selection: Selection3D::empty(outline()),
             inset: None,
+        }
+    }
+
+    /// How the gizmo stands with `tool` active: this view's switches.
+    pub fn stance(&self, tool: crate::tool::Tool) -> Stance3D {
+        Stance3D {
+            tool,
+            space: self.space,
+            pivot: self.pivot,
         }
     }
 
@@ -138,16 +162,45 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         answered(editor, frame, &picked);
     }
     let marks = icons::icons(frame.world, &view, scene.rect);
+    let screen = Screen3D::new(view, size);
+    let stance = editor.view3d.stance(editor.tool);
+    // The gizmo gets first refusal, as in 2D: a handle over a mesh has to
+    // be grabbable, and a drag on one must not also draw a box.
+    let outcome = match &screen {
+        Some(screen) => editor.gizmo.update_3d(
+            scene,
+            frame.world,
+            &editor.selection,
+            screen,
+            stance,
+            &editor.snap,
+            &mut editor.euler_hints,
+        ),
+        None => {
+            editor.gizmo.cancel_3d_drag();
+            Default::default()
+        }
+    };
+    // One history entry for the whole drag, named after the drag's own
+    // tool, as in 2D.
+    if outcome.dragging.is_some() {
+        let tool = editor.gizmo.active_tool().unwrap_or(editor.tool);
+        editor.history.claim(tool.label());
+    }
     let mut picks = Vec::new();
-    let taken = editor
-        .tools3d
-        .marquee
-        .update(scene, frame.world, &view, &|path| frame.mesh_bounds(path));
-    if let Some(taken) = taken {
-        editor.selection.take(&taken.entities, taken.extend);
+    if outcome.consumed {
+        editor.tools3d.marquee.cancel();
+    } else {
+        let taken = editor
+            .tools3d
+            .marquee
+            .update(scene, frame.world, &view, &|path| frame.mesh_bounds(path));
+        if let Some(taken) = taken {
+            editor.selection.take(&taken.entities, taken.extend);
+        }
     }
     let modifiers = ui.input(|i| i.modifiers);
-    if scene.clicked() && !modifiers.alt {
+    if scene.clicked() && !modifiers.alt && !outcome.consumed {
         if let Some(pointer) = scene.interact_pointer_pos() {
             let click = Click::from_modifiers(modifiers);
             match icons::icon_at(&marks, pointer) {
@@ -173,7 +226,18 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         }
     }
     let selection = &editor.selection;
+    let aspect = size.x / size.y.max(1.0);
+    let painter = ui.painter_at(scene.rect);
+    for entity in selection.iter().filter(|&e| frame.world.is_alive(e)) {
+        let segments = overlays::segments(frame.world, entity, aspect);
+        lines3d::draw(&painter, &view, scene.rect, &segments);
+    }
     icons::draw(ui, scene.rect, &marks, |e| selection.contains(e));
+    if let Some(screen) = &screen {
+        editor
+            .gizmo
+            .draw_3d(ui, scene, frame.world, selection, screen, stance);
+    }
     editor.tools3d.marquee.draw(ui, scene.rect);
     let mut asked = editor
         .view3d
@@ -182,6 +246,11 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     let (primary, others) = outlined(frame.world, &editor.selection);
     asked.selection.primary = primary;
     asked.selection.others = others;
+    let pixels = size * ui.ctx().pixels_per_point();
+    asked.inset = inset::asked(frame.world, &editor.selection, pixels);
+    if let Some(camera) = asked.inset.map(|inset| inset.camera) {
+        inset::draw(ui, scene.rect, frame.view_3d_inset(), camera);
+    }
     frame.show_view_3d(asked);
 }
 
@@ -203,30 +272,4 @@ fn answered(editor: &mut Editor, frame: &mut UiFrame<'_>, picked: &fanalor_core:
 }
 
 #[cfg(test)]
-mod tests {
-    use fanalor_scene::{DirectionalLight3D, SceneId};
-
-    use super::*;
-
-    #[test]
-    fn the_request_holds_the_preview_only_where_the_scene_has_no_light() {
-        let mut world = World::new();
-        let view = Viewport3D::default();
-        let asked = view.request(&world, 1.0, true);
-        assert!(asked.preview.sun && asked.preview.sky);
-        assert!(asked.overlay.grid.is_some());
-        assert!(!asked.overlay.cascade_tint);
-        let sun = world.spawn();
-        world.insert(sun, SceneId::new());
-        world.insert(sun, DirectionalLight3D::default());
-        let lit = view.request(&world, 1.0, false);
-        assert!(!lit.preview.sun, "off when the scene has its own light");
-        assert!(lit.preview.sky);
-        assert_eq!(lit.overlay.grid, None);
-        let off = Viewport3D {
-            preview: false,
-            ..view
-        };
-        assert_eq!(off.request(&world, 1.0, true).preview, Preview3D::OFF);
-    }
-}
+mod tests;

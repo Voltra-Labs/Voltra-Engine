@@ -11,6 +11,7 @@
 
 mod atlas;
 mod comforts;
+mod drag3d;
 mod edits;
 mod prefab_mode;
 mod read;
