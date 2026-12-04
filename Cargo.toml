@@ -20,6 +20,7 @@ fanalor-jobs = { path = "crates/fanalor-jobs" }
 fanalor-nav = { path = "crates/fanalor-nav" }
 fanalor-net = { path = "crates/fanalor-net" }
 fanalor-physics2d = { path = "crates/fanalor-physics2d" }
+fanalor-physics3d = { path = "crates/fanalor-physics3d" }
 fanalor-profile = { path = "crates/fanalor-profile" }
 fanalor-player = { path = "crates/fanalor-player" }
 fanalor-render = { path = "crates/fanalor-render" }
@@ -69,6 +70,14 @@ cpal = "0.18.2"
 # The decoder, trimmed the way `image` is: WAV (`pcm` is its codec) and OGG
 # (`vorbis` is its codec). `default` would also drag in FLAC, MKV, ADPCM and
 # three metadata parsers for formats no scene names.
+# 3D collision geometry: shapes, contact manifolds with feature ids, mass
+# properties, a mesh's internal edges. The dynamics are ours (ARCHITECTURE,
+# "Physics: `parry3d` geometry, our dynamics"); only `fanalor-physics3d` may
+# name it. `spade` (2D triangulation) is left out, and so is
+# `enhanced-determinism`, which would turn on glam's `scalar-math` for the
+# whole workspace. 0.31 needs glam 0.33.7 or later, which the caret on `glam`
+# above resolves to: one glam, and parry's `Vector` is `Vec3`.
+parry3d = { version = "0.31.1", default-features = false, features = ["required-features", "std", "alloc"] }
 symphonia = { version = "0.6.1", default-features = false, features = [
     "wav",
     "pcm",
