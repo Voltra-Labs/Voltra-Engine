@@ -7,9 +7,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use fanalor_assets::{AssetPath, Handle, Panoramas};
-use fanalor_render::render3d::{EnvironmentMap3D, Lighting3D, Panorama, SkyGradient, SkyLight3D};
-use fanalor_render::{wgpu, Renderer};
-use fanalor_scene::{Background3D, CameraClear};
+use fanalor_render::render3d::{EnvironmentMap3D, Panorama};
+use fanalor_render::Renderer;
+use fanalor_scene::Background3D;
+
+use super::sky_key::{gradient, gradient_key, SkyKey};
 
 /// How many [`Skies::tick`]s a map may go undrawn before it is let go: a
 /// few frames' worth, so a sky the frame stops showing frees its cube (a
@@ -17,15 +19,6 @@ use fanalor_scene::{Background3D, CameraClear};
 /// drawn by every frame — or by both the texture and the screen pass of
 /// one — is kept.
 const KEEP_UNUSED: u64 = 4;
-
-/// What a map was made from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum SkyKey {
-    /// A panorama file, by its handle.
-    Panorama(Handle<Panorama>),
-    /// A gradient that lights, by its colours' bits.
-    Gradient([u32; 9]),
-}
 
 /// A map, and what it was made of: the panorama's revision and the cube
 /// size asked for.
@@ -208,96 +201,5 @@ impl Skies {
                 last_used: tick,
             },
         );
-    }
-}
-
-/// Lights `lighting` from the sky drawn behind, times `energy` — an
-/// environment's `ambient: FromSky`: from the map's irradiance (and so its
-/// reflections) for a panorama or a gradient; from the colour behind for
-/// the camera's clear — the camera's own colour, else the renderer's
-/// `background`. A colour background's colour was taken by the gather.
-pub(super) fn light_from_sky(
-    lighting: &mut Lighting3D,
-    (background, map): (&Background3D, Option<&EnvironmentMap3D>),
-    energy: f32,
-    camera: CameraClear,
-    background_color: wgpu::Color,
-) {
-    match (background, map) {
-        (Background3D::Clear, _) => {
-            let behind = match camera {
-                CameraClear::Color([r, g, b, _]) => [r, g, b],
-                CameraClear::Background => {
-                    let c = background_color;
-                    [c.r, c.g, c.b].map(|c| c as f32)
-                }
-            };
-            lighting.ambient = behind.map(|c| c * energy);
-        }
-        (_, Some(map)) => {
-            lighting.sky_light = Some(SkyLight3D {
-                irradiance: *map.irradiance(),
-                energy,
-            });
-        }
-        _ => {}
-    }
-}
-
-/// A gradient's key: its colours' bits, so any change makes another map.
-fn gradient_key(sky: SkyGradient) -> SkyKey {
-    let mut bits = [0; 9];
-    for (i, c) in [sky.top, sky.horizon, sky.bottom]
-        .iter()
-        .flatten()
-        .enumerate()
-    {
-        bits[i] = c.to_bits();
-    }
-    SkyKey::Gradient(bits)
-}
-
-/// The gradient a key was made from, sanitized as the sky draws it.
-fn gradient(bits: [u32; 9]) -> SkyGradient {
-    let c = |i: usize| {
-        [bits[i], bits[i + 1], bits[i + 2]].map(|b| {
-            let c = f32::from_bits(b);
-            if c.is_finite() {
-                c.max(0.0)
-            } else {
-                0.0
-            }
-        })
-    };
-    SkyGradient {
-        top: c(0),
-        horizon: c(3),
-        bottom: c(6),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_gradient_s_key_holds_its_colours_and_sanitizes_on_the_way_back() {
-        let sky = SkyGradient {
-            top: [0.1, 0.2, 0.3],
-            horizon: [1.0, 2.0, 3.0],
-            bottom: [-1.0, f32::NAN, 0.5],
-        };
-        let SkyKey::Gradient(bits) = gradient_key(sky) else {
-            panic!("a gradient");
-        };
-        let back = gradient(bits);
-        assert_eq!(back.top, sky.top);
-        assert_eq!(back.horizon, sky.horizon);
-        assert_eq!(back.bottom, [0.0, 0.0, 0.5]);
-        let other = SkyGradient {
-            top: [0.1, 0.2, 0.31],
-            ..sky
-        };
-        assert_ne!(gradient_key(sky), gradient_key(other));
     }
 }

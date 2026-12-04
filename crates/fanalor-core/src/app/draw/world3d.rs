@@ -21,10 +21,12 @@ use fanalor_scene::{DrawList3D, MeshInstance3D};
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
+mod from_sky;
 mod lights;
 mod previews;
 mod shadows;
 mod skies;
+mod sky_key;
 mod sources;
 mod surfaces;
 
@@ -264,7 +266,7 @@ impl World3D {
         let mut lighting = gathered.lighting;
         lighting.sky = sky;
         if let Some(energy) = gathered.sky_ambient {
-            skies::light_from_sky(
+            from_sky::light_from_sky(
                 &mut lighting,
                 (&resolved.background, environment),
                 energy,
