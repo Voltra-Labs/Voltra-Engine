@@ -88,7 +88,8 @@ version bump is a one-line change.
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
 | `fanalor-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
 | `fanalor-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
-| `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld`, `PhysicsClock`, `candidate_pairs`, `Contact`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent`, `query::ray`, `QueryFilter`, `RayHit`, `PoseHistory`, `Rewound` |
+| `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld2D`, `PhysicsClock`, `candidate_pairs`, `Contact2D`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent2D`, `query::ray`, `QueryFilter`, `RayHit2D`, `PoseHistory2D`, `Rewound2D` |
+| `fanalor-physics3d` | The 3D simulation over `parry3d` geometry — the only crate naming `parry3d`: shapes from `Collider3D`, a sweep-and-prune broad phase, parry's manifolds, TGS Soft with two-tangent friction; stepped after 2D | `PhysicsWorld3D`, `SolverParams`, `Contact3D`, `step::step`, `broad::sweep`, `narrow::Narrow`, `cache::ImpulseCache` |
 | `fanalor-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
 | `fanalor-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
 | `fanalor-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
@@ -107,7 +108,6 @@ Added only when there is code to put in them:
 | Crate | Purpose | Blocked on |
 | --- | --- | --- |
 | `fanalor-gltf` | Parses glTF 2.0 bytes into engine-neutral data; the only crate naming `gltf` and `bevy_mikktspace` | Stage 143 ("3D: a parallel subsystem") |
-| `fanalor-physics3d` | 3D bodies, solver, queries, characters, joints over `parry3d` geometry; the only crate naming `parry3d`. `fanalor-physics2d` becomes `fanalor-physics2d` the same stage | Stage 148 |
 
 ## Frame flow
 
@@ -170,7 +170,10 @@ surface material, lit by one sun and an ambient* under Decisions; stage
 138 — custom surface materials (the "Custom" and "Every pass runs the
 material" lines of "Materials"), see *A surface material may write its own
 `surface()`, composed around the engine's vertex stage and lighting* under
-Decisions. Everything else below is still a plan. Each stage that lands writes
+Decisions; stage 148 — the first part of "Physics: `parry3d` geometry, our
+dynamics" (bodies, colliders, the step and the solver; the parenting
+rules but compounds), see *3D bodies step through parry's manifolds and
+our TGS Soft* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -738,7 +741,9 @@ of several nodes, and every import-generated collider. So, for 3D:
   and a 1000-body pile must step in under 4 ms median. Then `rapier3d`
   becomes the fallback *behind the same components* (`RigidBody3D`,
   `Collider3D` live in `fanalor-scene` and do not change), the user decides,
-  and this entry records why.
+  and this entry records why. **Measured at stage 148: both pass**
+  (on the development machine; no CI runner times yet) — see *3D bodies
+  step through parry's manifolds and our TGS Soft*.
 - The two physics worlds never interact. Both step in core's fixed tick,
   2D then 3D, each only when it has bodies.
 
@@ -11521,6 +11526,164 @@ shadow map has no 2D twin — and changes no 2D type.
   needs a channel from a tick to the renderer: 140b); a second sun's
   shadows.
 
+### 3D bodies step through parry's manifolds and our TGS Soft (stage 148)
+
+The first part of "Physics: `parry3d` geometry, our dynamics": bodies,
+colliders, the step and the solver, behind the benchmark gate that entry
+set. Contacts are found by parry; everything that is engine — what a body
+is, which pairs are looked at, how impulses are found and remembered — is
+`fanalor-physics3d`'s.
+
+- **The rename first** (`refactor(physics2d): rename from
+  fanalor-physics`, move-only): the crate, its path and its dimensioned
+  types (`PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`, `RayHit2D`,
+  `ShapeHit2D`, `PoseHistory2D`, `Rewound2D`, `Slide2D`). The old names
+  are `#[deprecated]` aliases in `fanalor_physics2d` and `fanalor_core`
+  for 0.5, as stage 132's were.
+- **The components** (`fanalor-scene`): `RigidBody3D` — `body_type`
+  (2D's `BodyType`), `mass: BodyMass3D` (`Total` kilograms, the default
+  1, or `Density` kg/m³ over the collider's volume), velocities, gravity
+  scale, damping, `lock_translation`/`lock_rotation` per world axis;
+  every field but the type has a serde default. `Collider3D` — `shape`
+  (`Sphere`, `Box`, `Capsule` and `Cylinder` along Y, `ConvexHull` of
+  points, `Mesh` of a `MeshPath`) and an `offset` in the entity's space.
+  `Collider3D::problem` refuses a mesh on a dynamic body (a triangle soup
+  has no inside to weigh or to push out of — Unity's and Godot's rule);
+  the inspector shows it under the shape and the step warns once and
+  leaves the collider out. `PhysicsMaterial` is the 2D one, unchanged.
+  Both are registered with templates; the file format stays at version 2,
+  new components needing none.
+- **Parenting** (`hierarchy::can_parent`): a body may now have children,
+  in both dimensions, as long as they take no part in physics — they
+  follow it through the hierarchy, and the solver never reads them. A
+  body or a collider (2D or 3D) is still refused as a child:
+  `takes_part_in_physics` knows all four components. Colliders on a
+  body's descendants (compounds) and static colliders under a level root
+  are 149: until then a collider is a root, so its transform is its world
+  pose.
+- **Shapes** (`shape.rs`, `colliders.rs`): built from `Collider3D` and the
+  transform's scale (absolute: a mirror does not turn a box inside out),
+  cached per entity until either changes. A capsule shorter than its
+  caps is a ball; a hull of fewer than four points or of no volume is
+  refused (`ShapeError::FlatHull`), as are non-finite and sub-0.1 mm
+  sizes. A mesh collider reads a built-in mesh's triangles from
+  `Meshes`; a file mesh is refused, said once — no mesh file format is
+  read yet (glTF is 143). Meshes are built with `FIX_INTERNAL_EDGES`, which is
+  what keeps a hull sliding across two triangles' shared edge from
+  catching on it.
+- **The step** (`step.rs`), from `PhysicsWorld3D::step_once`: place every
+  collider (world pose, bounds grown by `speculative_distance`) → sweep
+  and prune → parry's manifolds → gather the bodies → prepare → four
+  sub-steps → restitution → store the impulses → write the world once.
+  The broad phase sweeps along the axis the bounds' centres spread most
+  along this step, reading a compact sorted copy of the bounds; a pair
+  needs a dynamic side. The narrow phase keeps each pair's manifolds and
+  parry's workspace for as long as the bounds overlap, in the sweep's
+  order, so this step's pairs meet last step's in one merge. A manifold
+  of more than four points is cut to four (deepest, farthest from it,
+  then the two that span most area), the reduction Box2D and Bullet use.
+- **Gather and the inertia tensor** (`body.rs`, `mass.rs`): mass and
+  inertia come from parry's mass properties of the scaled shape —
+  scaled to a total mass or taken from a density — and the inverse
+  tensor is put in world space once, from the step's starting pose
+  (`R I⁻¹ Rᵀ`, locked axes removed). The sub-steps share it: the turn
+  within one 60 Hz step is small, and Box2D's 2D scalar inertia makes the
+  same assumption for free. The solver moves the centre of mass; the
+  entity's origin follows.
+- **The solver** (`constraint.rs`, `solve.rs`): 2D's TGS Soft with
+  vectors for scalars. A contact's normal points from `a` to `b`; each
+  point carries its anchors, the separation with the anchors' part taken
+  out, and per direction (normal, two tangents) the spin a unit impulse
+  gives each body, `I⁻¹ (r × axis)`, worked out at prepare, so the solve
+  never touches a tensor (Rapier keeps the same products). Friction is
+  two tangents clamped *together* to a disc of `μ·λn` — a body sliding
+  diagonally is not given √2 the grip — and the friction impulse is
+  remembered as a world vector, so a normal that wobbles between steps
+  projects it onto the new tangents instead of dropping it. Restitution
+  is 2D's: after the sub-steps, at points that closed faster than
+  `restitution_threshold` and touched.
+- **The loop is Box2D v3's**: every sub-step integrates velocities, warm
+  starts, solves with the soft bias, integrates positions, then relaxes
+  without the bias. 2D does both once per step for its contacts. In 3D
+  that was measured wrong: with the impulse carried across a whole step,
+  the soft spring's `impulse_scale` leaks four sub-steps' worth, and a
+  ten-box stack sank a centimetre per contact (11.6 cm of drift at the
+  top); per sub-step it held to 3.8 cm before the two changes below.
+- **Warm starting by feature, then by place** (`cache.rs`): a point is
+  keyed by its pair and `[subshape1, subshape2, fid1, fid2]` — parry's
+  feature ids — as "Warm starting, and the pair is what persists" plans.
+  Two equal faces resting on each other clip to corners of *both* boxes a
+  hair apart, and which of each coincident pair parry keeps flips with
+  rounding: same place, new ids, and every flip was a cold start — a kick
+  the stack swayed under. So a point whose id is new takes the impulse of
+  last step's point of the same pair nearest it within 2 cm
+  (`MATCH_DISTANCE`) — the matching Bullet and PhysX do by position, kept
+  behind the feature match. The cache is by pair, points side by side: a
+  short scan finds an id, and a pile costs a map entry per pair.
+- **`contact_damping_ratio` is 2, not 2D's 10** — the one default the
+  dimensions do not share (`SolverParams` keeps 2D's names and every
+  other default). At 10 the bias is slow (9 m/s per metre of overlap at
+  30 Hz), and a 3D stack rocks about its boxes' edges, a mode a 2D stack
+  does not have; the ten-box stack's top drifted, at ζ = 10, 5, 2 and 1:
+  0.92, 0.27, 0.020 and 0.11 cm (8 sub-steps at ζ = 10: 0.51 cm). Box2D's
+  own joint damping ratio is 2.
+- **Threads** (`fanalor-jobs`): the sweep, the narrow phase and prepare
+  are spread over a pool once a step has 256 colliders or pairs
+  (`PARALLEL_COLLIDERS`, `PARALLEL_PAIRS`, `PARALLEL_CONTACTS`), made the
+  first time and kept for the scene; each writes only its own slots and
+  the results are joined in order, so one thread and twelve give the
+  same contacts and constraints (`tests/parallel.rs`). The sub-steps stay
+  on one thread: a pile is one island, and splitting it needs graph
+  colouring. On the web the pool has no workers and runs it all in place.
+- **Core** (`simulation.rs`): 2D steps, then 3D, in the same fixed tick,
+  with `App::gravity_3d` (−9.81 m/s² along Y). The 3D world steps only
+  while some entity has a `RigidBody3D` — colliders alone cannot move.
+  **2D still steps every tick**, as it did: its world owns the fixed
+  clock both use, and its step reports the `Touch::Ended` of the last
+  body to go, which skipping would lose.
+  A scene load and stopping play reset the 3D world with the 2D one.
+- **The gate**, 60 Hz, default `SolverParams`, release, on the
+  development machine (Windows, Ryzen 5 5600X, 6 cores / 12 threads;
+  not a CI runner — there is none for timings yet):
+  - ten-box stack (1 m boxes, 10 s): the top drifted **0.020 cm and
+    0.000°** from where it settled (gate 1 cm, 1°) —
+    `tests/gate.rs`, run in every `cargo test`.
+  - 1000-body pile (a 10 × 10 × 10 lattice of boxes and every fourth a
+    ball, falling and settling for 10 s; ~1 760 contacts, ~5 000 points):
+    **3.49–3.57 ms median per step** (gate 4 ms) — `tests/gate.rs`, ignored
+    unless `--release -- --ignored`. Measured with the machine otherwise
+    quiet (CPU load under 20 %); with other builds holding it at 100 %
+    the same binary gives 4.4–4.5 ms — the threaded phases have no idle
+    cores, and the solve shares its core with an SMT twin.
+  - Getting there, from 9.9 ms: reusing the constraint storage (a fresh
+    megabyte a step was most of the solve), the per-direction products
+    above in 16-byte vectors, a pair cache instead of a point map, the
+    narrow phase's merge instead of a rebuilt map, the compact sweep,
+    then the threads.
+  - `cargo xtask bench`: `physics3d/stack/10` 40.7 µs a step,
+    `physics3d/pile/1k-bodies`
+    5.1 ms a step — the pile's mean over its first four seconds, the drop
+    and settling, with the machine partly loaded: not the gate's figure.
+- **Web**: `cargo xtask dist --web` builds it; the wasm sizes before and after
+  are in `docs/WEB.md`.
+- **What the engines do**: Box2D v3 — the soft step, the loop, the
+  relax and restitution passes, the speculative distance; Rapier — the
+  same parry, feature-id warm starting and the precomputed `I⁻¹(r×n)`,
+  but its own world of bodies we decided against; Avian — parry under
+  in-house dynamics, the shape chosen; Bullet and PhysX — matching
+  contacts by position, kept here as the fallback; Jolt (Godot 4.6's
+  default) — friction at the manifold's centre, not adopted: per point is
+  2D's and what the slope test pins.
+- **Not yet**: sleeping, collision layers, sensors and contact events
+  (149); compound colliders on a body's children and static colliders
+  under a level root (149); mesh colliders from files (after glTF, 143); ray and shape
+  queries, continuous collision, the character body (152); joints
+  (153); rewind for lag compensation; gyroscopic torque (a long thin body
+  spinning about an unstable axis does not tumble); rolling resistance
+  (a ball on a flat floor rolls until friction elsewhere stops it); the
+  debug overlay of 3D shapes and contacts; a parallel solve (graph
+  colouring).
+
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 
 Stage 99. A `ParticleEmitter` gained, all `#[serde(default)]` and unwritten
@@ -12533,3 +12696,13 @@ Both differ from most training data and from every tutorial written against
 | Slerp and angles (stage 134) | `Quat::slerp` takes the short way by negating `end` when `dot < 0` (so `slerp(a, b, 1)` can be `−b`), falls back to a normalised lerp above `dot > 1 − ε`, and is not bit-exact at `s = 0` or `1`; `slerp_long` keeps the direction. `Quat::lerp` aligns the hemisphere too. `angle_between` is `2·acos(|dot|)`, about 10⁻³ rad off near zero in `f32` — tests measure `2·asin(|(a·b⁻¹).xyz|)`. `Quat` is `#[repr(transparent)]` over `__m128` on SSE2: 16-byte aligned, so an enum holding one is too (`keyframes::Value` is 32 bytes) |
 | Affine decomposition | `Affine3A::to_scale_rotation_translation` only `glam_assert`s a non-zero determinant: with the assert off, a zero scale gives a NaN rotation, so a caller checks `matrix3.determinant()` first; the x scale takes the determinant's sign |
 | Parry | `parry3d` 0.31 needs `glamx ^0.3`, which needs `glam ^0.33.7`. The workspace's `glam = "0.33.3"` is a caret requirement, so the lock resolves the newest 0.33 by itself; writing `0.33.7` documents the floor. glam 0.34 exists: the workspace moves when parry does. Leave parry's `enhanced-determinism` off (it enables glam `scalar-math` everywhere) |
+
+### `parry3d` 0.31 notes (stage 148)
+
+| Thing | parry3d 0.31.1 |
+| --- | --- |
+| Math types | `parry3d::math::Vector` is glam's `Vec3`; `Pose` is glamx's `Pose3 { rotation: Quat, translation: Vec3 }`: `Pose::from_parts(t, r)`, `Pose::IDENTITY`, `a.inv_mul(&b)` (`a⁻¹·b`), `pose * point` |
+| Features | `default-features = false, features = ["required-features", "std", "alloc"]` leaves out `spade` and `enhanced-determinism`; both build for `wasm32-unknown-unknown` |
+| Shapes | `SharedShape::{ball, cuboid, capsule_y, cylinder, convex_hull, trimesh_with_flags}`; `convex_hull` answers `None` for points with no volume; `TriMeshFlags::FIX_INTERNAL_EDGES` bends a mesh's contact normals so a body sliding over a shared edge does not catch |
+| Manifolds | `DefaultQueryDispatcher` through the `PersistentQueryDispatcher` trait: `contact_manifolds(&pos12, g1, g2, prediction, &mut Vec<ContactManifold<(), ()>>, &mut Option<ContactManifoldsWorkspace>)`, `Err` for an unsupported pair (mesh–mesh). Keep the vector and the workspace per pair across steps. A manifold: `local_n1` (in shape 1's frame), `points` (`local_p1`, `local_p2`, `dist`, `fid1`/`fid2` as `PackedFeatureId(u32)`), `subshape1`/`subshape2`, and `subshape_poses` when a point's frame is a triangle's, not the shape's |
+| Bounds and mass | `shape.compute_aabb(&pose)`; `BoundingVolume::loosened` (import the trait); `shape.mass_properties(density)` → `MassProperties { local_com, inv_mass, inv_principal_inertia, principal_inertia_local_frame }`, `mass()` |

@@ -109,9 +109,10 @@ docs/                ARCHITECTURE.md, CONVENTIONS.md, MCP.md, WEB.md,
 
 - **No `src/` at the workspace root.** The root manifest is virtual.
 - **Only `fanalor-core` depends on `winit`. Only `fanalor-render` depends on
-  `wgpu`. Only `fanalor-audio` depends on `cpal` and `symphonia`.** Other crates
-  use the re-exports. If a change would make `fanalor-render` import `winit`,
-  the design is wrong — pass a `wgpu::SurfaceTarget` instead.
+  `wgpu`. Only `fanalor-audio` depends on `cpal` and `symphonia`. Only
+  `fanalor-physics3d` depends on `parry3d`.** Other crates use the re-exports. If a
+  change would make `fanalor-render` import `winit`, the design is wrong —
+  pass a `wgpu::SurfaceTarget` instead.
 - **No ECS, scene-graph or engine-framework crates.** Writing those in-house is
   the point. Leaf libraries (math, serde, physics, `egui`) are fine.
   `egui-wgpu` is unusable (pinned to wgpu 29); use
