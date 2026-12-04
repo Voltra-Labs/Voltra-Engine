@@ -104,6 +104,8 @@ impl Gathered3D {
             self.background = Background3D::DAYLIGHT;
             self.lighting.sky = Background3D::DAYLIGHT.sky().map(Into::into);
             self.lighting.ambient = PREVIEW_AMBIENT;
+            // A colour, not the sky's light: the preview is no `FromSky`.
+            self.sky_ambient = None;
         }
         self
     }
