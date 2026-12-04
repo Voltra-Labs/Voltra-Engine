@@ -90,6 +90,7 @@ crates/
   fanalor-audio/      mixer, decoding, output device         — owns cpal+symphonia
   fanalor-core/       platform layer: event loop, window     — owns winit
   fanalor-net/        datagram transports, connections       — owns tungstenite
+  fanalor-gltf/       glTF bytes into model data             — owns gltf+bevy_mikktspace
   fanalor-replication/  snapshots/deltas, interpolation, prediction
   fanalor-editor/     the editor binary
   fanalor-player/     the player binary: runs a scene, no editor linked
@@ -109,7 +110,8 @@ docs/                ARCHITECTURE.md, CONVENTIONS.md, MCP.md, WEB.md,
 
 - **No `src/` at the workspace root.** The root manifest is virtual.
 - **Only `fanalor-core` depends on `winit`. Only `fanalor-render` depends on
-  `wgpu`. Only `fanalor-audio` depends on `cpal` and `symphonia`.** Other crates
+  `wgpu`. Only `fanalor-audio` depends on `cpal` and `symphonia`. Only
+  `fanalor-gltf` depends on `gltf` and `bevy_mikktspace`.** Other crates
   use the re-exports. If a change would make `fanalor-render` import `winit`,
   the design is wrong — pass a `wgpu::SurfaceTarget` instead.
 - **No ECS, scene-graph or engine-framework crates.** Writing those in-house is

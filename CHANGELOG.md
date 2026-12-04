@@ -100,6 +100,24 @@ stages land, for the 0.5 entry.
   `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
   `DrawList3D` the casters.
 
+### Added
+- **glTF models** (stage 143): a new crate, `fanalor-gltf`, reads `.gltf`
+  and `.glb` from bytes into engine-neutral model data — every accessor
+  range checked, sizes capped, URIs confined to the asset root, a file
+  requiring Draco, meshopt, KTX2/BasisU or WebP refused by name, flat
+  normals and MikkTSpace tangents made when missing. `fanalor-assets`
+  gains `Models`: a model's primitives go into `Meshes`, its materials
+  into `Materials` as surface materials and its images into `Textures`,
+  each under a sub-asset path (`models/crate.glb#Mesh0/Primitive0`,
+  `#Material0`, `#Image0`) a `MeshInstance3D` names; loaded on demand,
+  natively and from the web build's pack, and hot reloaded under the
+  handles they had (`.gltf`, `.glb` and `.bin` are watched).
+  `Meshes::insert_file`/`remove_file`, `Materials::insert_surface`,
+  `Textures::provide`; textures read JPEG as well as PNG
+  (`fanalor_render::texture::decode_image`; the workspace `image` gains
+  `jpeg`, and `TEXTURE_EXTENSIONS` lists `jpg` and `jpeg`). Guide
+  chapter 12.
+
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
   binaries follow them, and the public site is

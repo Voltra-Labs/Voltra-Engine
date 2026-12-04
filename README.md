@@ -273,7 +273,8 @@ Fanalor-Engine/
 │   ├── fanalor-ecs/       # entities and components — zero dependencies
 │   ├── fanalor-jobs/      # worker pool, scoped jobs that borrow — std only
 │   ├── fanalor-profile/   # where a frame's time goes: scopes, counters — std only
-│   ├── fanalor-assets/    # handles, paths, the texture cache, hot reload
+│   ├── fanalor-gltf/      # glTF 2.0 bytes into model data  (owns gltf, bevy_mikktspace)
+│   ├── fanalor-assets/    # handles, paths, the texture cache, models, hot reload
 │   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
 │   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
 │   ├── fanalor-scene/     # Transform2D, Sprite2D, and the geometry they become
@@ -482,6 +483,7 @@ a row is added below as each stage lands.
 | 139 | Lights and the environment: `PointLight3D`, `SpotLight3D`, up to four suns, light layers; forward with each mesh's eight most important lights; a gradient sky, ambient energy, height fog | done |
 | 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
 | 141 | Image-based light from an HDR sky: the render half and the panorama loader built; the scene, wiring, editor, docs and review to do (`docs/superpowers/STATUS.md`) | in progress |
+| 143 | glTF I: `fanalor-gltf` parses `.gltf`/`.glb` from bytes (checked accessors, caps, URIs confined to the root, refusals with reasons, MikkTSpace tangents); `Models` stores a model's primitives, surface materials and PNG/JPEG images under sub-asset paths (`crate.glb#Mesh0/Primitive0`), loaded on demand, hot reloaded under stable handles, native and web | done |
 
 ## Contributing
 

@@ -84,7 +84,8 @@ version bump is a one-line change.
 | `fanalor-ecs` | Entity handles and component storage. No dependencies at all | `World`, `Entity`, `SparseSet` |
 | `fanalor-jobs` | The worker pool and scoped jobs that borrow from their caller. Standard library only | `JobPool`, `Scope` |
 | `fanalor-profile` | Where a frame's time goes: named scopes and counters, recorded per thread, summarised as a tree. Standard library only | `scope`, `count`, `end_frame`, `Summary`, `Recorder` |
-| `fanalor-assets` | Asset identity, the texture, atlas and clip caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips` |
+| `fanalor-gltf` | glTF 2.0 bytes into engine-neutral model data: checked accessors, caps, URIs judged, refusals with reasons, MikkTSpace tangents. No file system, no GPU. Owns `gltf` and `bevy_mikktspace` | `parse`, `Model`, `Limits`, `GltfError` |
+| `fanalor-assets` | Asset identity, the texture, atlas, clip, mesh and model caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips`, `Meshes`, `Models` |
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
 | `fanalor-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
 | `fanalor-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
@@ -106,7 +107,6 @@ Added only when there is code to put in them:
 
 | Crate | Purpose | Blocked on |
 | --- | --- | --- |
-| `fanalor-gltf` | Parses glTF 2.0 bytes into engine-neutral data; the only crate naming `gltf` and `bevy_mikktspace` | Stage 143 ("3D: a parallel subsystem") |
 | `fanalor-physics3d` | 3D bodies, solver, queries, characters, joints over `parry3d` geometry; the only crate naming `parry3d`. `fanalor-physics` becomes `fanalor-physics2d` the same stage | Stage 148 |
 
 ## Frame flow
@@ -624,6 +624,13 @@ texels*. The rest is the plan.
   is the first thing a user would see on an imported model.
 
 ### Models: glTF
+
+**Built (stage 143)** for parsing and assets — the crate, the refusals,
+`Models` and the sub-asset paths, meshes into `Meshes`, materials as
+surface materials, images through `Textures`, hot reload — see *A glTF
+file is parsed from bytes, refused whole or stored as parts under
+sub-asset paths*. The scene half (node tree, instances, import
+settings) is 144's; skins and animations 154–155's.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -11521,6 +11528,141 @@ shadow map has no 2D twin — and changes no 2D type.
   needs a channel from a tick to the renderer: 140b); a second sun's
   shadows.
 
+### A glTF file is parsed from bytes, refused whole or stored as parts under sub-asset paths (stage 143)
+
+"Models: glTF", built for parsing and assets. It mirrors the 2D decision
+*Hot reload swaps contents under a stable handle*: a model's parts are
+handles like a texture's, and a re-import replaces what is behind them.
+
+- **Two crates, one direction.** `fanalor-gltf` (new; the only crate
+  naming `gltf` 1.4.1 and `bevy_mikktspace` 1.0.0) turns bytes into an
+  engine-neutral `Model` — primitives as separate attribute arrays,
+  materials as glTF's numbers with image indices, images as embedded
+  bytes or a relative path, the node tree with TRS, cameras and
+  `KHR_lights_punctual` lights in their own units — and depends on no
+  engine crate, so it is tested with bytes alone. `fanalor-assets` owns
+  the asset root, the funnel (`fs::read`: the disk, or the web build's
+  mounted pack) and the three stores, so `Models` lives there and hands
+  `parse` a `fetch` closure for external buffers. Images are not
+  fetched by the parser: a relative image comes back as its path and
+  goes through `Textures::load`, so two models naming one PNG share it.
+- **`gltf` without `utils` or `import`.** `import` reads the file
+  system, decodes images with its own `image` and base64 0.13, and
+  would bypass the root and the funnel. `utils`' accessor reader
+  computes `count - 1` and `stride * (count - 1)` unchecked from a
+  number the file chose (a debug panic on `count: 0`, a wrapped range in
+  release) — so it is not enabled, and `accessor.rs` reads every
+  accessor with checked arithmetic, refusing a range past its view or
+  its buffer with the numbers. `Glb::from_slice` subtracts 12 from the
+  header's length unchecked, so the header is checked first. The
+  document is parsed `from_slice_without_validation`, its
+  `extensionsRequired` refused by name (Draco, meshopt, KTX2/BasisU,
+  WebP, quantized vertices: what a person unticks in an exporter), then
+  validated through `Document::from_json` — after which the wrapper's
+  `unwrap`s (texture sources, spot parameters, default scene) hold.
+- **Refused whole, with the reason.** `GltfError` names the extension,
+  the URI and why, the accessor and its byte range, the index and the
+  vertex count, the cap and the size; `Models` logs it once and stores a
+  `ModelAsset` with `error` set and no parts, so a scene naming one of
+  its primitives opens and draws the magenta cube, warned once by
+  `Meshes::resolve`. Caps (`Limits::DEFAULT`): 512 MiB file and buffers
+  (buffers capped on their declared lengths before anything is
+  fetched), 16 Mi elements an accessor (checked before allocating),
+  16 384 primitives, 65 536 nodes, 1 024 images, 4 096 materials. A node
+  with two parents, a self-child or a loop is refused, so a later walk
+  cannot recurse forever. A URI with any scheme but `data:` (RFC 3986's
+  grammar, so `C:\` is one too) or an absolute path is refused before
+  `fetch` is asked; `models/beside.rs` joins a relative one to the
+  model's folder, lets `..` climb within the root
+  (`../textures/a.png`), refuses one past it, and checks the result
+  with `AssetPath::new` again. An image that will not decode is not a
+  refusal: it is the checker under its own handle, as any texture.
+- **What is made**: flat normals (unwelded) when a primitive has none,
+  as glTF requires; MikkTSpace tangents (`bevy_mikktspace`, default
+  features: byte-identical to the C reference) when it has no `TANGENT`
+  — fed V flipped (`1 − v`), because glTF's UV origin is the top-left and
+  MikkTSpace measures V upward, so `cross(normal, tangent) * w` points
+  up the image as the built-in meshes' do. Written per vertex index, as
+  Bevy does; a vertex the algorithm leaves without one (a degenerate
+  face with no neighbour) gets a perpendicular unit vector. Strips and
+  fans become lists, counter-clockwise. `COLOR_0`, `TEXCOORD_1`+, a
+  texture reading another UV set, morph targets, points and lines, empty
+  primitives, skins and animations are each counted and said once per
+  file (`Model::warnings`), and `Models` says only warnings a reload has
+  not said before.
+- **Sub-asset paths** (`models/label.rs`): `file#Mesh{m}/Primitive{p}`,
+  `file#Material{n}`, `file#Image{n}` — the file's own indices, Bevy's
+  labelled-asset shape. They are plain `AssetPath`s (`#` is allowed, `:`
+  still is not), so a `MeshInstance3D`'s mesh and material fields, the
+  scene format and every store take them unchanged; `ModelLabel::split`
+  splits at the last `#` and only for a `.gltf`/`.glb` file, so a file
+  whose own name holds `#` still works. A primitive goes into
+  `Meshes::insert_file`, a material into `Materials::insert_surface` (a
+  `MaterialFile::surface` whose texture fields are the image paths, so
+  the existing resolve finds them), an embedded image into
+  `Textures::provide` (decoded on the CPU first: `decode_image`, PNG or
+  JPEG by their bytes; the workspace `image` gained `jpeg`). Everything is
+  prepared and checked on the CPU (`models/prepare.rs`) before any store
+  is touched, so a refusal never leaves a model half in.
+- **On demand, before the frame** (`fanalor-core`'s
+  `world3d/models.rs`): each frame, a mesh instance's mesh or material
+  path not seen before is split; a model part loads its file into the
+  stores, before `resolve_surfaces` reads the materials. A path is
+  judged once (a set of seen paths), so the per-instance cost is a hash
+  lookup.
+- **Hot reload updates every handle.** `.gltf`, `.glb` and `.bin` are
+  watched; `Models::reload` takes a model file or a buffer one read,
+  prepares it again and installs it under the handles the old parts had:
+  `Meshes` replaces the triangles (re-uploaded next frame), `Materials`
+  the file with a new revision (pipelines made again), `Textures` the
+  pixels and bind groups. A primitive the file lost is removed from
+  `Meshes` (its instances draw the cube); a lost material stays as it
+  was. A re-import that is refused keeps everything and warns.
+- **Tests**: `fanalor-gltf` — `uri.rs` (schemes, `data:`, percent
+  escapes), `tangents.rs` (a wall, a floor and its mirror, a sheared
+  triangle against Lengyel's tangent, all within 1e-4; flat normals),
+  `parse/mesh.rs`, `warnings.rs`, `tests/parse.rs` (fixtures written by
+  the tests through `fanalor-testkit::gltf`: a triangle with a `data:`
+  buffer, a `.glb` of two meshes and a tree, a textured quad with
+  `KHR_texture_transform`/`KHR_materials_unlit`, generated tangents equal
+  to (1, 0, 0, 1) within 1e-4; refused: a bad index, an accessor past its
+  view, three caps, Draco, a scheme and a fetch refusal, a short buffer,
+  a cut GLB header, a loop and two parents; warned once: colours, a
+  second UV set, morph targets; cameras and lights). `fanalor-assets` —
+  `models/{label,beside,tests}.rs` (two meshes by label, a `.bin` and a
+  texture beside the model, a URI escaping the root for a buffer and an
+  image, PNG and JPEG inside, a model read from a mounted pack with no
+  disk, Draco and caps), `meshes.rs` (a file mesh replaced under its
+  handle and removed), `tests/models.rs` (GPU: the stores filled by
+  label, a re-import swapping all three under their handles, the lost
+  primitive magenta, a refused re-import keeping everything, a `.bin`
+  reloading its model). `fanalor-render` — `decode_image` tells PNG and
+  JPEG apart. `fanalor-core/tests/models3d.rs` — a textured unlit quad
+  through the frame with no tone curve reads back its PNG's own bytes
+  (±2; sampled as linear it would be 28 brighter), then the file saved
+  in another colour draws that through `Headless::reload`; the shipped
+  `scenes/models3d.ron` draws `models/pair.gltf`'s panel and tile in
+  their colours. Web: `models3d.mjs` on WebGPU and WebGL2.
+- **What the engines do**: Bevy loads glTF as one asset with labelled
+  sub-assets (`#Mesh0/Primitive0`, `#Material0`), generates MikkTSpace
+  tangents with the same crate, refuses unsupported required extensions,
+  and hot reloads the whole file; Godot imports a glTF into its own
+  resources and a scene on import (`.import` files), Unity into a model
+  prefab with sub-assets. Ours is Bevy's runtime shape — the format is
+  the file, no import cache — because the editor has no import pipeline
+  and a web build reads the same files; import settings beside the file
+  are 144's, as Godot's `.import`.
+- **Not yet**: placing a model as a prefab instance (144); skins and
+  animations (154–155); the file's samplers (wrap, filter: the project's
+  filter applies); a texture on `TEXCOORD_1`; a `KHR_texture_transform`
+  per texture (the base colour's applies to all, warned); sparse
+  accessors (refused with that reason); morph targets; quantized vertices
+  (`KHR_mesh_quantization`, refused though the reader could take it,
+  because `gltf`'s validation will not); Draco, meshopt, KTX2/BasisU,
+  WebP; loading a model on a worker (prepare is CPU-only and could move
+  onto `fanalor-jobs` unchanged); an asset-browser entry and thumbnail
+  for a model (144).
+
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 
 Stage 99. A `ParticleEmitter` gained, all `#[serde(default)]` and unwritten
@@ -12520,6 +12662,19 @@ Both differ from most training data and from every tutorial written against
 | `ron::Value` loses names | `deserialize_any` reads `Box(half_extents: ..)` as an anonymous struct: the struct and variant names are dropped, so a `Value` written back no longer reads as the enum. To edit a value field by field, record the type's own `Serialize` calls (`serial_tree`) instead |
 | `#[serde(alias)]` on an enum variant (0.12.3) | A unit variant read by RON accepts its alias as well as its name, and writes only its name: the clip properties renamed in stage 132 read the 0.4 spelling (`Property` tests pin it) |
 | `RawValue` whitespace (0.12.3) | Non-comment whitespace around a nested `RawValue` is trimmed when it is read, so a pretty-printed file read and written again no longer grows blank space around unknown components |
+
+### `gltf` 1.4 and `bevy_mikktspace` 1.0 notes
+
+| Thing | `gltf` 1.4.1 / `bevy_mikktspace` 1.0.0 |
+| --- | --- |
+| Features | `default = [import, utils, names]`; `import` pulls `image`, base64 0.13 and `urlencoding` and reads files. The workspace takes `default-features = false` with `names` and the four `KHR_*` it reads, and not `utils` (below) |
+| Parsing | `Gltf::from_slice_without_validation(bytes)` → `Gltf { document, blob }`; `Document::from_json(document.into_json())` validates (`Document::validate` is `pub(crate)`). Validation refuses any `extensionsRequired` not in `gltf_json::extensions::ENABLED_EXTENSIONS` — the enabled `KHR_*` features — as `Unsupported` |
+| GLB header | `Glb::from_slice` computes `header.length as usize - 12` unchecked: check `length >= 12` first |
+| `utils` reader | `accessor::util::Iter::new` computes `stride * (count - 1) + size` unchecked (`count` 0 underflows) and `debug_assert`s the stride; it does bound the final slice with `get` |
+| Wrapper `unwrap`s | `Texture::source`, `Light::kind` (a spot's `spot`), `Document::default_scene`, `Children` — sound only after validation (`light_validate_hook` requires `spot` for a spot) |
+| Accessor numbers | `count`, `offset`, view `offset`/`length` are `USize64` cast `as usize` (truncating on wasm32); a view's `byteStride` 0 reads as none |
+| `Transform::decomposed` | Divides by the scale's magnitude: a zero-scale matrix yields a NaN rotation |
+| `bevy_mikktspace` | No dependencies, `#![forbid(unsafe_code)]`, builds on 1.0.0 (docs.rs failed to). `Geometry` (faces, positions, normals, `tex_coord`, `set_tangent(Option<TangentSpace>, face, vert)`); `generate_tangents(&mut g)`; `TangentSpace::tangent_encoded()` is `[x, y, z, ±1]`. `GenerateTangentSpaceError` has no variants. V is measured upward |
 
 ### `glam` 0.33 projection notes
 

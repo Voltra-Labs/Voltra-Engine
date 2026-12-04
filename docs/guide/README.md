@@ -22,6 +22,8 @@ From a clean machine to a game in a browser. Read in order the first time; each 
 11. [3D](11-3d.md) — begun in 0.5: the 3D world's coordinates, `Transform3D`,
     parenting in two dimensions, cameras and meshes, one frame of both
     worlds, surface materials, lights, sky and fog.
+12. [Models](12-models.md) — begun in 0.5: glTF files, naming a model's
+    meshes and materials, what is read and what is refused.
 
 Three sample games sit beside the engine in `games/`: `platformer`
 (a walker, coins, crates to push, a goal), `breakout` (physics and
