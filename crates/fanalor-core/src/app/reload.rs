@@ -52,6 +52,9 @@ impl App {
             if self.reload_animation_clip(&path) || self.reload_state_machine(&path) {
                 continue;
             }
+            // A thumbnail drawn from it — a model or a buffer one read —
+            // is drawn again, whether or not a scene holds the model.
+            self.world3d.model_previews.file_changed(&path);
             // A prefab's instances take the edit, but for what they override.
             // A model is a prefab and its parts too: its meshes, materials
             // and images are swapped in below as well.

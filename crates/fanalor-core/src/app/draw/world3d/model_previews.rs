@@ -2,10 +2,20 @@
 //! thumbnails — as `previews.rs` draws a material on a sphere.
 //!
 //! A panel asks during the layout ([`UiFrame::model_preview`]); after it,
-//! each model asked for is loaded (its parts into the stores, as an
-//! instance's would be) and drawn — again only when a model was reloaded
-//! since — into a target egui samples. The first frame a preview is asked
-//! for it has no id yet.
+//! models asked for are loaded (their parts into the stores, as an
+//! instance's would be) and drawn into a target egui samples — at most
+//! [`DRAWS_PER_FRAME`] a frame, so opening a folder of models spreads its
+//! parsing over frames instead of stalling one. The first frame a preview
+//! is asked for it has no id yet; until drawn it shows its badge.
+//!
+//! **A thumbnail is drawn again when one of its files changes**
+//! ([`ModelPreviews::file_changed`]): the model or a buffer it read, each
+//! preview knowing its own — one model's re-export does not redraw every
+//! other's.
+//!
+//! **A model loaded only for its thumbnail is let go once drawn**: its
+//! triangles leave the meshes, as a scene change lets go of a model no
+//! instance names. One a scene also names stays, the scene's.
 //!
 //! [`UiFrame::model_preview`]: crate::UiFrame::model_preview
 
@@ -24,11 +34,17 @@ use super::surfaces::{gpu_material, images};
 use crate::ui::TextureId;
 use framing::framing;
 
-/// A preview's target, its egui id and the reload count it last drew at.
+/// The most thumbnails drawn in one frame: each may parse a model.
+pub(in crate::app) const DRAWS_PER_FRAME: usize = 2;
+
+/// A preview's target, its egui id, the files it was drawn from, and
+/// whether it is current.
 struct Shown {
     target: RenderTarget,
     id: TextureId,
-    drawn: Option<u64>,
+    /// The model and every file beside it that it read, as last drawn.
+    files: Vec<AssetPath>,
+    drawn: bool,
     asked: u64,
 }
 
@@ -56,9 +72,6 @@ pub(in crate::app) struct ModelStores<'a> {
     pub meshes: &'a mut Meshes,
     pub materials: &'a mut Materials,
     pub textures: &'a mut Textures,
-    /// How many times a model has been reloaded: a preview drawn at an
-    /// older count is drawn again.
-    pub generation: u64,
 }
 
 impl ModelPreviews {
@@ -77,8 +90,19 @@ impl ModelPreviews {
         id
     }
 
-    /// Draws every preview asked for since the last call that is new or
-    /// older than the last reload, giving each new one the id `register`
+    /// The file at `path` changed: every preview drawn from it — the model
+    /// itself, or a buffer it read — is drawn again when next asked for.
+    pub fn file_changed(&mut self, path: &AssetPath) {
+        for shown in self.shown.values_mut() {
+            if shown.files.contains(path) {
+                shown.drawn = false;
+            }
+        }
+    }
+
+    /// Draws previews asked for since the last call that are new or whose
+    /// files changed — at most [`DRAWS_PER_FRAME`]; the rest wait for a
+    /// later call, asked again — giving each new one the id `register`
     /// makes; one not asked for in [`KEEP_DRAWS`] calls is let go through
     /// `free`. Answers how many it drew.
     pub fn draw(
@@ -105,13 +129,23 @@ impl ModelPreviews {
             meshes,
             materials,
             textures,
-            generation,
         } = stores;
         let device = renderer.context().device().clone();
         let queue = renderer.context().queue().clone();
         let format = renderer.context().format();
         let mut drawn = 0;
         for (key, size, path) in std::mem::take(&mut self.requests) {
+            if self
+                .shown
+                .get(&(key.clone(), size))
+                .is_some_and(|shown| shown.drawn)
+            {
+                continue;
+            }
+            if drawn == DRAWS_PER_FRAME {
+                // Asked again next frame by the panel showing it.
+                continue;
+            }
             let shown = self.shown.entry((key, size)).or_insert_with(|| {
                 let target =
                     RenderTarget::new(&device, "model-preview", format, size, size, Filter::Linear);
@@ -119,13 +153,13 @@ impl ModelPreviews {
                 Shown {
                     target,
                     id,
-                    drawn: None,
+                    files: Vec::new(),
+                    drawn: false,
                     asked: now,
                 }
             });
-            if shown.drawn == Some(generation) {
-                continue;
-            }
+            // A model a scene holds stays; one loaded here goes once drawn.
+            let borrowed = models.by_path_handle(&path).is_none();
             let mut sinks = ModelSinks {
                 meshes: &mut *meshes,
                 materials: &mut *materials,
@@ -135,7 +169,15 @@ impl ModelPreviews {
             };
             let handle = models.load(&path, &mut sinks);
             meshes.upload(&device);
+            shown.files = std::iter::once(path.clone())
+                .chain(models.dependencies_of(&path).iter().cloned())
+                .collect();
+            shown.drawn = true;
+            drawn += 1;
             let Some(model) = models.get(handle) else {
+                if borrowed {
+                    models.unload(&path, meshes);
+                }
                 continue;
             };
             let parts = placed_parts(model);
@@ -198,8 +240,9 @@ impl ModelPreviews {
                 environment: None,
             };
             renderer.render_3d_into(&shown.target, &scene, &Look3D::default(), Layer::EMPTY);
-            shown.drawn = Some(generation);
-            drawn += 1;
+            if borrowed {
+                models.unload(&path, meshes);
+            }
         }
         drawn
     }

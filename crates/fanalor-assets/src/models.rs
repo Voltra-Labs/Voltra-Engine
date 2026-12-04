@@ -219,6 +219,12 @@ impl Models {
         true
     }
 
+    /// The files beside the model loaded from `path` that it named — its
+    /// buffers, read or missing — or none when it is not loaded.
+    pub fn dependencies_of(&self, path: &AssetPath) -> &[AssetPath] {
+        self.dependencies.get(path).map_or(&[], Vec::as_slice)
+    }
+
     /// The path of every model loaded, refused ones included.
     pub fn paths(&self) -> impl Iterator<Item = &AssetPath> {
         self.by_path.keys()

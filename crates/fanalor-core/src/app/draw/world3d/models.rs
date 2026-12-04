@@ -28,9 +28,6 @@ pub(super) struct SceneModels {
     /// holds what the scenes since the last change named, not every path
     /// a session ever met.
     seen: HashSet<AssetPath>,
-    /// How many reloads have swapped a model's parts: what a thumbnail
-    /// drawn before one is redrawn by.
-    pub(super) generation: u64,
 }
 
 impl World3D {
@@ -102,7 +99,6 @@ impl World3D {
         if reloaded.is_empty() {
             return None;
         }
-        self.models.generation += 1;
         Some(
             reloaded
                 .into_iter()

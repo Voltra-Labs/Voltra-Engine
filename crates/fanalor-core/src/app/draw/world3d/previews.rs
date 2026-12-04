@@ -212,7 +212,6 @@ impl super::World3D {
                 freed.push(id)
             });
         if let Some(materials) = materials {
-            let generation = self.models.generation;
             let models = self
                 .models
                 .models
@@ -222,7 +221,6 @@ impl super::World3D {
                 meshes,
                 materials,
                 textures,
-                generation,
             };
             self.model_previews
                 .draw(renderer, stores, &mut register, &mut |id| freed.push(id));

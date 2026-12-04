@@ -25,64 +25,77 @@ fn a_model_is_framed_whole_from_any_size() {
     }
 }
 
-/// A unit quad facing +Z, written as `models/quad.gltf`.
-fn write_quad(root: &std::path::Path) -> AssetPath {
+/// A unit quad facing +Z, written as `models/{name}.gltf`.
+fn write_quad(root: &std::path::Path, name: &str) -> AssetPath {
     let mut builder = GltfBuilder::new();
     builder.add_quad(None);
     std::fs::create_dir_all(root.join("models")).expect("folder");
-    std::fs::write(root.join("models/quad.gltf"), builder.to_gltf()).expect("written");
-    AssetPath::new("models/quad.gltf").expect("valid")
+    let path = format!("models/{name}.gltf");
+    std::fs::write(root.join(&path), builder.to_gltf()).expect("written");
+    AssetPath::new(&path).expect("valid")
+}
+
+/// The stores a preview draw fills, for one renderer.
+struct Stores {
+    textures: Textures,
+    meshes: Meshes,
+    materials: Materials,
+    models: Models,
+}
+
+impl Stores {
+    fn new(renderer: &Renderer, root: &std::path::Path) -> Self {
+        let device = renderer.context().device().clone();
+        let queue = renderer.context().queue().clone();
+        Self {
+            textures: Textures::new(&device, &queue, renderer.texture_layout(), root),
+            meshes: Meshes::new(),
+            materials: Materials::new(root),
+            models: Models::new(root),
+        }
+    }
+
+    /// One frame's draw of `previews`.
+    fn draw(&mut self, previews: &mut ModelPreviews, renderer: &mut Renderer) -> usize {
+        let stores = ModelStores {
+            models: &mut self.models,
+            meshes: &mut self.meshes,
+            materials: &mut self.materials,
+            textures: &mut self.textures,
+        };
+        let mut ids = previews.shown.len() as u64;
+        let mut register = |_: &RenderTarget| {
+            ids += 1;
+            TextureId::User(ids)
+        };
+        previews.draw(renderer, stores, &mut register, &mut |_| {})
+    }
 }
 
 #[test]
-fn a_model_preview_is_drawn_once_framed_and_again_after_a_reload() {
+fn a_model_preview_is_drawn_once_framed_and_again_when_its_file_changes() {
     let Some(mut renderer) = Renderer::headless(64, 64) else {
         eprintln!("no adapter: skipping");
         return;
     };
     let root = fanalor_testkit::scratch_root();
-    let model = write_quad(root.path());
-    let device = renderer.context().device().clone();
-    let queue = renderer.context().queue().clone();
-    let mut textures = Textures::new(&device, &queue, renderer.texture_layout(), root.path());
-    let mut meshes = Meshes::new();
-    let mut materials = Materials::new(root.path());
-    let mut models = Models::new(root.path());
+    let model = write_quad(root.path(), "quad");
+    let other = write_quad(root.path(), "other");
+    let mut stores = Stores::new(&renderer, root.path());
     let mut previews = ModelPreviews::default();
-    let mut ids = 0;
-    let mut register = |_: &RenderTarget| {
-        ids += 1;
-        TextureId::User(ids)
-    };
-    let mut free = |_: TextureId| {};
     let size = 64;
 
-    let mut draw = |previews: &mut ModelPreviews,
-                    renderer: &mut Renderer,
-                    generation: u64,
-                    models: &mut Models| {
-        let stores = ModelStores {
-            models,
-            meshes: &mut meshes,
-            materials: &mut materials,
-            textures: &mut textures,
-            generation,
-        };
-        previews.draw(renderer, stores, &mut register, &mut free)
-    };
     assert_eq!(
         previews.ask("quad", size, &model),
         None,
         "no id the first frame"
     );
-    assert_eq!(draw(&mut previews, &mut renderer, 0, &mut models), 1);
+    assert_eq!(stores.draw(&mut previews, &mut renderer), 1);
     assert!(previews.ask("quad", size, &model).is_some());
-    assert_eq!(
-        draw(&mut previews, &mut renderer, 0, &mut models),
-        0,
-        "unchanged"
-    );
+    assert_eq!(stores.draw(&mut previews, &mut renderer), 0, "unchanged");
 
+    let device = renderer.context().device().clone();
+    let queue = renderer.context().queue().clone();
     let target = &previews.shown[&("quad".to_owned(), size)].target;
     let pixels = read_rgba8(&device, &queue, target.texture(), size, size);
     let alpha = |x: u32, y: u32| pixels[((y * size + x) * 4 + 3) as usize];
@@ -96,10 +109,64 @@ fn a_model_preview_is_drawn_once_framed_and_again_after_a_reload() {
         "a corner is clear: the quad is framed, not filling"
     );
 
+    previews.file_changed(&other);
     previews.ask("quad", size, &model);
     assert_eq!(
-        draw(&mut previews, &mut renderer, 1, &mut models),
-        1,
-        "a reload since: drawn again"
+        stores.draw(&mut previews, &mut renderer),
+        0,
+        "another model's file: not redrawn"
     );
+    previews.file_changed(&model);
+    previews.ask("quad", size, &model);
+    assert_eq!(
+        stores.draw(&mut previews, &mut renderer),
+        1,
+        "its own file: drawn again"
+    );
+}
+
+#[test]
+fn thumbnails_are_spread_over_frames_and_let_their_models_go() {
+    let Some(mut renderer) = Renderer::headless(64, 64) else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let root = fanalor_testkit::scratch_root();
+    let models: Vec<AssetPath> = ["a", "b", "c"]
+        .iter()
+        .map(|name| write_quad(root.path(), name))
+        .collect();
+    let mut stores = Stores::new(&renderer, root.path());
+    let mut previews = ModelPreviews::default();
+    let ask_all = |previews: &mut ModelPreviews| {
+        for model in &models {
+            previews.ask(model.as_str(), 32, model);
+        }
+    };
+
+    ask_all(&mut previews);
+    assert_eq!(stores.draw(&mut previews, &mut renderer), DRAWS_PER_FRAME);
+    ask_all(&mut previews);
+    assert_eq!(
+        stores.draw(&mut previews, &mut renderer),
+        models.len() - DRAWS_PER_FRAME
+    );
+    assert!(
+        stores.models.is_empty(),
+        "loaded for a thumbnail, let go once drawn"
+    );
+
+    // One a scene holds is the scene's: drawn from, and kept.
+    let mut sinks = ModelSinks {
+        meshes: &mut stores.meshes,
+        materials: &mut stores.materials,
+        textures: &mut stores.textures,
+        device: renderer.context().device(),
+        queue: renderer.context().queue(),
+    };
+    stores.models.load(&models[0], &mut sinks);
+    previews.file_changed(&models[0]);
+    ask_all(&mut previews);
+    assert_eq!(stores.draw(&mut previews, &mut renderer), 1);
+    assert!(stores.models.by_path_handle(&models[0]).is_some());
 }
