@@ -72,7 +72,8 @@ impl SkyIrradiance {
     /// The projection of every texel of `panorama`, weighted by its solid
     /// angle `sin θ · Δθ · Δφ` — the weights scaled to sum to exactly 4π,
     /// so a uniform sky's constant term carries no discretisation error.
-    fn project(panorama: &Panorama) -> Self {
+    /// As it is, however wide: [`of`](Self::of) halves it first.
+    pub(super) fn project(panorama: &Panorama) -> Self {
         let (width, height) = (panorama.width(), panorama.height());
         let mut sums = [[0.0f64; 3]; 9];
         let mut total = 0.0f64;
