@@ -12199,8 +12199,8 @@ overrides, revert — runs on it unchanged.
   model let go once drawn when no scene holds it (review S4) — and its
   import settings (`ModelImport`, an
   "IMPORT" tile). Double-click or Instantiate places an instance at the
-  origin, selected, one undo entry; no drag yet (146 drops onto a
-  surface).
+  origin, selected, one undo entry; dragged into the 3D view, it lands
+  on the surface under the pointer (146's drop, `Dropped3D::Model`).
 - **Models let go across scene changes** (143's review, N6): the set of
   judged paths in `world3d/models.rs` is emptied, and every loaded model
   no `MeshInstance3D` names is unloaded (`Models::unload`: its
@@ -12482,7 +12482,7 @@ scoped to the viewport by us, not egui) and *The editor snaps to a grid*
   session's, the view is per scene); a camera's environment shown in
   the view while its camera is selected; mesh
   files' bounds for F (built: a model primitive's own box, from the mesh
-  store, at the 147 merge); a
+  store, at the 0.5 integration); a
   "preview sun" direction the author can turn.
 
 ### The 3D view picks through an ID pass, read back a frame later, and boxes on the CPU (stage 146)
@@ -12584,7 +12584,7 @@ placement*.
   else at the pivot's distance along the ray — one undo entry, selected,
   refused outside editing (checked again when the answer comes). Other
   assets are said and refused: images, sounds and fonts place in the 2D
-  view. A glTF model, dropped as a whole, is the kind 144 adds.
+  view.
 - **The outline** (`OutlinePass3D`): the selected entities and their 3D
   descendants — the primary's in the full selection colour, the rest at
   0.55 alpha, the 2D outline's colours — are drawn through the same ID
@@ -12645,9 +12645,9 @@ placement*.
   primary and the rest with what hangs under them, not a 2D entity;
   `draw3d/tests.rs` — each instance's entity beside it.
 - **Not yet**: ~~mesh files' real bounds~~ (built: `Meshes::bounds_of`
-  answers a stored model primitive's box, at the 147 merge);
+  answers a stored model primitive's box, at the 0.5 integration);
   ~~dropping a glTF model as a whole~~ (built: `Dropped3D::Model`, at
-  the 144 merge); the ID pipelines are banked
+  the 0.5 integration); the ID pipelines are banked
   per target format, so a material both picked and outlined compiles
   two; the skinned and billboard cases of the ID pass (155,
   157); a bridge command to click or box-select in the 3D view (the
