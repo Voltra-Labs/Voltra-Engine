@@ -170,3 +170,41 @@ crate. Stopping play in the editor puts every broken joint back.
 the world's colliders, filtered by `CollisionLayers`.
 
 Physics ▸ Show colliders draws every shape and contact in the editor.
+
+## Paths around walls
+
+`fanalor_core::nav` finds a way through the level for something that
+cannot just walk straight at its target. A `NavGrid` is baked from the
+scene's colliders that do not move — static bodies, plain colliders, a
+solid tilemap's boxes; not sensors, one-way platforms or characters —
+grown by the agent's size, so a path through free cells is one it fits
+along:
+
+```rust
+use fanalor_core::nav::{NavGrid, NavSettings, Path};
+
+// In `start`: bake once. A game whose walls move bakes again.
+self.grid = Some(NavGrid::bake_all(
+    tick.world,
+    &NavSettings {
+        clearance: Vec2::splat(0.3), // half the chaser's size
+        ..NavSettings::default()
+    },
+));
+
+// In `fixed_update`: a new path now and then, a step along it every tick.
+if let Some(grid) = &self.grid {
+    self.path = grid.find_path_closest(here, target).unwrap_or_default();
+}
+let heading = self
+    .path
+    .next_point(here, 0.1)
+    .map_or(Vec2::ZERO, |point| (point - here).normalize_or_zero());
+move_and_slide(tick.world, chaser, heading * 3.0, tick.delta);
+```
+
+`find_path` answers `None` when the target cannot be reached;
+`find_path_closest` goes as near as it can. `NavSettings` also sets the
+cell size (a quarter unit by default), the collision layers that count as
+walls, and whether a path steps diagonally. `cargo run -p fanalor-core
+--example topdown` is a chaser that follows you through a maze this way.
