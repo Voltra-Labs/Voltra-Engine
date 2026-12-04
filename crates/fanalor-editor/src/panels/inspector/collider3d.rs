@@ -32,22 +32,20 @@ pub(super) fn show(
         collider.shape = converted(&collider.shape, kind);
         claim = Some("Change collider shape");
     }
-    egui::Grid::new("collider3d")
-        .num_columns(2)
-        .show(ui, |ui| {
-            claim = claim.or(sizes(ui, &mut collider.shape));
-            ui.label("offset")
-                .on_hover_text("where the shape's centre sits, in the entity's space");
-            ui.horizontal(|ui| {
-                for axis in collider.offset.as_mut().iter_mut() {
-                    claim = claim.or(active(
-                        &ui.add(DragValue::new(axis).speed(0.01)),
-                        "Move collider",
-                    ));
-                }
-            });
-            ui.end_row();
+    egui::Grid::new("collider3d").num_columns(2).show(ui, |ui| {
+        claim = claim.or(sizes(ui, &mut collider.shape));
+        ui.label("offset")
+            .on_hover_text("where the shape's centre sits, in the entity's space");
+        ui.horizontal(|ui| {
+            for axis in collider.offset.as_mut().iter_mut() {
+                claim = claim.or(active(
+                    &ui.add(DragValue::new(axis).speed(0.01)),
+                    "Move collider",
+                ));
+            }
         });
+        ui.end_row();
+    });
     if let Some(problem) = collider.problem(body) {
         ui.label(
             RichText::new(problem)

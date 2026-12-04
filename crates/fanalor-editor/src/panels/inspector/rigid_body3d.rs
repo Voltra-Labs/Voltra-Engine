@@ -35,7 +35,8 @@ pub(super) fn show(ui: &mut Ui, body: &mut RigidBody3D) -> Option<&'static str> 
 
             claim = claim.or(mass(ui, &mut body.mass));
 
-            ui.label("velocity").on_hover_text("metres per second, world axes");
+            ui.label("velocity")
+                .on_hover_text("metres per second, world axes");
             claim = claim.or(vector(ui, &mut body.velocity, 0.05, "Set velocity"));
             ui.end_row();
 
@@ -125,7 +126,8 @@ fn vector(ui: &mut Ui, value: &mut Vec3, speed: f64, label: &'static str) -> Opt
 /// One checkbox per world axis.
 fn locks(ui: &mut Ui, label: &str, locks: &mut [bool; 3]) -> Option<&'static str> {
     let mut claim = None;
-    ui.label(label).on_hover_text("world axes the body never moves along, or turns about");
+    ui.label(label)
+        .on_hover_text("world axes the body never moves along, or turns about");
     ui.horizontal(|ui| {
         for (lock, axis) in locks.iter_mut().zip(["x", "y", "z"]) {
             if ui.checkbox(lock, axis).changed() {

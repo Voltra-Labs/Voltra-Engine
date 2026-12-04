@@ -60,7 +60,10 @@ pub(super) fn benches() -> Vec<Bench> {
 /// A static floor, its top at y = 0.
 fn floor(world: &mut World, half: f32) {
     let entity = world.spawn();
-    world.insert(entity, Transform3D::from_translation(Vec3::new(0.0, -0.5, 0.0)));
+    world.insert(
+        entity,
+        Transform3D::from_translation(Vec3::new(0.0, -0.5, 0.0)),
+    );
     world.insert(entity, Collider3D::cuboid(Vec3::new(half, 0.5, half)));
 }
 

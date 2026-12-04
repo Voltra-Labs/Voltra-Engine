@@ -27,8 +27,18 @@ fn a_2d_and_a_3d_body_both_fall_in_the_same_ticks() {
 
     // A second of free fall at 9.81 m/s²: ½·g·t² = 4.905 m, give or take
     // the steps' rounding.
-    let fell_2d = -headless.world().get::<Transform2D>(flat).expect("2D").translation.y;
-    let fell_3d = -headless.world().get::<Transform3D>(solid).expect("3D").translation.y;
+    let fell_2d = -headless
+        .world()
+        .get::<Transform2D>(flat)
+        .expect("2D")
+        .translation
+        .y;
+    let fell_3d = -headless
+        .world()
+        .get::<Transform3D>(solid)
+        .expect("3D")
+        .translation
+        .y;
     assert!((fell_2d - 4.905).abs() < 0.1, "2D fell {fell_2d}");
     assert!((fell_3d - 4.905).abs() < 0.1, "3D fell {fell_3d}");
     assert!(
@@ -47,5 +57,8 @@ fn a_3d_collider_with_no_body_is_not_stepped() {
 
     headless.step(10, FRAME);
 
-    assert_eq!(headless.world().get::<Transform3D>(floor), Some(&Transform3D::default()));
+    assert_eq!(
+        headless.world().get::<Transform3D>(floor),
+        Some(&Transform3D::default())
+    );
 }
