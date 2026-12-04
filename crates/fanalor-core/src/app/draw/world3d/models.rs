@@ -3,8 +3,11 @@
 
 use std::collections::HashSet;
 
-use fanalor_assets::{AssetPath, Materials, MeshPath, Meshes, ModelSinks, Models, Textures};
+use fanalor_assets::{
+    AssetPath, Handle, Materials, MeshPath, Meshes, ModelSinks, Models, Textures,
+};
 use fanalor_ecs::World;
+use fanalor_render::texture::Texture;
 use fanalor_render::wgpu;
 use fanalor_scene::MeshInstance3D;
 
@@ -62,8 +65,9 @@ impl World3D {
         }
     }
 
-    /// Reloads every loaded model `path` is the file or a buffer of;
-    /// whether one was.
+    /// Reloads every loaded model `path` is the file or a buffer of:
+    /// `None` when it is no model's, else the textures of every model it
+    /// is — each `#ImageN` handle, whose pixels may be new.
     pub fn reload_model(
         &mut self,
         path: &AssetPath,
@@ -71,10 +75,10 @@ impl World3D {
         textures: &mut Textures,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-    ) -> bool {
+    ) -> Option<Vec<Handle<Texture>>> {
         let (Some(models), Some(meshes)) = (self.models.models.as_mut(), self.meshes.as_mut())
         else {
-            return false;
+            return None;
         };
         let mut sinks = ModelSinks {
             meshes,
@@ -83,6 +87,26 @@ impl World3D {
             device,
             queue,
         };
-        models.reload(path, &mut sinks)
+        let reloaded = models.reload(path, &mut sinks);
+        if reloaded.is_empty() {
+            return None;
+        }
+        Some(
+            reloaded
+                .into_iter()
+                .filter_map(|handle| models.get(handle))
+                .flat_map(|model| model.images.iter().copied())
+                .collect(),
+        )
+    }
+
+    /// Files the loaded models named beside them since the last call —
+    /// their buffers, whatever the extension — for the watcher to pass on.
+    pub fn take_model_dependencies(&mut self) -> Vec<AssetPath> {
+        self.models
+            .models
+            .as_mut()
+            .map(Models::take_new_dependencies)
+            .unwrap_or_default()
     }
 }

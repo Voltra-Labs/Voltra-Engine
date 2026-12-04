@@ -14,6 +14,12 @@ impl App {
         let Some(watcher) = self.watcher.as_mut() else {
             return;
         };
+        // A model's buffers may have any name: the watcher is told each
+        // one the models named, so its extension filter passes it on.
+        let named = self.world3d.take_model_dependencies();
+        if !named.is_empty() {
+            watcher.also_watch(named);
+        }
         let changed = watcher.drain();
         if changed.is_empty() {
             return;
@@ -112,13 +118,20 @@ impl App {
             // A model, or a buffer one reads: its parts swap in under
             // their handles.
             if let Some(materials) = self.materials.as_mut() {
-                if self.world3d.reload_model(
+                if let Some(images) = self.world3d.reload_model(
                     &path,
                     materials,
                     textures,
                     device,
                     renderer.context().queue(),
                 ) {
+                    // Each embedded image's view was swapped like a
+                    // texture's: a thumbnail of it must follow.
+                    if let Some(egui) = self.egui.as_mut() {
+                        for handle in images {
+                            self.thumbnails.refresh(egui, device, textures, handle);
+                        }
+                    }
                     continue;
                 }
             }
