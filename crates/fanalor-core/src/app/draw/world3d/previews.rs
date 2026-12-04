@@ -188,24 +188,45 @@ impl SurfacePreviews {
 impl super::World3D {
     /// Draws the material previews the layout asked for: see
     /// [`SurfacePreviews::draw`].
+    ///
+    /// The model thumbnails too ([`ModelPreviews::draw`]), once the asset
+    /// root's materials are known: a model's parts go into the stores an
+    /// instance of it fills.
+    ///
+    /// [`ModelPreviews::draw`]: super::model_previews::ModelPreviews::draw
     pub fn draw_previews(
         &mut self,
         renderer: &mut Renderer,
         egui: &mut crate::ui::EguiLayer,
         textures: &mut Textures,
+        materials: Option<&mut fanalor_assets::Materials>,
     ) {
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         let device = renderer.context().device().clone();
         let mut freed = Vec::new();
-        self.previews.draw(
-            renderer,
-            textures,
-            meshes,
-            &mut |target: &RenderTarget| {
-                egui.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
-            },
-            &mut |id| freed.push(id),
-        );
+        let mut register = |target: &RenderTarget| {
+            egui.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
+        };
+        self.previews
+            .draw(renderer, textures, meshes, &mut register, &mut |id| {
+                freed.push(id)
+            });
+        if let Some(materials) = materials {
+            let generation = self.models.generation;
+            let models = self
+                .models
+                .models
+                .get_or_insert_with(|| fanalor_assets::Models::new(materials.root()));
+            let stores = super::model_previews::ModelStores {
+                models,
+                meshes,
+                materials,
+                textures,
+                generation,
+            };
+            self.model_previews
+                .draw(renderer, stores, &mut register, &mut |id| freed.push(id));
+        }
         for id in freed {
             egui.free_view(id);
         }
@@ -225,7 +246,7 @@ fn preview_view() -> View3D {
 
 /// A key light from the upper left in front, and a dim ambient so the
 /// shadowed side reads.
-fn preview_lighting() -> Lighting3D {
+pub(super) fn preview_lighting() -> Lighting3D {
     Lighting3D::sun(
         DirectionalLight {
             direction: Vec3::new(0.6, -0.7, -0.8).normalize(),

@@ -53,7 +53,10 @@ impl App {
                 continue;
             }
             // A prefab's instances take the edit, but for what they override.
-            if self.reload_prefab(&path) {
+            // A model is a prefab and its parts too: its meshes, materials
+            // and images are swapped in below as well.
+            let model = fanalor_assets::watch::is_model(path.as_str());
+            if self.reload_prefab(&path) && !model {
                 continue;
             }
             // A material, or a shader one names: compiled again next draw.

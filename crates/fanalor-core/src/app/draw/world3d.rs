@@ -22,6 +22,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
 mod lights;
+mod model_previews;
 mod models;
 mod previews;
 mod shadows;
@@ -29,6 +30,7 @@ mod surfaces;
 
 use clear::clear;
 pub(in crate::app) use clear::Picture3D;
+pub(in crate::app) use model_previews::ModelPreviews;
 pub(in crate::app) use previews::SurfacePreviews;
 use surfaces::Surfaces;
 
@@ -59,6 +61,8 @@ pub(in crate::app) struct World3D {
     crowded_warned: bool,
     /// Materials drawn on spheres for the editor.
     pub previews: SurfacePreviews,
+    /// Models drawn framed whole for the asset browser.
+    pub model_previews: ModelPreviews,
     /// Render textures named as a surface's image, said once each.
     image_warned: HashSet<fanalor_assets::AssetPath>,
     /// Whether the editor's game view asked, during the last layout, to

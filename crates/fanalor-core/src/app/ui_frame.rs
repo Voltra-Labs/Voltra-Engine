@@ -132,6 +132,8 @@ pub struct UiFrame<'a> {
     /// Surface materials asked for on a sphere; see
     /// [`UiFrame::surface_preview`].
     pub(super) previews: &'a mut super::draw::world3d::SurfacePreviews,
+    /// Models asked for framed whole; see [`UiFrame::model_preview`].
+    pub(super) model_previews: &'a mut super::draw::world3d::ModelPreviews,
 }
 
 impl<'a> UiFrame<'a> {
