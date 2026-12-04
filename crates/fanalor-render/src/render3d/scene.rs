@@ -73,7 +73,12 @@ pub struct Look3D {
     pub exposure: Exposure3D,
     /// Which eye an automatic exposure adapts: a camera's entity bits.
     /// Each eye keeps its own adaptation; one that did not draw the frame
-    /// before starts over — a cut.
+    /// before starts over — a cut. [`NEUTRAL`](Self::NEUTRAL)'s is 0, one
+    /// eye shared by every shot that leaves it: two cameras drawn with it
+    /// in a frame are exposed alike, by the first. The engine gives each
+    /// camera its own. Adapting needs
+    /// [`Renderer::begin_frame`](crate::Renderer::begin_frame) each frame:
+    /// without it every shot starts over at what it meters.
     pub eye: u64,
 }
 

@@ -62,6 +62,13 @@ impl Renderer {
         adapted.readout(device, queue)
     }
 
+    /// Whether an automatic exposure cannot adapt here: the 3D target is
+    /// 8-bit (no float target this device draws), so an automatic camera
+    /// is exposed at EV100 15 within its range.
+    pub fn auto_exposure_falls_back(&mut self) -> bool {
+        self.hdr_3d().format != Hdr3D::FORMAT
+    }
+
     /// The EV100 the camera `eye` was last exposed at automatically,
     /// waiting for the GPU: for tests and tools, not a frame.
     pub fn read_exposure_now(&self, eye: u64) -> Option<f32> {

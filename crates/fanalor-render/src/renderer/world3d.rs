@@ -17,7 +17,8 @@ impl Renderer {
     /// it no longer draws — 3D targets of a size not drawn this frame or
     /// the last — is let go. Call once before each frame's draws; a
     /// renderer never told keeps its [`KEPT_TARGETS`](super::state3d::KEPT_TARGETS) most
-    /// recent.
+    /// recent. It also counts the frames an automatic exposure adapts by:
+    /// one never told meters each shot afresh, with no adaptation.
     pub fn begin_frame(&mut self) {
         self.state3d.begin_frame();
         self.exposure3d.begin_frame();
