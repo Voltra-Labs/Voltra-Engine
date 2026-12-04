@@ -11718,19 +11718,33 @@ file, and at the default exposure no pixel, changes.
   unwritten at its default): `Manual { ev100 }`, default 15, or `Auto {
   min_ev100, max_ev100, compensation, speed_up, speed_down }` (defaults
   `Exposure3D::AUTO`: −2 to 18, 0, 3 and 1 EV a second — Bevy's speeds,
-  faster out of the dark). The light is multiplied by `2^(15 − EV100)`
+  faster out of the dark; a field left out of an `Auto` reads as its
+  default). The light is multiplied by `2^(15 − EV100)`
   (`Exposure3D::scale`) before the curve, after bloom is added, with
-  `post.exposure` still a linear multiplier on top. `Camera3D::look(units)`
+  `post.exposure` still a linear multiplier on top. **EV100 is held in
+  −20..40** (`Exposure3D::held`; the inspector's fields are ranged, and
+  an exposure outside is a `problem()`), so no scale, bloom threshold or
+  knee overflows. **A fixed exposure's scale is made on the CPU** and
+  handed to the post pass: `exp2` of an integer is exact, so EV100 15 is
+  bit for bit 1.0 and simple units multiply every pixel by one — the
+  shader works the scale out only for an adapted EV100. `Camera3D::look(units)`
   answers `Exposure3D::SIMPLE` under simple units whatever the camera
   says; `Look3D` carries the exposure and the **eye**, the camera's
   entity bits (index and generation), which keys its adaptation.
 - **Auto exposure on the GPU, no readback** (`render3d/exposure/`,
   `exposure3d.wgsl`, `renderer/exposure3d.rs`): after the 3D pass, a
   fragment pass meters the resolved picture into a 256² `Rgba16Float`
-  level — each texel four bilinear taps of its share, `(w · log₂ L, w)`
-  with `w` the centre weight (4 × at the centre to 1 × at the corners)
-  times alpha, so an overlay's transparent background meters nothing —
-  then `fs_reduce` takes it by fours to 64², 16², 4², 1² (four bilinear
+  level — each texel four bilinear taps of its share, `(w · log₂ L, w,
+  dark w)` with `w` the centre weight (4 × at the centre to 1 × at the
+  corners) times alpha, so an overlay's transparent background meters
+  nothing, and `L` unpremultiplied (luminance / alpha) so its soft edge
+  meters as the light it is, not darker. **A tap darker than the darkest
+  scene the camera adapts to** — `log₂ L < min_ev100 − log₂(K · 100 /
+  12.5) + compensation` (`AutoSettings::dark_log`), and black always —
+  **weighs nothing in the average** and counts in the dark weight
+  instead: forty per cent of black clear would otherwise aim about six EV
+  too bright. A frame of nothing but dark aims at `min_ev100`. Then
+  `fs_reduce` takes it by fours to 64², 16², 4², 1² (four bilinear
   taps on 2 × 2 corners average 4 × 4 texels). `fs_adapt` reads that 1 × 1
   and the eye's last exposure, aims at `log₂ L̄ + log₂(K · 100 / 12.5) −
   compensation` (Lagarde's `EV100 = log₂(L · S / K)`) within the range,
@@ -11756,14 +11770,25 @@ file, and at the default exposure no pixel, changes.
   screen shot) adapts once. Auto exposure on a device with no float 3D
   target (8 bits, light clipped at 1) is exposed at 15 within its range,
   said once.
-- **Bloom's threshold** is in exposed light under a fixed exposure: the
-  frame divides it by the scale, so a scene at EV100 17 blooms where it
-  did at 15. Under an adapted exposure it is the stored light's (**Not
-  yet**: reading the adapted exposure in the prefilter).
+- **Bloom's threshold** is in exposed light, fixed or adapted: the bloom
+  uniform's `w` is a fixed exposure's `1 / scale` (exactly 1 at EV100 15),
+  or 0 to make the prefilter `textureLoad` the eye's 1 × 1 and multiply
+  threshold and knee by `2^(EV100 − 15)` there (bloom binding 3, a
+  placeholder for 2D). The knee's and the brightness's epsilons move with
+  it, so a dark exposure's small knee is not swamped; at a scale of 1
+  they are what they were. A scene at EV100 17 blooms where it did at 15,
+  and an adapted bright scene does not bloom from its stored light.
+- **Eyes.** `Look3D::eye` defaults to 0 in `Look3D::NEUTRAL`, one eye
+  shared by every shot that leaves it — the engine gives each camera its
+  own (`eye_of`: index and generation). Adapting needs
+  `Renderer::begin_frame` each frame: a renderer never told meters each
+  shot afresh.
 - **Editor**: Project Settings ▸ Render has a **light units** switch over
-  the file's text — it rewrites the one word, or adds it before the
-  closing parenthesis, comments kept (`light_units::with_light_units`) —
-  and saves at once; the inspector's labels and conversions follow the
+  the file's text — it rewrites the field's value, found at a field
+  position of the settings struct with comments and strings skipped, or
+  adds the field before that struct's own closing parenthesis, comments
+  kept (`light_units::with_light_units`) — and saves at once, the one
+  file it writes (`light_units::switch`); the inspector's labels and conversions follow the
   same frame (`ProjectLightUnits`, read again after any save of the file).
   Physical: a sun's **illuminance** in lx; a point's or spot's **flux** in
   lm and **intensity** in cd, either typed; a colour ambient's
@@ -11775,7 +11800,11 @@ file, and at the default exposure no pixel, changes.
   the game camera's exposure in its corner: a manual EV100 as set, an
   automatic one read back without waiting (`AdaptedExposure3D::readout`,
   a copy and `map_async` collected a frame or two later; the tone curve
-  never waits for it).
+  never waits for it), "EV100 15.0 (8-bit fallback)" where an automatic
+  camera cannot adapt (`Renderer::auto_exposure_falls_back`), nothing once
+  the camera is gone. A spot's lumens read **flux (decoupled)**, with why.
+  The editor and the MCP tools read the units through core's
+  `read_render_settings`, the engine's own reader.
 - **MCP**: `scene_read` answers the project's `light_units` and, under
   Physical, each entity's `photometric` values by component (`"100000
   lx"`, `"800 lm (63.662 cd)"`, a colour ambient's nits). The glTF
@@ -11799,24 +11828,43 @@ file, and at the default exposure no pixel, changes.
 - **Tests**: render — `exposure/tests.rs` (K at EV100 15, a sunlit grey card at
   EV100 15.48, the walk at its speed and holding, NaN kept out,
   problems), `exposure/adapted.rs` (the split keeps 10⁻³ EV),
-  `exposure/uniform.rs`, `post/uniform.rs` (EV100 15 unless told),
+  `exposure/uniform.rs`, `post/uniform.rs` (the fixed scale bit for bit
+  1.0 at EV100 15, held at 40), a partial `Auto` read with its defaults,
+  the range held and said,
   `tests/headless_exposure.rs` (EV100 16, 14, 17 at 0.25, 1, 0.125 of the
   light ±1/255; dark to bright within 0.1 EV of 3 EV up after a second and
   of the target after 2.5 s, still within 0.01 EV over two more seconds,
   falling 2 EV in two; a reset and a new eye start at their metering
-  within 0.1; half a frame of NaN metered over the finite half within
-  0.15 EV, an all-NaN frame keeping the exposure within 0.01); scene —
+  within 0.1; an eye drawn on frames 1–3, skipped on 4 and bright on 5
+  lands on the bright metering within 0.1, not one step on, then walks
+  1/30 EV a frame; a manual eye keeps no adaptation, and one turned manual
+  is let go; half a frame black metered as the lit half alone within 0.15
+  EV, an all-black frame at `min_ev100`; half a frame of NaN metered over
+  the finite half within 0.15 EV, an all-NaN frame keeping the exposure
+  within 0.01), `tests/headless_exposure_bloom.rs` (stored 1.0 past a
+  0.8 threshold glows at EV100 15, not at 17; adapted to 0.104 it does
+  not glow, with four EV of compensation it does — failing if the
+  prefilter ignores the adapted exposure), `bloom/settings.rs` (threshold
+  × exactly 1 at 15, ×4 at 17, finite at any EV); scene —
   `light_units.rs` (100 000 lx = 2.543, lumens/candela 4π and π, round
   trips to the bit), `camera3d.rs` (simple units expose at 15, the field
   unwritten at its default); core — `render_settings.rs` (`light_units`
   read, a bad word refused), `world3d/readout.rs`,
   `tests/light_units.rs` (every shipped 3D scene byte-identical between
-  Simple and Physical, ±0/255, and no scene file rewritten; a camera at
-  EV100 17 unchanged under Simple, darker under Physical); editor —
-  `light_units.rs` (the switch rewrites only the word, comments kept),
+  Simple and Physical, ±0/255; a camera at EV100 17 unchanged under
+  Simple, darker under Physical). Against the past: the seven shipped 3D
+  scenes were drawn headless at the 141 tip (ab3a5e32) and at 142, byte
+  for byte identical — a one-off check, as frames differ between GPUs;
+  what keeps it so is the exact 1.0 above. Editor — `light_units.rs`
+  (the switch writes `default.render.ron` alone on a project of scenes, a
+  refused save changes nothing), `light_units/rewrite.rs` (only the field,
+  never the word in a comment, a block comment or a nested value),
   `light_energy.rs`, `camera3d_exposure.rs`; MCP — `photometric.rs`.
-- **Not yet**: a sky's luminance of its own (above); bloom's threshold
-  under an adapted exposure; a histogram with percentile clipping
+- **Not yet**: a sky's luminance of its own (above); a meter that sees
+  every pixel — each 256² texel takes four bilinear taps, 16 source
+  pixels, so a 1080p picture is metered from about half its pixels and a
+  lone bright pixel can be missed (a mip chain of the picture, or more
+  taps, would see them all); a histogram with percentile clipping
   (Unreal's, Bevy's: compute); a metering mask or spot metering; exposure
   by aperture, shutter and ISO, and depth of field or motion blur from
   them; a game forcing a cut on a teleport (a new eye, or a scene change,
