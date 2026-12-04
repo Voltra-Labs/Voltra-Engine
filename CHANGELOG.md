@@ -115,6 +115,11 @@ stages land, for the 0.5 entry.
   children that take no part in physics (they follow it); a body or a
   collider is still refused as a child, and `HierarchyError::PhysicsBody`
   says "a body or a collider cannot be a child".
+  `PhysicsWorld3D::step_on` steps on a caller's job pool (core hands it
+  the 3D draw list's), `steps()` counts steps since the last reset, and
+  `Headless::physics_3d` reads the world. An entity whose transform cannot
+  be a world pose (parented, missing, non-finite, a zero rotation) is left
+  out with one warning; a non-finite velocity starts from rest.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
