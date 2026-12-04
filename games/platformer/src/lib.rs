@@ -33,9 +33,11 @@ pub mod camera;
 pub mod coins;
 pub mod components;
 pub mod display;
+pub mod jump;
 pub mod ladder;
 pub mod menu;
 pub mod progress;
+pub mod touch_hints;
 pub mod walker;
 
 use components::{Goal, SaveButton};
@@ -54,11 +56,12 @@ const PIT: f32 = -8.0;
 /// the coins taken — is on the scene's [`CoinCounter`](components::CoinCounter).
 #[derive(Debug, Default)]
 pub struct Platformer {
-    /// A jump asked for this frame, to be spent by the next step: the one
+    /// A jump asked for this frame, kept for the steps to spend: the one
     /// piece of state the two turns share. Without it the fixed turn would
     /// have to read the key edge itself and would miss it on a frame that
-    /// owes no step.
-    jump: bool,
+    /// owes no step. It also forgives a press a moment early or late
+    /// ([`jump`]).
+    jump: jump::JumpTiming,
     /// F1 was pressed: the next key becomes jump.
     rebinding: bool,
     /// The pause menu or the options screen, when one is over the level.
@@ -92,6 +95,7 @@ impl Game for Platformer {
             coins::extend_total(tick.world);
             self.scene_loaded = false;
         }
+        touch_hints::reveal_on_touch(tick);
         if self.menu.update(tick) {
             return;
         }
@@ -131,7 +135,7 @@ impl Game for Platformer {
             }
         } else if tick.input.was_binding_pressed(Binding::Key(KeyCode::KeyR)) {
             self.won = false;
-            self.jump = false;
+            self.jump.clear();
             coins::reset(tick.world);
             self.scene_loaded = true;
             walker::place(tick.world, walker, Vec2::ZERO);
@@ -140,7 +144,7 @@ impl Game for Platformer {
                 Err(e) => log::error!("could not open {FIRST_LEVEL}: {e}"),
             }
         } else if tick.input.action("jump").pressed() {
-            self.jump = true;
+            self.jump.ask();
         }
         if self.won {
             coins::show_victory(tick.world);
@@ -158,16 +162,17 @@ impl Game for Platformer {
             .is_some_and(|transform| transform.translation.y < PIT)
         {
             walker::place(tick.world, walker, Vec2::ZERO);
+            self.jump.clear();
         }
         // A load asked for this frame swaps the scene at the end of it.
         // Scoring the scene we are leaving would count its coins twice.
         if self.scene_loaded {
-            self.jump = false;
+            self.jump.clear();
             return;
         }
         if self.menu.is_open() {
             // Paused: the walker stands where it is, whatever is held.
-            self.jump = false;
+            self.jump.clear();
             let moved = walker::halt(tick, walker);
             self.warn_unless(moved);
             return;
@@ -194,9 +199,11 @@ impl Game for Platformer {
                 }
             }
         }
-        // Taken, not read: a jump is spent once, whether it was asked for one
-        // step ago or three.
-        let jump = std::mem::take(&mut self.jump);
+        // Spent, not read: a jump is taken once, whether it was asked for
+        // one step ago or three, on the floor or just off it.
+        let jump = self
+            .jump
+            .step(tick.delta, walker::grounded(tick.world, walker));
         walker::steer(tick, walker, jump);
         ladder::climb(tick, walker);
         let moved = walker::step(tick, walker);

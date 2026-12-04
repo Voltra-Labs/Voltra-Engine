@@ -124,7 +124,13 @@ impl Game for Arena {
         if decides(tick) {
             authority::follow_peers(tick);
         }
-        hud::draw(tick.world);
+        // Alone there is no session: this run is the server's player.
+        let local = match tick.net.local_id() {
+            Some(peer) => Some(peer.0),
+            None if !tick.net.is_active() => Some(PeerId::SERVER.0),
+            None => None,
+        };
+        hud::draw(tick.world, local);
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
