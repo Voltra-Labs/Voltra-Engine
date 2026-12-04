@@ -93,6 +93,12 @@ impl ComponentRegistry {
             .register::<Collider2D>(Collider2D::NAME)
             .with_template();
         registry
+            .register::<crate::RigidBody3D>(crate::RigidBody3D::NAME)
+            .with_template();
+        registry
+            .register::<crate::Collider3D>(crate::Collider3D::NAME)
+            .with_template();
+        registry
             .register::<PhysicsMaterial>(PhysicsMaterial::NAME)
             .with_template();
         registry
