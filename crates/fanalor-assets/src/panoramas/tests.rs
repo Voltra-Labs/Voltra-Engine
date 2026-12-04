@@ -131,3 +131,36 @@ fn a_mounted_pack_serves_a_panorama_as_the_web_build_reads_it() {
     );
     crate::fs::unmount(&root);
 }
+
+#[test]
+fn a_panorama_unnamed_for_its_frames_is_let_go_and_read_again_when_named() {
+    let root = fanalor_testkit::scratch_root();
+    write_hdr(&root, "kept.hdr", (4, 2), [1.0; 3]);
+    write_hdr(&root, "gone.hdr", (4, 2), [2.0; 3]);
+    let mut panoramas = Panoramas::new(&*root, 2048);
+    let kept = panoramas.load(&path("kept.hdr"));
+    let gone = panoramas.load(&path("gone.hdr"));
+    let broken = panoramas.load(&path("none.hdr"));
+    for _ in 0..UNNAMED_FRAMES_KEPT {
+        panoramas.tick();
+        panoramas.load(&path("kept.hdr"));
+    }
+    assert!(panoramas.get(gone).is_ok(), "kept for its frames");
+    panoramas.tick();
+    panoramas.load(&path("kept.hdr"));
+    assert!(panoramas.get(kept).is_ok(), "named every frame, kept");
+    let why = panoramas.get(gone).expect_err("let go");
+    assert!(why.contains("let go"), "{why}");
+    assert_eq!(panoramas.by_path_handle(&path("gone.hdr")), None);
+    assert!(
+        panoramas.get(broken).is_err()
+            && panoramas.by_path_handle(&path("none.hdr")) == Some(broken),
+        "a broken path keeps its reason, said once"
+    );
+    assert_eq!(panoramas.len(), 2, "kept and the broken stand-in");
+    let again = panoramas.load(&path("gone.hdr"));
+    assert_eq!(
+        panoramas.get(again).expect("read again").texels()[0],
+        [2.0; 3]
+    );
+}
