@@ -57,6 +57,9 @@ pub use fanalor_physics2d::{
     character, move_and_slide, query, rewind, CollisionEvent2D, Contact2D, JointBroken,
     QueryFilter, RayHit2D, Rewound2D, ShapeHit2D, Slide2D, Touch,
 };
+// The 0.4 names, deprecated for 0.5 and gone in 0.6, as in `fanalor-physics2d`.
+#[allow(deprecated)]
+pub use fanalor_physics2d::{CollisionEvent, Contact, RayHit, Rewound, ShapeHit, Slide};
 pub use fanalor_replication as replication;
 
 // A game plays a sound through `Tick::audio` and has to be able to name what
