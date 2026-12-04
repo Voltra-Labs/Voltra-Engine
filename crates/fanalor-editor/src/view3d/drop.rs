@@ -1,17 +1,16 @@
 //! Dropping an asset from the browser into the 3D view: a prefab or a
-//! mesh file lands on the surface under the pointer — the point the ID
+//! glTF model lands on the surface under the pointer — the point the ID
 //! pass's depth says is there — or, over empty space, where the pointer's
 //! ray meets the ground plane (Unity's and Godot's drop onto the scene's
 //! colliders, then the ground). The 2D view's "the drop is the placement",
-//! in 3D. What it places is decided by the asset's kind ([`Dropped3D`]);
-//! a glTF model (144) is the kind to come.
+//! in 3D. What it places is decided by the asset's kind ([`Dropped3D`]).
 
-use fanalor_assets::{AssetPath, MeshPath};
+use fanalor_assets::watch::MODEL_EXTENSIONS;
+use fanalor_assets::AssetPath;
 use fanalor_core::egui::{Response, Ui};
 use fanalor_core::{Picked3D, UiFrame};
-use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
-use fanalor_scene::{MeshInstance3D, Name, SceneId, Transform3D};
+use fanalor_scene::Transform3D;
 
 use crate::editor::Editor;
 use crate::play::PlayState;
@@ -21,18 +20,15 @@ use crate::play::PlayState;
 /// fallback distance instead, not kilometres away.
 pub const MAX_GROUND_DISTANCE: f32 = 1000.0;
 
-/// The extensions of a mesh file a [`MeshInstance3D`] may name. Drawn as
-/// the magenta stand-in until glTF is read (143); a whole glTF becomes a
-/// model, dropped as one, with 144.
-pub const MESH_FILE_EXTENSIONS: [&str; 2] = ["glb", "gltf"];
-
 /// What a drop into the 3D view places, by the asset's kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Dropped3D {
     /// A prefab (a scene file): a copy of it, its root at the landing.
     Prefab(AssetPath),
-    /// A mesh file: one entity drawing it, at the landing.
-    Mesh(AssetPath),
+    /// A glTF model: an instance of it (stage 144), its root at the
+    /// landing — following re-imports and its import settings, as the
+    /// asset browser's Instantiate does.
+    Model(AssetPath),
 }
 
 impl Dropped3D {
@@ -43,9 +39,8 @@ impl Dropped3D {
         if fanalor_assets::watch::is_scene(name) {
             return Some(Self::Prefab(path.clone()));
         }
-        let extension = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-        if extension.is_some_and(|e| MESH_FILE_EXTENSIONS.contains(&e.as_str())) {
-            return Some(Self::Mesh(path.clone()));
+        if fanalor_assets::watch::is_model(name) {
+            return Some(Self::Model(path.clone()));
         }
         None
     }
@@ -53,13 +48,13 @@ impl Dropped3D {
     /// The asset dropped.
     pub fn path(&self) -> &AssetPath {
         match self {
-            Self::Prefab(path) | Self::Mesh(path) => path,
+            Self::Prefab(path) | Self::Model(path) => path,
         }
     }
 }
 
 /// What a release over `scene` carries, when it may be dropped in 3D: a
-/// prefab or a mesh file, while editing. The outline says a drop would
+/// prefab or a glTF model, while editing. The outline says a drop would
 /// land; what cannot be dropped in 3D is said and refused.
 pub fn released(editor: &Editor, ui: &Ui, scene: &Response) -> Option<Dropped3D> {
     if editor.play.state() != PlayState::Editing {
@@ -72,10 +67,10 @@ pub fn released(editor: &Editor, ui: &Ui, scene: &Response) -> Option<Dropped3D>
     let dropped = Dropped3D::of(&path);
     if dropped.is_none() {
         log::info!(
-            "{} cannot be dropped into the 3D view: a prefab (a scene file) or a mesh file \
+            "{} cannot be dropped into the 3D view: a prefab (a scene file) or a glTF model \
              ({}) can; images, sounds and fonts place in the 2D view",
             path.as_str(),
-            MESH_FILE_EXTENSIONS.join(", ")
+            MODEL_EXTENSIONS.join(", ")
         );
     }
     dropped
@@ -122,41 +117,17 @@ pub fn land(editor: &mut Editor, frame: &mut UiFrame<'_>, dropped: &Dropped3D, a
                 crate::spawn::prefab(frame, registry, Transform3D::from_translation(at), path)
             });
         }
-        Dropped3D::Mesh(path) => {
-            crate::spawn::record(editor, frame, "Add mesh", |frame| {
-                let entity = mesh(frame.world, path, at);
-                frame.resolve_assets_of(&[entity]);
-                entity
+        Dropped3D::Model(path) => {
+            crate::spawn::record_all(editor, frame, "Add model", |frame, registry| {
+                crate::spawn::model(frame, registry, Transform3D::from_translation(at), path)
             });
         }
     }
 }
 
-/// An entity drawing the mesh file `path` at `at`, named after the file.
-pub fn mesh(world: &mut World, path: &AssetPath, at: Vec3) -> Entity {
-    let name = path
-        .as_str()
-        .rsplit('/')
-        .next()
-        .and_then(|file| file.split('.').next())
-        .filter(|stem| !stem.is_empty())
-        .unwrap_or("Mesh");
-    let entity = world.spawn();
-    world.insert(entity, SceneId::new());
-    world.insert(entity, Name::new(name));
-    world.insert(entity, Transform3D::from_translation(at));
-    world.insert(
-        entity,
-        MeshInstance3D {
-            mesh: MeshPath::File(path.clone()),
-            ..MeshInstance3D::default()
-        },
-    );
-    entity
-}
-
 #[cfg(test)]
 mod tests {
+    use fanalor_ecs::{Entity, World};
     use fanalor_render::glam::{Affine3A, Quat, Vec2};
     use fanalor_render::render3d::{unproject, View3D};
 
@@ -237,7 +208,7 @@ mod tests {
         );
         assert_eq!(
             Dropped3D::of(&path("models/Rock.GLB")),
-            Some(Dropped3D::Mesh(path("models/Rock.GLB")))
+            Some(Dropped3D::Model(path("models/Rock.GLB")))
         );
         for refused in [
             "art/hero.png",
@@ -247,24 +218,5 @@ mod tests {
         ] {
             assert_eq!(Dropped3D::of(&path(refused)), None, "{refused}");
         }
-    }
-
-    #[test]
-    fn a_mesh_file_lands_as_one_entity_drawing_it() {
-        let mut world = World::new();
-        let file = path("models/rock.glb");
-        let at = Vec3::new(1.0, 2.0, 3.0);
-        let entity = mesh(&mut world, &file, at);
-        assert!(
-            world.get::<SceneId>(entity).is_some(),
-            "saved with the scene"
-        );
-        assert_eq!(world.get::<Name>(entity), Some(&Name::new("rock")));
-        let placed = world.get::<Transform3D>(entity).expect("placed");
-        assert_eq!(placed.translation, at);
-        assert_eq!(
-            world.get::<MeshInstance3D>(entity).map(|m| &m.mesh),
-            Some(&MeshPath::File(file))
-        );
     }
 }

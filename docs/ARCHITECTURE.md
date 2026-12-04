@@ -12283,8 +12283,8 @@ overrides, revert — runs on it unchanged.
   `world3d/models/tests.rs` (of two models, the one no instance names
   unloaded — its mesh missing, the paths forgotten — and read again
   when named).
-- **Not yet**: loading a model on the load pool (above); a drop onto a
-  surface (146); a variant of a model, or Apply into one (a `.ron`
+- **Not yet**: loading a model on the load pool (above); ~~a drop onto a
+  surface~~ (built: 146's drop places a model as an instance); a variant of a model, or Apply into one (a `.ron`
   prefab holding a model instance works, as any nested instance);
   replacing an unnamed material (by name only); per-node import options
   (Godot's) and a choice of the file's scenes (the default scene's roots,
@@ -12573,9 +12573,11 @@ placement*.
 - **The drop** (`view3d/drop.rs`): what a drop places is decided by the
   asset's kind (`Dropped3D`): a prefab (a scene file) spawns its copy
   with the root there (`spawn::prefab`, shared with the 2D drop, generic
-  over the placement); a mesh file (`.glb`, `.gltf`) spawns one entity
-  — `SceneId`, `Name` after the file, `Transform3D`, a `MeshInstance3D`
-  naming it (drawn as the magenta stand-in until 143 reads it). Released
+  over the placement); a glTF model (`.glb`, `.gltf`) spawns an
+  instance of it with its root there (`spawn::model`, 144's Instantiate,
+  generic over the placement too) — a bare `MeshInstance3D` naming the
+  file, as 146 first placed, would name no primitive once 143 reads
+  models. Released
   over the view it asks a pick; its answer lands it on the surface point
   picked, else where the ray meets the ground plane y = 0 within 1 km,
   else at the pivot's distance along the ray — one undo entry, selected,
@@ -12634,16 +12636,16 @@ placement*.
   is not the scene's, the nearest on top, ordered by distance in an
   orthographic view too; `view3d/drop.rs` — a drop lands within 1 cm of
   a surface point from the f32 depth the ID pass stores, up to 70 m out,
-  else the ground or ahead; the kind decides what is placed; a mesh file
-  lands as one entity drawing it; `view3d/picking.rs` — only the latest
+  else the ground or ahead; the kind decides what is placed;
+  `view3d/picking.rs` — only the latest
   click is answered, once, and a click never replaces a drop;
   `meshes.rs` — a built-in's bounds by path, none for a file not read; `view3d.rs` — the outline holds the
   primary and the rest with what hangs under them, not a 2D entity;
   `draw3d/tests.rs` — each instance's entity beside it.
 - **Not yet**: mesh files' real bounds (read through the mesh store,
   which reads none until 143: their stand-in's 1 m cube meanwhile);
-  dropping a glTF model as a whole (144 adds the `Dropped3D` kind; a
-  `.glb` drops as a mesh file until then); the ID pipelines are banked
+  ~~dropping a glTF model as a whole~~ (built: `Dropped3D::Model`, at
+  the 144 merge); the ID pipelines are banked
   per target format, so a material both picked and outlined compiles
   two; the skinned and billboard cases of the ID pass (155,
   157); a bridge command to click or box-select in the 3D view (the

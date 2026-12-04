@@ -105,8 +105,8 @@ points and lines. Skins and animations are read past for now (stages
 In the editor's asset browser a model's tile shows the model itself, lit
 and framed whole. Double-click it, or pick **Instantiate** in its menu,
 and an instance of it is placed at the world origin and selected — one
-undo entry. (Dragging it onto a surface under the cursor comes with the
-3D view, stage 146.) In code, a model is spawned as any prefab is:
+undo entry. Drag it into the 3D view instead and the instance lands on
+the surface under the pointer, or on the ground. In code, a model is spawned as any prefab is:
 
 ```rust
 let model = AssetPath::new("models/car.glb")?;
