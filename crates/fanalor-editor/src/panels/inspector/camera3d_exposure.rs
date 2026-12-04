@@ -65,10 +65,23 @@ pub(super) fn show(
 /// The rows of `exposure`'s own numbers.
 fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
     let mut claim = None;
-    let mut row = |ui: &mut Ui, label: &str, hint: &str, value: &mut f32, suffix: &str| {
+    // EV100s within what a camera is exposed at; compensation and speeds
+    // within what is useful — a typed 1e30 is held, never drawn.
+    let ev = Exposure3D::MIN_EV100..=Exposure3D::MAX_EV100;
+    let mut row = |ui: &mut Ui,
+                   label: &str,
+                   hint: &str,
+                   value: &mut f32,
+                   range: std::ops::RangeInclusive<f32>,
+                   suffix: &str| {
         ui.label(label).on_hover_text(hint);
         claim = claim.or(active(
-            &ui.add(DragValue::new(value).speed(0.05).suffix(suffix)),
+            &ui.add(
+                DragValue::new(value)
+                    .speed(0.05)
+                    .range(range)
+                    .suffix(suffix),
+            ),
             "Set exposure",
         ));
         ui.end_row();
@@ -79,6 +92,7 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
             "EV100",
             "15 a sunny day, 12 overcast, 7 indoors, 2 a lit street at night",
             ev100,
+            ev.clone(),
             "",
         ),
         Exposure3D::Auto {
@@ -93,6 +107,7 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
                 "min EV100",
                 "the darkest scene it adapts to",
                 min_ev100,
+                ev.clone(),
                 "",
             );
             row(
@@ -100,6 +115,7 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
                 "max EV100",
                 "the brightest scene it adapts to",
                 max_ev100,
+                ev.clone(),
                 "",
             );
             row(
@@ -107,6 +123,7 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
                 "compensation",
                 "EV taken off what it meters: positive brightens",
                 compensation,
+                -20.0..=20.0,
                 " EV",
             );
             row(
@@ -114,6 +131,7 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
                 "speed up",
                 "EV a second it rises at when the scene brightens",
                 speed_up,
+                0.0..=100.0,
                 " EV/s",
             );
             row(
@@ -121,6 +139,7 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
                 "speed down",
                 "EV a second it falls at when the scene darkens",
                 speed_down,
+                0.0..=100.0,
                 " EV/s",
             );
         }
@@ -128,8 +147,9 @@ fn fields(ui: &mut Ui, exposure: &mut Exposure3D) -> Option<&'static str> {
     claim
 }
 
-/// `exposure` as the other kind: a manual one at the EV100 15 every
-/// automatic one starts from, an automatic one with its defaults.
+/// `exposure` as the other kind: a manual one at EV100 15 (the light as
+/// stored), an automatic one with its defaults — which starts at what it
+/// meters.
 fn switched(exposure: Exposure3D) -> Exposure3D {
     match exposure {
         Exposure3D::Manual { .. } => Exposure3D::AUTO,

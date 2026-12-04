@@ -34,7 +34,8 @@ pub(super) fn show(
                 .on_hover_text(light_energy::hint(
                     units,
                     "1 is a usable sun (simple units: the illuminance over K = 1.2·2¹⁵ lux)",
-                    "lux on a surface facing it: 100 000 a clear noon, 400 an office                      (stored as lux over K = 1.2·2¹⁵)",
+                    "lux on a surface facing it: 100 000 a clear noon, 400 an office (stored as \
+                     lux over K = 1.2·2¹⁵)",
                 ));
             claim = claim.or(light_energy::field(
                 ui,

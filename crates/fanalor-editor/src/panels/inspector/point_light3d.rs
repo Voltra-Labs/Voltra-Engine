@@ -61,7 +61,8 @@ pub(super) fn shared(
     match units {
         LightUnits::Simple => {
             ui.label("energy").on_hover_text(
-                "at 1 m, 1 lights as a sun of 1 does (simple units: the intensity over                  K = 1.2·2¹⁵ cd)",
+                "at 1 m, 1 lights as a sun of 1 does (simple units: the intensity over K = \
+                 1.2·2¹⁵ cd)",
             );
             claim = claim.or(light_energy::field(
                 ui,
@@ -73,11 +74,15 @@ pub(super) fn shared(
             ui.end_row();
         }
         LightUnits::Physical => {
-            ui.label("flux").on_hover_text(if lumens == Photometric::SpotLumens {
-                "lumens: π times its candela, whatever its cone (a narrower cone is not brighter)"
-            } else {
-                "lumens, all round: 4π times its candela — a 60 W bulb's 800"
-            });
+            let spot = lumens == Photometric::SpotLumens;
+            ui.label(if spot { "flux (decoupled)" } else { "flux" })
+                .on_hover_text(if spot {
+                    "lumens decoupled from the cone: π times its candela whatever its angle, so \
+                 narrowing the cone keeps it as bright (Unreal's and Godot's spot lumens); \
+                 not the light that leaves through the cone"
+                } else {
+                    "lumens, all round: 4π times its candela — a 60 W bulb's 800"
+                });
             claim = claim.or(light_energy::field(
                 ui,
                 energy,
