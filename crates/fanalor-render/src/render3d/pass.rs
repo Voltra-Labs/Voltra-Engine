@@ -38,6 +38,10 @@ pub struct Pass3D {
     frame_group: wgpu::BindGroup,
     /// The environment map `frame_group` binds, by id.
     bound_sky: Option<u64>,
+    /// The group bound before, by its map's id, kept so two shots a frame
+    /// on two maps swap groups instead of making one each; dropped with
+    /// the shadow map it binds.
+    spare_group: Option<(Option<u64>, wgpu::BindGroup)>,
     /// Whether a panorama sky with no environment map was said.
     panorama_warned: bool,
     /// What group 0 and the shadow pass are made against: the frame's
@@ -74,6 +78,7 @@ impl Pass3D {
             lights_buffer,
             frame_group,
             bound_sky: None,
+            spare_group: None,
             panorama_warned: false,
             layouts: layouts.clone(),
             shadow: ShadowPass3D::new(device, layouts),
@@ -135,15 +140,25 @@ impl Pass3D {
         );
         let environment = scene.environment;
         let sky_id = environment.map(EnvironmentMap3D::id);
+        if shadow.remade {
+            self.spare_group = None;
+        }
         if shadow.remade || sky_id != self.bound_sky {
-            self.frame_group = frame_group(
-                device,
-                &self.layouts,
-                &self.frame_buffer,
-                &self.lights_buffer,
-                self.shadow.map(),
-                environment,
-            );
+            let group = match self.spare_group.take() {
+                Some((id, group)) if id == sky_id && !shadow.remade => group,
+                _ => frame_group(
+                    device,
+                    &self.layouts,
+                    &self.frame_buffer,
+                    &self.lights_buffer,
+                    self.shadow.map(),
+                    environment,
+                ),
+            };
+            let previous = std::mem::replace(&mut self.frame_group, group);
+            if !shadow.remade {
+                self.spare_group = Some((self.bound_sky, previous));
+            }
             self.bound_sky = sky_id;
         }
         // A panorama is drawn from the map; with none there is nothing to
