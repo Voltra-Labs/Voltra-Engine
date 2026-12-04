@@ -163,7 +163,7 @@ impl App {
 
         let gpu_particles = renderer.particle_pipelines().is_some();
         let exposure_3d = if game_frame {
-            self.world3d.exposure_readout(renderer)
+            self.world3d.exposure_readout(renderer, &self.world)
         } else {
             None
         };
