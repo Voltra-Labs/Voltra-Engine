@@ -182,6 +182,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   3D target: on WebGL2 without `EXT_color_buffer_float` (the 8-bit
   fallback above) an automatic camera is exposed at EV100 15 within its
   range, said once. A manual exposure is a uniform, everywhere.
+  `exposure3d.mjs` requires, on both, a uniform floor of linear 0.25
+  shown at the metered 0.104 (sRGB 91) rather than EV100 15's 137, on a
+  fixture with its own physical-units `default.render.ron`.
 
 ## Checking a web build
 
@@ -198,6 +201,7 @@ node crates/fanalor-player/web/test/custom3d.mjs      # custom surface materials
 node crates/fanalor-player/web/test/lights3d.mjs      # point lights, the sky and fog, on both
 node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
 node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lighting, on both
+node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 ```
 

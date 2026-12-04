@@ -1,0 +1,8 @@
+// A white unlit surface: the floor is drawn in its own colour, no light.
+(
+    version: 1,
+    domain: Surface,
+    standard: (
+        unlit: true,
+    ),
+)
