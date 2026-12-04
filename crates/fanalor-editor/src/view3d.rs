@@ -11,12 +11,14 @@
 //! until then the view navigates and shows, and the hierarchy and the
 //! inspector edit.
 
+pub mod axis_view;
 pub mod axis_widget;
 pub mod bounds;
 pub mod camera;
 pub mod dimension;
 pub mod grid;
 pub mod navigate;
+pub mod user_state;
 
 use fanalor_core::egui::{Response, Ui};
 use fanalor_core::{EditorView3D, UiFrame};

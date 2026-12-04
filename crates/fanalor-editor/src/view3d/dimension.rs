@@ -14,18 +14,14 @@
 //! read is said once and treated as empty — the views are a convenience,
 //! never a reason to refuse to open a scene.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use fanalor_assets::AssetPath;
 use fanalor_ecs::World;
 use serde::{Deserialize, Serialize};
 
-/// The project's editor settings, beside `build.ron`.
-pub const EDITOR_SETTINGS: &str = "editor.ron";
-
-/// The per-user editor state, beside `build.ron`.
-pub const USER_STATE: &str = ".fanalor/editor-state.ron";
+pub use super::user_state::{project_of, EDITOR_SETTINGS, USER_STATE};
+use super::user_state::{read_or_default, write_user_state, EditorSettings, UserState};
 
 /// A view of the scene: its 2D world, or its 3D one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -74,32 +70,6 @@ pub fn holds_3d(world: &World) -> bool {
     world
         .components::<fanalor_scene::Transform3D>()
         .is_some_and(|all| !all.is_empty())
-}
-
-/// `editor.ron`: the editor's project-level defaults.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct EditorSettings {
-    /// The format's version: 1.
-    #[serde(default = "one")]
-    pub version: u32,
-    /// The view a new scene, or one with nothing to say, opens in.
-    #[serde(default)]
-    pub default_view: Dimension,
-}
-
-/// `.fanalor/editor-state.ron`: what this user last did in this project.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct UserState {
-    /// The format's version: 1.
-    #[serde(default = "one")]
-    pub version: u32,
-    /// The view each scene was last shown in, by asset path.
-    #[serde(default)]
-    pub views: BTreeMap<String, Dimension>,
-}
-
-fn one() -> u32 {
-    1
 }
 
 /// The view on screen, and what picks the next one.
@@ -161,47 +131,6 @@ impl ViewMemory {
         self.user = read_or_default(&project.join(USER_STATE));
         self.project = Some(project);
     }
-}
-
-/// The project folder: the asset root's parent, where `build.ron` is.
-pub fn project_of(assets: &Path) -> PathBuf {
-    assets
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
-}
-
-/// `path` read as a `T`, or `T`'s default — said, when the file is there
-/// and will not read.
-fn read_or_default<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> T {
-    match std::fs::read_to_string(path) {
-        Ok(text) => ron::from_str(&text).unwrap_or_else(|e| {
-            log::warn!(
-                "{} does not read ({e}); its defaults are used",
-                path.display()
-            );
-            T::default()
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => T::default(),
-        Err(e) => {
-            log::warn!(
-                "cannot read {} ({e}); its defaults are used",
-                path.display()
-            );
-            T::default()
-        }
-    }
-}
-
-/// Writes `state` to the user state file under `project`.
-fn write_user_state(project: &Path, state: &UserState) -> Result<(), String> {
-    let path = project.join(USER_STATE);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    }
-    let text = ron::ser::to_string_pretty(state, ron::ser::PrettyConfig::default())
-        .map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[cfg(test)]
