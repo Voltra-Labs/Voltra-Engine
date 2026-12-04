@@ -55,7 +55,8 @@ pub fn link(world: &mut World, root: Entity, source: AssetPath) {
 /// variant, in prefab mode, writes the base).
 ///
 /// Refused, with nothing written, for an instance that holds an instance of
-/// its own prefab (the file would contain itself).
+/// its own prefab (the file would contain itself), and for an instance of
+/// a model ([`WriteError::Model`]: a `.glb` is its exporter's).
 pub fn apply(
     world: &mut World,
     registry: &ComponentRegistry,
@@ -65,6 +66,9 @@ pub fn apply(
     let Some(source) = world.get::<PrefabInstance>(root).map(|l| l.source.clone()) else {
         return Ok(SyncReport::default());
     };
+    if crate::model::is_model(&source) {
+        return Err(WriteError::Model(source));
+    }
     let entities: Vec<Entity> = std::iter::once(root)
         .chain(hierarchy::descendants(world, root))
         .collect();

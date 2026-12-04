@@ -22,6 +22,10 @@ pub enum WriteError {
         /// The prefab the selection holds an instance of, which leads back to `target`.
         through: AssetPath,
     },
+    /// The target is a model (`.gltf`, `.glb`): its prefab is made from
+    /// the file, which only an exporter writes. An instance of it is
+    /// changed through its import settings, or by its overrides.
+    Model(AssetPath),
 }
 
 impl fmt::Display for WriteError {
@@ -37,6 +41,11 @@ impl fmt::Display for WriteError {
                 target.as_str(),
                 through.as_str()
             ),
+            Self::Model(path) => write!(
+                f,
+                "{} is a model: its exporter writes it; change its import settings instead",
+                path.as_str()
+            ),
         }
     }
 }
@@ -45,7 +54,7 @@ impl std::error::Error for WriteError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Scene(e) => Some(e),
-            Self::Cycle { .. } => None,
+            Self::Cycle { .. } | Self::Model(_) => None,
         }
     }
 }
@@ -61,7 +70,8 @@ impl From<SceneError> for WriteError {
 ///
 /// See [`fragment`] for what the file holds. Refused with nothing written
 /// when it would nest `target` inside itself, directly or through another
-/// prefab; see [`reaches`]. The write is atomic, like a scene save.
+/// prefab; see [`reaches`], or when `target` is a model
+/// ([`WriteError::Model`]). The write is atomic, like a scene save.
 ///
 /// Refreshed here rather than left to the file watcher: whoever writes a
 /// prefab is about to spawn it, and the watcher's event arrives frames later.
@@ -77,6 +87,9 @@ pub fn write(
     root: Entity,
     target: &AssetPath,
 ) -> Result<Vec<AssetPath>, WriteError> {
+    if crate::model::is_model(target) {
+        return Err(WriteError::Model(target.clone()));
+    }
     let file = fragment(world, registry, root)?;
 
     if let Some(through) = reaches(prefabs, nested_in(&file), target) {

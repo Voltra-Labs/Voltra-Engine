@@ -423,3 +423,21 @@ fn a_model_that_will_not_read_spawns_nothing_and_broken_settings_fall_back() {
     assert_eq!(changed, vec![model_path()]);
     assert_eq!(prefabs.get(handle).len(), 7);
 }
+
+#[test]
+fn an_instance_of_a_model_is_never_written_over_its_file() {
+    let root = scratch_root();
+    write_car(&root, None, 0.5);
+    let before = std::fs::read(root.join(model_path().as_str())).expect("read");
+    let (mut prefabs, mut world, model) = spawned(&root);
+
+    let applied = prefab::apply(&mut world, &registry(), &mut prefabs, model);
+    assert!(matches!(applied, Err(prefab::WriteError::Model(_))));
+    let written = prefab::write(&world, &registry(), &mut prefabs, model, &model_path());
+    assert!(matches!(written, Err(prefab::WriteError::Model(_))));
+    assert_eq!(
+        std::fs::read(root.join(model_path().as_str())).expect("read"),
+        before,
+        "the glTF is untouched, byte for byte"
+    );
+}
