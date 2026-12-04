@@ -11,6 +11,10 @@ break the API.
 stages land, for the 0.5 entry.
 
 ### Breaking
+- **3D exposure API** (stage 142): `Camera3D::look` takes the project's
+  `LightUnits`; `Look3D` gains `exposure` and `eye` (a struct literal
+  needs `..Look3D::NEUTRAL`); `PostPass::record_as` takes an `Exposed`
+  (`Exposed::SIMPLE` for what it did). No scene or file format changes.
 - **Paired names** (stage 132): `Transform`, the scene's `Camera`,
   `Sprite`, `RigidBody`, `Collider` and `WorldTransforms` are
   `Transform2D`, `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D` and
@@ -116,6 +120,23 @@ stages land, for the 0.5 entry.
   the cube, the BRDF table and their sampler, the light block the SH
   (6 784 bytes). `fanalor-assets` gains `Panoramas`; `Gathered3D` gains
   `sky_ambient`. The workspace `image` gains `hdr`.
+
+- **Physical light units and exposure** (stage 142): `default.render.ron`
+  gains `light_units: Simple | Physical` (Simple by default). It changes
+  only how lights are shown and typed — a light, environment or material
+  still stores `energy`, the photometric value over K = 1.2 · 2¹⁵ — so no
+  scene is migrated and switching changes no pixel. Under Physical the
+  inspector shows lux, lumens and candela, nits, and reads
+  `Camera3D::exposure`: `Manual { ev100 }` (15 by default, unwritten) or
+  `Auto { min_ev100, max_ev100, compensation, speed_up, speed_down }`,
+  metered and adapted on the GPU. Project Settings ▸ Render has the
+  switch; the game view shows the EV100; the MCP's `scene_read` answers
+  `light_units` and each light's `photometric` value. In `fanalor-render`,
+  `Look3D` gains `exposure` and `eye`, `PostPass::record_as` an
+  `Exposed`, and the renderer `set_exposure_seconds`, `reset_exposure`,
+  `exposure_readout` and `read_exposure_now`; `Camera3D::look` takes the
+  project's `LightUnits`. `scenes/lights3d.ron` and `shadows3d.ron` are
+  rewritten as `cargo xtask migrate` writes them (numbers only).
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,

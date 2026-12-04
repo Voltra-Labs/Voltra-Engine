@@ -39,7 +39,7 @@ not a compile):
 | `components_list` | Every component a scene entity can carry, whether it names other entities, and its **template** — its default value as RON, the starting point for writing one |
 | `assets_list` | A directory of the asset root, with each entry's kind |
 | `scenes_list` | Every scene (which is also every prefab) |
-| `scene_read` | A scene's entities: id, name, parent, components as RON |
+| `scene_read` | A scene's entities: id, name, parent, components as RON; the project's `light_units`, and under `Physical` each light's `photometric` value (lux, lumens and candela, nits) |
 | `scene_create` | A new, empty scene |
 | `entity_spawn` | An entity with components (name → RON), a name, a parent |
 | `entity_delete` | An entity and everything under it |

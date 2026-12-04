@@ -174,6 +174,14 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   textures with a custom surface's; the light block with the SH is 6 784
   bytes. A panorama past the device's `max_texture_dimension_2d` is
   halved to fit as it loads.
+- **Automatic exposure** (stage 142) meters and adapts by fragment passes
+  — a 256² `Rgba16Float` meter reduced by fours to 1 × 1, then two 1 × 1
+  targets the adaptation walks between — and the tone curve reads the
+  latest with `textureLoad`: no compute, no readback, and nothing sampled
+  while drawn into, so WebGL2 runs it as WebGPU does. It needs the float
+  3D target: on WebGL2 without `EXT_color_buffer_float` (the 8-bit
+  fallback above) an automatic camera is exposed at EV100 15 within its
+  range, said once. A manual exposure is a uniform, everywhere.
 
 ## Checking a web build
 

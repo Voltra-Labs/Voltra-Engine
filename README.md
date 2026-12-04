@@ -482,6 +482,7 @@ a row is added below as each stage lands.
 | 139 | Lights and the environment: `PointLight3D`, `SpotLight3D`, up to four suns, light layers; forward with each mesh's eight most important lights; a gradient sky, ambient energy, height fog | done |
 | 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
 | 141 | Image-based light from an HDR sky: an equirectangular `.hdr` panorama drawn as the sky and, with `ambient: FromSky`, lighting by nine SH coefficients and a GGX-prefiltered cube with a split-sum table (fragment passes, no compute); hot reload, the daylight gradient standing in for a missing one; the project's cube size | done |
+| 142 | Physical light units and exposure: `light_units: Simple \| Physical` in `default.render.ron` — one stored `energy`, shown as lux, lumens and candela, nits through K = 1.2·2¹⁵; `Camera3D::exposure` by EV100, manual or adapted on the GPU (a centre-weighted log-average by fragment passes, two 1×1 targets, no readback); the editor's switch, unit fields and EV100 readout | done |
 
 ## Contributing
 
