@@ -3,16 +3,15 @@
 //! the outline follows what is drawn; the pick is answered a frame or
 //! more later, never waited for.
 
-use std::collections::HashMap;
-
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Mat4, UVec2, Vec2, Vec3};
 use fanalor_render::render3d::{
-    unproject, IdScene3D, Instance3D, MeshDraw3D, Outline3D, PickPixels, PickWindow, View3D,
+    unproject, IdScene3D, Instance3D, MeshDraw3D, PickPixels, PickWindow, View3D,
 };
 use fanalor_render::{RenderTarget, Renderer};
 
 use super::editor_view::{PickRequest3D, Picked3D, Selection3D};
+use super::outline::outlined;
 
 /// What a pick in flight was drawn with: the entity of each id (id `n` is
 /// `entities[n − 1]`) and the view, to turn its pixels into an answer.
@@ -199,57 +198,6 @@ fn ray(view_projection: Mat4, ndc: Vec2) -> (Vec3, Vec3) {
         },
         _ => (Vec3::ZERO, Vec3::NEG_Z),
     }
-}
-
-/// The outline's scene out of the view's: the instances whose entity
-/// `selection` names, into `instances` with their ids in `ids`
-/// ([`Outline3D::PRIMARY`] or [`Outline3D::OTHER`]), and the draws over
-/// them — each of `draws` keeping only its selected instances.
-fn outlined<'a>(
-    all: &[Instance3D],
-    entities: &[Entity],
-    draws: &[MeshDraw3D<'a>],
-    selection: &Selection3D,
-    instances: &mut Vec<Instance3D>,
-    ids: &mut Vec<u32>,
-) -> Vec<MeshDraw3D<'a>> {
-    instances.clear();
-    ids.clear();
-    if selection.is_empty() {
-        return Vec::new();
-    }
-    let mut id_of: HashMap<Entity, u32> = HashMap::new();
-    for &e in &selection.others {
-        id_of.insert(e, Outline3D::OTHER);
-    }
-    // The primary's after, so an entity in both is edged as the primary.
-    for &e in &selection.primary {
-        id_of.insert(e, Outline3D::PRIMARY);
-    }
-    let mut out = Vec::new();
-    for draw in draws {
-        let first = instances.len() as u32;
-        for at in draw.instances.clone() {
-            let (Some(instance), Some(entity)) = (all.get(at as usize), entities.get(at as usize))
-            else {
-                continue;
-            };
-            if let Some(&id) = id_of.get(entity) {
-                instances.push(*instance);
-                ids.push(id);
-            }
-        }
-        let last = instances.len() as u32;
-        if last > first {
-            out.push(MeshDraw3D {
-                mesh: draw.mesh,
-                material: draw.material,
-                instances: first..last,
-                winding: draw.winding,
-            });
-        }
-    }
-    out
 }
 
 #[cfg(test)]

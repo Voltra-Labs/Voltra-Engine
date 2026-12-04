@@ -20,6 +20,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 mod clear;
 mod editor_view;
 mod lights;
+mod outline;
 mod picking;
 mod previews;
 mod shadows;
