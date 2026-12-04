@@ -133,7 +133,7 @@ stages land, for the 0.5 entry.
   end-on fades and cannot be grabbed. Global/Local and Pivot/Centre in
   the toolbar; snapping as in 2D, Ctrl flipping it; a multi-selection
   moves as a group, children through their local values, one undo a
-  drag. Selected cameras show their frustum, lights their range, cone or
+  drag; Escape mid-drag puts everything back (in the 2D view too). Selected cameras show their frustum, lights their range, cone or
   direction, sound sources their range; a selected `Camera3D` shows its
   picture in an inset. A turn shows its angles in the inspector as it
   goes, and the 3D lights' fields show a mixed selection. The bridge's

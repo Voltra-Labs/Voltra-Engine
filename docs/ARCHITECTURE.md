@@ -11948,9 +11948,12 @@ share them with.
 - **Dragged in world space** (`drag3d.rs`, `constraint3d.rs`). A grab
   keeps the press's ray, the gizmo frame (origin, rotation) and the
   start transforms; each frame the pointer's ray meets the handle's
-  constraint — a line (the closest point to the ray), a plane (the
-  ray's hit), the view plane — and the change is measured from the grab
-  point. A rotation is the angle between grab and current about the
+  constraint — a line, a plane (the ray's hit), the view plane — and
+  the change is measured from the grab point. A line is met on the
+  plane holding it that most faces the view, then brought onto it
+  (Godot's and Unity's): the nearest point of the arm and the ray leaps
+  behind the camera once the ray passes the arm's vanishing point,
+  where the plane is met behind the eye — no point, and the last holds. A rotation is the angle between grab and current about the
   ring's axis, accumulated through `wrap` as the 2D rotate does, so a
   drag past 180° keeps turning; a ring seen edge-on (`|ray·axis| < 0.2`,
   where the plane hit runs off to infinity) falls back to the pointer's
@@ -11958,14 +11961,27 @@ share them with.
   of distances along the arm; the uniform centre is
   `1 + (Δ·right + Δ·up) / AXIS_LENGTH` in points (Unity's).
 - **A `Change3D` applied about the gizmo origin to every entity it
-  carries** (`change3d.rs`, `held3d.rs`): the selection's tops (a child
-  of a selected parent is carried by its parent), primary first, each
-  from its start world transform, written back through
-  `hierarchy::set_world_transform_3d` — a parented entity's local values
-  are what change. The primary despawned (or its write refused)
-  mid-drag ends the drag; a carried non-primary despawned is skipped.
-  One `history.claim` per drag: one undo entry for N entities. Play mode
-  drags as the 2D view does (the play world, no undo).
+  carries** (`change3d.rs`, `held3d.rs`): the selection's tops — a child
+  of a selected parent is carried by its parent, and so is a primary
+  under a selected parent: it places the gizmo and is not moved twice —
+  each from its start transforms. **Written in the parent's space**
+  (`Change3D::local`): a move adds the delta through the parent's
+  inverse to the local translation; a turn swings the translation the
+  same way and turns the local rotation by `parent⁻¹ · turn · parent`;
+  only a stretch goes through the world matrix. A world transform
+  round-tripped through an unevenly scaled parent comes back sheared,
+  and `Transform3D::from_matrix` throws the shear away as a new
+  rotation and scale — a zero move under a (1, 3, 1) parent rescaled
+  the child. Unity and Godot write local values the same way. The
+  primary despawned (or its write refused) mid-drag ends the drag; a
+  carried non-primary despawned is skipped. One `history.claim` per
+  drag: one undo entry for N entities. **Escape** writes every carried
+  entity's start transform back and claims nothing that frame, so the
+  history sees no change; the other ends of a drag — the view switched
+  to 2D, prefab mode, the world replaced — keep what was done, as a
+  release does (restoring into a world that may not be the one dragged
+  in is worse). The release frame's pointer is written before the drag
+  ends. Play mode drags as the 2D view does (the play world, no undo).
 - **Local/Global, Pivot/Centre** (`handle3d.rs`; toolbar). Move and
   rotate follow the switch: global axes, or the primary's rotation.
   Scale is always along the primary's own axes (a world-axis scale of a
@@ -11975,21 +11991,27 @@ share them with.
 - **Snapping through `snap.rs`**, Ctrl flipping it, as in 2D
   (`Snap::increment`: the grid step, the angle in radians, the scale
   step). A global move lands on the absolute grid on the axes it moves
-  (the others are left alone, off grid or not); a local move goes in
-  whole steps along the local axes, there being no local grid. A turn
-  snaps the turned angle; a scale snaps the primary's resulting scale
-  and never reaches zero.
+  (the others are left alone, off grid or not); the centre's move then
+  drops what the grid put into or out of the screen, so it stays on the
+  view plane (exactly on the grid on the axes across a view along one);
+  a local move goes in whole steps along the local axes, there being no
+  local grid. A turn snaps the turned angle; a scale snaps the
+  primary's own (local) scale, what the inspector shows, and never
+  reaches zero; the uniform centre never scales through zero to a
+  mirror.
 - **The Euler hint is shared** with the inspector (`euler_hint.rs`):
-  each frame of a turn writes the entity's hint by `nearest_degrees`,
-  the YXZ spelling — of the two, `(x, y, z)` and `(180−x, y+180, z+180)`,
+  each frame of a turn replaces the drag's own last hint (so the angles
+  typed before it survive the hint list's eight places for an undo) by
+  `nearest_degrees`, the YXZ spelling — of the two, `(x, y, z)` and `(180−x, y+180, z+180)`,
   each angle shifted by whole turns — closest to the hint before, so a
   ring dragged 400° reads 400° in the inspector, not 40°.
 - **Overlays** for the selected (`view3d/overlays.rs`, `lines3d.rs`):
   a camera's frustum (to 25 m, the up triangle on top), a point light's
   and an audio source's range as three great circles, a spot's outer and
-  faint inner cones, a sun's five parallel arrows. Lines are clipped to
-  the eye's front in clip space before the divide, so a frustum the
-  camera stands in does not shoot across the view. Drawn with the egui
+  faint inner cones, a sun's five parallel arrows. Lines are clipped at
+  the projection's near plane in clip space before the divide (`z ≤ w`
+  under reversed Z, so orthographic, whose `w` is 1, too), so a frustum
+  the camera stands in does not shoot across the view. Drawn with the egui
   painter, as the gizmo is: no depth test, the 2D overlay's rule.
 - **The camera inset** (`fanalor-core` `world3d/inset.rs`,
   `view3d/inset.rs`): the view asks, through `EditorView3D::inset`, for
@@ -12003,11 +12025,13 @@ share them with.
   3D entity, `axis` names the handle (`x`/`y`/`z`, `xy`/`yz`/`xz`,
   `view`) and `space` the switch; the points are laid onto the handle's
   line or plane and go through the same `Drag3D` and snapping as the
-  pointer. `camera_inset` answers the inset's picture as PNG.
+  pointer; a turn goes the shorter way from `from` to `to` (under half a
+  turn a call), and a point of another length is refused by name.
+  `camera_inset` answers the inset's picture as PNG.
 - **Inspector multi-edit** of 3D components (stage 125's mixed state):
   `Transform3D`'s rows, the lights' colour, energy, range and cone
-  angles show "—" when the selection differs, and a drag of one sets
-  that field on all.
+  angles show "—" when the selection differs (a colour swatch a dash
+  across it), and a drag of one sets that field on all.
 - **Tests**: `layout3d.rs` (the arms and rings at 0.5 m and 500 m the
   same size ±1 px; an arm and a plane end-on fade and are not grabbed;
   a face-on ring's radius; each handle grabs where drawn; a ring's far
@@ -12017,7 +12041,16 @@ share them with.
   the view ring; the trackball; axis and uniform scale; snapping of each
   tool, Ctrl's flip); `held3d.rs` (a group move with a parented child
   written through its local values; a turn about the centre; a despawn
-  mid-drag ends it); `euler_hint.rs`; `view3d/overlays.rs`, `lines3d.rs`,
+  mid-drag ends it; `tests/parents.rs`: a move and a turn under a
+  (1, 3, 1) parent keep the child's scale, a turn under a turned parent
+  is about the world axis, a primary under a selected parent moves once,
+  20 frames of turn leave a typed 180° for the undo, a restore; and
+  `tests/undo.rs`: a two-entity drag is one history entry an undo takes
+  back, an escaped drag none); `constraint3d.rs` (a ray past the
+  vanishing point meets nothing); `update3d/tests.rs` (driven by egui
+  events: a despawn mid-drag ends the drag, Escape puts it back, the
+  release frame's pointer is written); `euler_hint.rs`;
+  `view3d/overlays.rs`, `lines3d.rs` (orthographic near-plane cut),
   `inset.rs`; `bridge/drag3d.rs`; `multi_edit/tests/three_d.rs`; the
   ignored `tests/gizmo3d.rs` (a bridge drag along an arm and a plane,
   snapped, one undo each; a selected camera's inset shows the cube, a
@@ -12032,7 +12065,12 @@ share them with.
   values; a surface material's live lit preview in the inspector (the
   last bullet's second half); vertex or surface snapping (Unity's V,
   Godot's snap to floor); the gizmo occluded by nothing (drawn over
-  everything, as the 2D one is).
+  everything, as the 2D one is); the 2D gizmo still writes a parented
+  entity through its world transform, so under an unevenly scaled 2D
+  parent a turn can shear into a new scale (the 3D fix, ported, is a
+  change to `follow.rs` and the primary's write); an Escape restores in
+  the 2D view too, but switching views or prefab mode mid-drag keeps the
+  drag's values in both.
 
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 
