@@ -99,6 +99,18 @@ stages land, for the 0.5 entry.
   carries `RECEIVES_SHADOWS` above the directional bits.
   `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
   `DrawList3D` the casters.
+- **The editor's 3D view** (stage 145): a `2D | 3D` switch in the
+  toolbar, remembered per scene in `.fanalor/editor-state.ron` (with
+  `editor.ron`'s `default_view`); a camera that flies, orbits, pans,
+  dollies, frames with F, looks along an axis (numpad or the axis
+  widget) and turns orthographic; a ground grid; a preview sun and sky
+  where the scene has none, never saved; View ▸ Cascade debug view. The
+  bridge gains `view_camera_3d` (MCP `editor_view_camera_3d`) and
+  `status` a `view`. In `fanalor-render`, `Scene3D` gains `overlay`
+  (`Overlay3D::NONE` for none: a grid, the cascade tint); in
+  `fanalor-scene`, `lighting3d::gather_for` takes an optional camera and
+  `Gathered3D::with_preview` adds the preview light; in `fanalor-core`,
+  `UiFrame::show_view_3d` asks for the editor's view (`EditorView3D`).
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,

@@ -482,6 +482,7 @@ a row is added below as each stage lands.
 | 139 | Lights and the environment: `PointLight3D`, `SpotLight3D`, up to four suns, light layers; forward with each mesh's eight most important lights; a gradient sky, ambient energy, height fog | done |
 | 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
 | 141 | Image-based light from an HDR sky: the render half and the panorama loader built; the scene, wiring, editor, docs and review to do (`docs/superpowers/STATUS.md`) | in progress |
+| 145 | The editor's 3D view I: a 2D/3D switch remembered per scene, `ViewportCamera3D` (fly, orbit, pan, dolly, F, numpad views, axis widget, orthographic), a fading ground grid, a preview sun and sky never saved, the cascade debug view; `view_camera_3d` over the bridge | done |
 
 ## Contributing
 

@@ -170,7 +170,10 @@ surface material, lit by one sun and an ambient* under Decisions; stage
 138 — custom surface materials (the "Custom" and "Every pass runs the
 material" lines of "Materials"), see *A surface material may write its own
 `surface()`, composed around the engine's vertex stage and lighting* under
-Decisions. Everything else below is still a plan. Each stage that lands writes
+Decisions; stage 145 — the editor's 3D view, its camera, grid, preview
+sun and sky and the cascade debug view (the first three bullets of "The
+editor in 3D"), see *The editor's 3D view is a pivot, a turn and a
+distance, drawn through no entity* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -345,9 +348,11 @@ is version 1 with the components renamed; nothing else changes.
   shadow quality), saved through the saves storage as rebound controls
   are.
 - **`editor.ron`** beside a game's `build.ron`: the editor's project-level
-  defaults (`default_view: 2D | 3D` for new scenes). Not in `build.ron`,
+  defaults — `(version: 1, default_view: D3)`, `D2 | D3`, for a scene with
+  no remembered view and no 3D content (stage 145). Not in `build.ron`,
   whose `Manifest` is what a *build* is told. The view each scene was last
-  shown in is per-user editor state, not committed.
+  shown in is per-user editor state, not committed:
+  `.fanalor/editor-state.ron` beside `build.ron`, git-ignored.
 
 ### Crate boundaries
 
@@ -774,6 +779,11 @@ as fullscreen is. The grab is released on focus loss and, in the editor's
 play mode, on Esc, so a playing game can never trap the editor's cursor.
 
 ### The editor in 3D
+
+**Built** (stage 145): the switch, navigation, the grid and the preview
+sun and sky — the first three bullets — see *The editor's 3D view is a
+pivot, a turn and a distance, drawn through no entity* under Decisions.
+Gizmos and picking are 147 and 146.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -11511,15 +11521,164 @@ shadow map has no 2D twin — and changes no 2D type.
   receiver as Bevy does — so neither needs a pipeline per light or
   touches the caster pass — the normal one scaled by the sine, the exact
   slope of a texel's error.
-- **Not yet**: point and spot light shadows; a cascade debug view
-  (tint by cascade) in the 3D view's view menu (145, which does not
-  exist yet); blending between cascades (the seam is a step in
+- **Not yet**: point and spot light shadows; blending between cascades (the seam is a step in
   sharpness); a fade knob (fixed at the last tenth); softer filters
   (Castaño's, PCSS) and a per-light filter quality; transparent
   coloured shadows; shadow resolution on the options screen (the
   options screen exposes no render setting yet — MSAA neither — and
   needs a channel from a tick to the renderer: 140b); a second sun's
-  shadows.
+  shadows. (The cascade debug view is built: stage 145, View ▸ Cascade
+  debug view.)
+
+### The editor's 3D view is a pivot, a turn and a distance, drawn through no entity (stage 145)
+
+"The editor in 3D", built for its first three bullets: the switch, the
+navigation and the preview light. It mirrors *The editor owns the editor
+camera* (the camera is the tool's, not the world's, and its input is
+scoped to the viewport by us, not egui) and *The editor snaps to a grid*
+(the grid's step, doubled as the view backs off).
+
+- **The switch** (`view3d/dimension.rs`): a `2D | 3D` pair in the
+  toolbar, beside `Scene | Game`, and the View menu's radio. A scene opens
+  in the view it was last shown in, else in 3D when it holds a
+  `Transform3D`, else in `editor.ron`'s `default_view` (`D2 | D3`, the
+  names `AnyShot` and `InterestPoint` already use; 2D with no file).
+  `editor.ron` is read beside `build.ron` the first time a scene opens;
+  the per-scene memory is the user's, in `.fanalor/editor-state.ron`
+  beside `build.ron` (git-ignored — Godot's `.godot/editor/`, Unity's
+  `UserSettings/`), written when the view is switched and when the scene
+  is saved under a new path. A file that will not read is said and
+  treated as empty. The 2D camera is renamed `ViewportCamera2D`
+  (`camera2d.rs`); the toolbar's "N 3D entities not shown" has its twin
+  in the 3D view. Play and the game view are untouched: the game view
+  still shows the game's whole frame.
+- **`ViewportCamera3D`** (`view3d/camera.rs`) stores a **pivot, a yaw, a
+  pitch and a distance**; the eye is `pivot − forward · distance`. Orbit
+  turns about the pivot (the distance cannot drift: it is stored once),
+  pan slides the pivot by the pointer's travel at the pivot's depth (the
+  eye with it), dolly scales the distance by 0.85 a notch, fly moves the
+  pivot along the turned axes at the fly speed (×4 with Shift; the wheel
+  scales the speed by 1.25 a notch while the right button is held), look
+  turns about the eye and swings the pivot round. A look-at target would
+  go singular straight down — numpad 7 — and an eye-and-target pair drifts
+  under repeated orbits. Clamps where each number is set: distance
+  0.05 m–50 km, fly speed 0.1–1000 m/s, pitch ±90° (exactly, so top and
+  bottom are reachable), the pivot within 10⁷ m; a non-finite input
+  changes nothing. Orthographic shows what the perspective view shows at
+  the pivot (`size = distance · tan(fov/2)`), its eye 5 km behind the
+  pivot with 10 km of depth, so what is between the eye and the pivot is
+  not clipped. Perspective has a 0.05 m near plane and no far one
+  (reversed Z, stage 135).
+- **Bindings** (`view3d/navigate.rs`): right mouse + WASD/QE flies (Unity,
+  Unreal), middle orbits, Shift + middle pans, the wheel dollies (Godot),
+  Alt + left orbits (Unity), F frames, 1/3/7 look from the front, right
+  and top, Ctrl for the opposite side, 5 toggles orthographic (Blender,
+  Godot). egui folds the numpad into the digit row (API table), so both
+  rows work. `NavInput::read` scopes as the 2D camera does: drags from the
+  view's own response, the wheel while the pointer is over it, the keys
+  only while it is hovered *and* `egui_wants_keyboard_input` is false.
+  The 2D tools (gizmo, marquee, paint, drop) are not reached in the 3D
+  view; W/E/R are free for 147.
+- **F frames** (`view3d/bounds.rs`) the selection's 3D entities and
+  their descendants — every 3D entity with none selected — as the sphere
+  round their world boxes (built-in meshes' shapes; a mesh file a 1 m
+  cube, an empty a point framed as a 0.25 m sphere), at a distance where
+  the sphere touches the narrower pair of edges: `r / sin(half angle)` in
+  perspective, `r / tan` orthographic.
+- **The axis widget** (`view3d/axis_widget.rs`) is egui over the picture,
+  costing the renderer nothing: the six tips projected by the camera's
+  right and up, drawn back to front, each a button giving its view.
+- **Drawn through no entity.** The viewport asks every frame with
+  `UiFrame::show_view_3d(EditorView3D)` — a placement, a `Projection3D`, a
+  `Preview3D`, an `Overlay3D` — honoured the next frame as
+  `show_game_frame` is; the core draws the 3D world through it into the
+  viewport (`World3D::draw_view`, the same shot path as a camera's with
+  `camera: None`: `lighting3d::gather_for` takes an optional camera, so an
+  environment on a camera is not the view's) through the scene's active
+  3D camera's curve and grade, so the view looks as the game will. The 2D
+  world is not drawn in the 3D view (Godot's 3D editor shows 3D nodes
+  only); the game view composites both.
+- **The grid** (`render3d/grid.rs`, `grid3d.wgsl`) is per pixel, as
+  Blender's and Godot's are: a square on y = 0 drawn in the main pass
+  after the opaque and the sky and before the blended, depth-tested and
+  not written; lines a pixel wide by `fwidth`, minor lines fading where
+  they come closer than about three pixels, majors every ten, the X axis
+  red and Z blue, faded over the outer half. The editor sets its spacing
+  — the snap step, doubled until the eye is at most 25 spacings up — its
+  centre (under the eye; the pivot when orthographic) and its reach
+  (60 heights, 40 spacings at least). "Show grid" in Edit hides it, as in
+  2D.
+- **The preview sun and sky** (`lighting3d/preview.rs`) are never an
+  entity: `Gathered3D::with_preview` adds a sun (down at some 55°, energy
+  1, every layer, casting the view's shadow with the default cascades) and
+  the daylight gradient with a 0.3 ambient to what was gathered, so no
+  save, snapshot, undo entry or bridge read sees them. `Preview3D::for_world`
+  turns the sun off when the world holds any 3D light and the sky when it
+  holds an `Environment3D` (Godot 4 disables its preview sun only for a
+  `DirectionalLight3D`; a lone point light in a black world reads as
+  broken, so any light counts here). The toolbar's ☀ and View ▸ Preview
+  turn both off.
+- **The cascade debug view** (140's **Not yet**): View ▸ Cascade debug
+  view sets `Overlay3D::cascade_tint`, carried in `ShadowGpu`'s spare
+  `params.z`, and the lit shader multiplies each surface by its cascade's
+  colour — red, green, blue, yellow, nearest first — by the same split
+  test `sun_shadow` uses. No uniform grows; nothing changes with it off.
+- **Bridge**: `view_camera_3d { position, target, projection }` shows the
+  3D view and places the camera (each kept when absent; an unknown
+  projection refused), answering the camera; `status` says `view`;
+  `screenshot` reads whatever the viewport drew, so the 3D view's after
+  `view_camera_3d`. MCP: `editor_view_camera_3d`.
+- **What the engines do**: Godot's `Node3DEditorViewport` keeps a cursor
+  (pivot, x/y rotation, distance) and derives the eye, freelook on the
+  right button, numpad views and orthographic on 5, a view gizmo, and a
+  preview sun and environment that switch off with the scene's own; Unity's
+  `SceneView` keeps a pivot, rotation and size, flies on the right button
+  with WASD and the wheel as speed, frames with F and offers an axis gizmo
+  that toggles orthographic; Blender keeps the same three numbers, emulates
+  the numpad on request and draws its grid in a shader. Ours is their
+  common shape — the pivot-turn-distance state, every engine's; Unity's
+  fly chord because it is the one shared by Unity and Unreal; Godot's and
+  Blender's orbit, pan and numpad, because the middle button is free in
+  our 2D view too — and Blender's per-pixel grid, the only kind that stays
+  a pixel wide in perspective.
+- **Tests**: `view3d/camera/tests.rs` — orbit keeps the pivot and its
+  distance to 1e-5 over four orbits up to 10⁴ points, pan moves pivot and
+  eye together (1e-5) by 30 × 2h/600 along right, dolly ×0.85² and back,
+  look keeps the eye (1e-4), fly the speed × 0.5 s, Shift's diagonal ×4,
+  frame fits a 3 m sphere — every sampled point inside ±1 NDC, the narrow
+  axis past 0.99 — at four aspects in both projections, non-finite input
+  refused, clamps at both ends of distance and speed, the pitch within
+  ±90°, the pivot within 10⁷ m after 10⁹-point pans, the six axis views'
+  forward to 1e-6, look-at standing at the position (1e-4),
+  orthographic's edge at NDC 1 as perspective's; `navigate.rs` — with a
+  text field focused egui still reports W down and the view flies 0 m,
+  with none W flies forward, the wheel dollies or (flying) sets the speed;
+  `grid.rs` — 0.5 m at 1 m up, 4 m at 100 m, a power of two higher, the
+  centre under the eye or on the pivot; `bounds.rs`; `axis_widget.rs` —
+  from the front Z is end-on and drawn last, X right and Y up by the
+  radius; `dimension.rs` — remembered, then 3D content, then
+  `default_view`, across sessions in a scratch project, a broken file
+  empty; `view3d.rs` — the preview off where the scene has a light, and
+  nothing of it in a saved file; `lighting3d/preview.rs`; `render3d/grid.rs`
+  (the shader through naga and WebGL2's GLSL; broken numbers draw
+  nothing); `headless_grid3d.rs` — the grid's lines on the ground plane
+  where its spacing says, hidden behind a cube; and the cascade tint's
+  first cascade red where it falls; `fanalor-editor/tests/view3d.rs` (Xvfb)
+  — a scene with a 3D entity opens in 3D, `view_camera_3d` stands the eye
+  within 1 mm of where it is asked, the screenshot is the cube (over 3 %
+  red) before the preview sky, in perspective and orthographic.
+- **Not yet**: picking, placing and the marquee in 3D (146); gizmos and
+  snapping in 3D (147); the 2D world drawn in the 3D view (a `Camera2D`'s
+  picture as a plane, or both layered); a camera speed shown on screen
+  while it changes; an orbit about the point under the pointer (Blender's
+  "orbit around selection" / "auto depth") — it needs 146's depth
+  readback; smooth transitions between axis views; auto-perspective
+  (Blender's switch to orthographic on an axis view and back on orbit);
+  a grid on the view's plane in orthographic side views; per-scene
+  camera memory (the camera is the session's, the view is per scene);
+  the view chosen when entering prefab mode (it keeps the scene's); mesh
+  files' bounds for F (a 1 m cube until stage 143's models give them); a
+  "preview sun" direction the author can turn.
 
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 
@@ -12419,6 +12578,8 @@ Same problem, same rule: read the source, not a tutorial.
 | Conditional panel | A `Panel` drawn on some frames and not others shifts the automatic ids inside every root-level panel drawn after it, and egui logs `Widget rect … changed id between passes` on each frame it comes or goes. Put an occasional row inside a panel that is always drawn (prefab mode's row is in the toolbar's) |
 | Colour spaces | `color_edit_button_rgb(&mut [f32; 3])` and `color_edit_button_rgba_unmultiplied(&mut [f32; 4])` take **linear** colour and show it in sRGB; `color_edit_button_srgb` takes sRGB bytes (`ui.rs`). A material's linear colours go through the first two |
 | Ellipse | `egui::Shape::ellipse_stroke(center, radius: Vec2, stroke)` (epaint 0.35) draws an axis-aligned ellipse; the Network window's interest radius uses it, its map scaling each axis on its own |
+| Numpad | egui has no numpad keys: egui-winit maps `KeyCode::Numpad1` and `Digit1` both to `Key::Num1` (`egui-winit` `key_from_key_code`, `Key::from_name`). The 3D view's numpad views are therefore the digit keys of either row — Blender's "emulate numpad", always on (stage 145) |
+| Held buttons and drags | `Response::dragged_by(PointerButton::Middle \| Secondary)` and `drag_delta()` work for any button on an image sensed `click_and_drag`; a button held *still* is `InputState::pointer.button_down(button)`, which a drag test misses (the 3D view's fly chord, stage 145) |
 
 ### `cpal` 0.18 and `symphonia` 0.6 API notes
 
