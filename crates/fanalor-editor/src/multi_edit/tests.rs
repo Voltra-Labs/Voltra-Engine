@@ -4,6 +4,7 @@
 mod mixed;
 mod rotation;
 mod sparse;
+mod three_d;
 mod undo;
 mod variants;
 mod write;
