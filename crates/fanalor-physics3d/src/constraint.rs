@@ -229,15 +229,15 @@ fn constraint_of(
         let (t1, t2) = normal.any_orthonormal_pair();
         [t1, t2]
     };
+    let warm = if warm_starting {
+        cache.warm_start((contact.a, contact.b), contact.points())
+    } else {
+        Default::default()
+    };
     let mut points = [ConstraintPoint::default(); MAX_POINTS];
-    for (slot, point) in points.iter_mut().zip(contact.points()) {
+    for ((slot, point), warm) in points.iter_mut().zip(contact.points()).zip(warm) {
         let anchor_a = point.point - body_a.centre;
         let anchor_b = point.point - body_b.centre;
-        let warm = if warm_starting {
-            cache.warm_start((contact.a, contact.b, point.id), point.point)
-        } else {
-            Default::default()
-        };
         let relative = body_b.velocity_at(anchor_b) - body_a.velocity_at(anchor_a);
         let [(normal_row, normal_mass), (first, first_mass), (second, second_mass)] =
             [normal, tangents[0], tangents[1]]

@@ -21,6 +21,8 @@ use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec3;
 
+use crate::narrow::{ContactPoint3D, MAX_POINTS};
+
 /// How near a new point must be to an old one of the same pair to take its
 /// impulse when their feature ids differ, in metres: Box2D's speculative
 /// distance, well under any feature's size and well over a step's drift.
@@ -79,20 +81,50 @@ impl Recorded {
 }
 
 impl ImpulseCache {
-    /// What `key` needed last step; failing that, what the pair's nearest
-    /// point to `point` needed, if one is within [`MATCH_DISTANCE`]; or
-    /// nothing for a new point.
-    pub fn warm_start(&self, key: ContactKey, point: Vec3) -> CachedImpulse {
-        let old = self.current.of((key.0, key.1));
-        if let Some((_, impulse)) = old.iter().find(|(id, _)| *id == key.2) {
-            return *impulse;
+    /// What each of one contact's `points` needed last step, in order: by
+    /// id first; then, for a point whose id is new, what the pair's
+    /// nearest old point within [`MATCH_DISTANCE`] needed; or nothing.
+    ///
+    /// Each old point is given at most once: to the new point with its id,
+    /// or else to the new point nearest it. Two new points on one old one
+    /// would carry its impulse twice — a kick the
+    /// size of the weight it held.
+    pub fn warm_start(
+        &self,
+        pair: (Entity, Entity),
+        points: &[ContactPoint3D],
+    ) -> [CachedImpulse; MAX_POINTS] {
+        let old = self.current.of(pair);
+        let mut out = [CachedImpulse::default(); MAX_POINTS];
+        let mut given: [Option<usize>; MAX_POINTS] = [None; MAX_POINTS];
+        let points = &points[..points.len().min(MAX_POINTS)];
+        for (slot, point) in given.iter_mut().zip(points) {
+            *slot = old.iter().position(|(id, _)| *id == point.id);
         }
-        old.iter()
-            .map(|(_, impulse)| (impulse.point.distance_squared(point), impulse))
-            .filter(|(distance, _)| *distance <= MATCH_DISTANCE * MATCH_DISTANCE)
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, impulse)| *impulse)
-            .unwrap_or_default()
+        // The closest unclaimed (new, old) pair first, until none is near
+        // enough: a handful of points each way, so a scan per claim.
+        loop {
+            let closest = (0..points.len())
+                .filter(|&index| given[index].is_none())
+                .flat_map(|index| (0..old.len()).map(move |slot| (index, slot)))
+                .filter(|(_, slot)| !given.contains(&Some(*slot)))
+                .map(|(index, slot)| {
+                    let distance = old[slot].1.point.distance_squared(points[index].point);
+                    (distance, index, slot)
+                })
+                .filter(|(distance, _, _)| *distance <= MATCH_DISTANCE * MATCH_DISTANCE)
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((_, index, slot)) = closest else {
+                break;
+            };
+            given[index] = Some(slot);
+        }
+        for (impulse, slot) in out.iter_mut().zip(given) {
+            if let Some(slot) = slot {
+                *impulse = old[slot].1;
+            }
+        }
+        out
     }
 
     /// Records what `key` needed this step, read from the next one.
@@ -149,33 +181,72 @@ mod tests {
     use super::*;
     use fanalor_ecs::World;
 
+    fn point(id: u32, at: Vec3) -> ContactPoint3D {
+        ContactPoint3D {
+            point: at,
+            id: [0, 0, 1, id],
+            ..Default::default()
+        }
+    }
+
+    fn held(normal: f32, at: Vec3) -> CachedImpulse {
+        CachedImpulse {
+            normal,
+            tangent: Vec3::X,
+            point: at,
+        }
+    }
+
     #[test]
     fn a_point_is_read_only_after_its_step_is_committed_and_then_forgotten() {
         let mut world = World::new();
         let (a, b) = (world.spawn(), world.spawn());
-        let key = (a, b, [0, 0, 1, 2]);
-        let impulse = CachedImpulse {
-            normal: 3.0,
-            tangent: Vec3::X,
-            point: Vec3::ZERO,
-        };
+        let impulse = held(3.0, Vec3::ZERO);
         let mut cache = ImpulseCache::default();
 
-        cache.record(key, impulse);
-        assert_eq!(cache.warm_start(key, Vec3::ONE), CachedImpulse::default());
-        cache.commit();
-        assert_eq!(cache.warm_start(key, Vec3::ONE), impulse);
+        cache.record((a, b, [0, 0, 1, 2]), impulse);
         assert_eq!(
-            cache.warm_start((a, b, [0, 0, 1, 3]), Vec3::ONE),
+            cache.warm_start((a, b), &[point(2, Vec3::ONE)])[0],
+            CachedImpulse::default()
+        );
+        cache.commit();
+        assert_eq!(cache.warm_start((a, b), &[point(2, Vec3::ONE)])[0], impulse);
+        assert_eq!(
+            cache.warm_start((a, b), &[point(3, Vec3::ONE)])[0],
             CachedImpulse::default(),
             "a new feature far from the old point starts cold"
         );
         assert_eq!(
-            cache.warm_start((a, b, [0, 0, 1, 3]), Vec3::new(0.0, 0.01, 0.0)),
+            cache.warm_start((a, b), &[point(3, Vec3::new(0.0, 0.01, 0.0))])[0],
             impulse,
             "a new feature where the old point was takes its impulse"
         );
         cache.commit();
         assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn an_old_point_is_given_to_one_new_point_at_most() {
+        let mut world = World::new();
+        let (a, b) = (world.spawn(), world.spawn());
+        let mut cache = ImpulseCache::default();
+        cache.record((a, b, [0, 0, 1, 1]), held(5.0, Vec3::ZERO));
+        cache.record((a, b, [0, 0, 1, 2]), held(7.0, Vec3::new(1.0, 0.0, 0.0)));
+        cache.commit();
+
+        // Two new ids both near the first old point: the nearer takes it,
+        // the other starts cold.
+        let near = [
+            point(8, Vec3::new(0.005, 0.0, 0.0)),
+            point(9, Vec3::new(0.001, 0.0, 0.0)),
+        ];
+        let warm = cache.warm_start((a, b), &near);
+        assert_eq!((warm[0].normal, warm[1].normal), (0.0, 5.0));
+
+        // A point keeping its id keeps its impulse, even when a new id
+        // nearer that place is in the same contact.
+        let kept = [point(10, Vec3::ZERO), point(1, Vec3::new(0.01, 0.0, 0.0))];
+        let warm = cache.warm_start((a, b), &kept);
+        assert_eq!((warm[0].normal, warm[1].normal), (0.0, 5.0));
     }
 }
