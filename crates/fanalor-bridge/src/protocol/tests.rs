@@ -88,3 +88,10 @@ fn a_drag_takes_two_numbers_a_point_in_2d_and_three_in_3d() {
     )
     .is_err());
 }
+
+#[test]
+fn the_camera_inset_is_camera_inset_on_the_wire() {
+    let request: Request =
+        serde_json::from_str(r#"{"id":5,"command":{"op":"camera_inset"}}"#).expect("reads");
+    assert_eq!(request.command, Command::CameraInset);
+}

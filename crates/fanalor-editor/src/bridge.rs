@@ -246,14 +246,23 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             target,
             projection,
         } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
-        Command::Screenshot => {
-            let shot = frame.capture_viewport();
-            let png = shot.png_bytes().map_err(|e| e.to_string())?;
-            Ok(json!({
-                "width": shot.width,
-                "height": shot.height,
-                "png_base64": base64::engine::general_purpose::STANDARD.encode(png),
-            }))
+        Command::Screenshot => picture(&frame.capture_viewport()),
+        Command::CameraInset => {
+            let shot = frame.capture_view_3d_inset().ok_or_else(|| {
+                "no camera inset: select a Camera3D in the 3D view, and let a frame draw it"
+                    .to_owned()
+            })?;
+            picture(&shot)
         }
     }
+}
+
+/// `shot` as the bridge answers a picture: its size and its PNG in base64.
+fn picture(shot: &fanalor_core::Screenshot) -> Result<Value, String> {
+    let png = shot.png_bytes().map_err(|e| e.to_string())?;
+    Ok(json!({
+        "width": shot.width,
+        "height": shot.height,
+        "png_base64": base64::engine::general_purpose::STANDARD.encode(png),
+    }))
 }

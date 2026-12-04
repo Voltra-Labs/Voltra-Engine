@@ -127,6 +127,10 @@ pub enum Command {
     /// The viewport as it was last drawn, as PNG bytes in base64 — the 2D
     /// view, the 3D view or the game view, whichever is up.
     Screenshot,
+    /// The selected `Camera3D`'s picture, as the 3D view's inset last
+    /// showed it, as PNG bytes in base64. Refused when the inset shows
+    /// none: no 3D camera is the primary, or the 3D view is not up.
+    CameraInset,
     /// Shows the 3D view and places its camera: the eye at `position`,
     /// looking at `target`, in metres, projecting as `projection` —
     /// `perspective` or `orthographic`; each kept when not given. Answers
