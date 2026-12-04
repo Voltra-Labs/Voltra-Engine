@@ -1,7 +1,15 @@
-//! Light units through the engine's own frame, headless: switching a
-//! project from simple to physical units rewrites no scene and changes no
-//! pixel of any shipped 3D scene at the default exposure, and only then
-//! does a camera's exposure take effect. Skips without a GPU adapter.
+//! Light units through the engine's own frame, headless: a project in
+//! physical units draws every shipped 3D scene byte for byte as simple
+//! units do at the default exposure, and only then does a camera's
+//! exposure take effect. Skips without a GPU adapter.
+//!
+//! That simple units draw as before light units existed is pinned where
+//! it is decided: the post pass multiplies by a scale made on the CPU,
+//! bit for bit 1.0 at EV100 15 (`post::uniform`'s test), and bloom's
+//! threshold by exactly 1 (`bloom::settings`'s). The seven scenes were
+//! also checked byte-identical against frames drawn at the stage 141
+//! tip. That switching writes no scene is the editor's switch's test
+//! (`fanalor-editor`'s `light_units`).
 
 use std::path::Path;
 
@@ -65,18 +73,10 @@ fn shoot(root: &Path, scene: &str, edit: impl FnOnce(&mut Headless)) -> Option<S
     }
 }
 
-fn scene_bytes(root: &Path) -> Vec<Vec<u8>> {
-    SCENES
-        .iter()
-        .map(|s| std::fs::read(root.join(format!("scenes/{s}.ron"))).expect("a scene"))
-        .collect()
-}
-
 #[test]
-fn switching_units_changes_no_file_and_no_pixel_at_the_default_exposure() {
+fn physical_units_change_no_pixel_at_the_default_exposure() {
     let simple = project("(version: 1, msaa: 1)");
     let physical = project("(version: 1, msaa: 1, light_units: Physical)");
-    let before = scene_bytes(&physical);
     for scene in SCENES {
         let Some(a) = shoot(&simple, scene, |_| {}) else {
             return;
@@ -85,7 +85,6 @@ fn switching_units_changes_no_file_and_no_pixel_at_the_default_exposure() {
         let differ = a.rgba.iter().zip(&b.rgba).filter(|(x, y)| x != y).count();
         assert_eq!(differ, 0, "{scene}: {differ} bytes differ (±0/255 wanted)");
     }
-    assert_eq!(scene_bytes(&physical), before, "no scene was rewritten");
 }
 
 #[test]
