@@ -17,8 +17,9 @@ Current tree facts:
 - No depth buffer — `depth_stencil: None` / `depth_stencil_attachment: None`.
   Draw order (painter's algorithm) decides coverage.
 - `Transform` is `Vec2` + `Mat3`. `Camera2D` is orthographic.
-- `Mat4` / `Vec3` appear only in `camera.rs` because WGSL wants a 4×4 uniform.
-  They are not a third dimension arriving early.
+- `Mat4` appears only in the camera (`camera.rs`, `camera/`) because WGSL
+  wants a 4×4 uniform; `Vec3` only as the columns of a 2D `Mat3` or as GPU
+  padding. They are not a third dimension arriving early.
 
 Rules:
 
