@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Fanalor-Labs/Fanalor-Engine/security/advisories/new
+    about: Privately, as SECURITY.md says. Not as a public issue.
+  - name: The guide
+    url: https://github.com/Fanalor-Labs/Fanalor-Engine/tree/main/docs/guide
+    about: From install to a game in a browser.
