@@ -27,7 +27,7 @@ pub use label::ModelLabel;
 use crate::handle::Handle;
 use crate::path::AssetPath;
 use crate::store::Assets;
-use prepare::prepare;
+use prepare::{prepare, Refused};
 
 /// Loads models from an asset root and hands out a stable handle per
 /// file, as [`Textures`](crate::Textures) does: once per path, reloaded in place.
@@ -41,8 +41,13 @@ pub struct Models {
     limits: Limits,
     store: Assets<ModelAsset>,
     by_path: HashMap<AssetPath, Handle<ModelAsset>>,
-    /// The `.bin` files each model read, so writing one reloads it.
+    /// The files beside each model it named — its buffers, read or
+    /// missing, whatever their extension — so writing one reloads it.
     dependencies: HashMap<AssetPath, Vec<AssetPath>>,
+    /// Dependencies named for the first time since the last
+    /// [`take_new_dependencies`](Self::take_new_dependencies): what a
+    /// watcher must be told to pass on.
+    new_dependencies: Vec<AssetPath>,
     /// Each model's warnings already said: a reload says only new ones.
     warned: HashMap<AssetPath, HashSet<String>>,
 }
@@ -57,6 +62,7 @@ impl Models {
             store: Assets::new(),
             by_path: HashMap::new(),
             dependencies: HashMap::new(),
+            new_dependencies: Vec::new(),
             warned: HashMap::new(),
         }
     }
@@ -75,13 +81,17 @@ impl Models {
         }
         let asset = match prepare(&self.root, path, &self.limits) {
             Ok(prepared) => self.install(path, prepared, None, sinks),
-            Err(error) => {
+            Err(Refused {
+                reason,
+                dependencies,
+            }) => {
                 log::warn!(
-                    "model {} is refused: {error}; its meshes draw as magenta cubes",
+                    "model {} is refused: {reason}; its meshes draw as magenta cubes",
                     path.as_str()
                 );
+                self.record_dependencies(path, dependencies, false);
                 ModelAsset {
-                    error: Some(error),
+                    error: Some(reason),
                     ..ModelAsset::default()
                 }
             }
@@ -105,13 +115,20 @@ impl Models {
 
     /// Reads every loaded model that `path` is — or whose buffer `path`
     /// is — again, swapping the new parts in under the handles the old
-    /// ones had. Answers whether one was.
+    /// ones had. Answers the models `path` belongs to (none: it is no
+    /// model's), refused re-imports included; their
+    /// [`images`](ModelAsset::images) are the textures that may have new
+    /// pixels.
     ///
     /// A re-import that is refused keeps everything as it was and warns,
     /// as a texture's failed reload keeps its pixels. A primitive the file
     /// no longer has is taken out of [`Meshes`](crate::Meshes) (its instances draw the
     /// magenta cube); a material it no longer has stays as it was.
-    pub fn reload(&mut self, path: &AssetPath, sinks: &mut ModelSinks<'_>) -> bool {
+    pub fn reload(
+        &mut self,
+        path: &AssetPath,
+        sinks: &mut ModelSinks<'_>,
+    ) -> Vec<Handle<ModelAsset>> {
         let affected: Vec<(AssetPath, Handle<ModelAsset>)> = self
             .by_path
             .iter()
@@ -127,11 +144,17 @@ impl Models {
         for (model, handle) in &affected {
             let prepared = match prepare(&self.root, model, &self.limits) {
                 Ok(prepared) => prepared,
-                Err(error) => {
+                Err(Refused {
+                    reason,
+                    dependencies,
+                }) => {
                     log::warn!(
-                        "model {} is refused: {error}; keeping what was loaded",
+                        "model {} is refused: {reason}; keeping what was loaded",
                         model.as_str()
                     );
+                    // Kept as they were, and the newly named added: the
+                    // file whose absence refused it reloads it on arrival.
+                    self.record_dependencies(model, dependencies, true);
                     continue;
                 }
             };
@@ -142,7 +165,32 @@ impl Models {
             }
             log::info!("reloaded {}", model.as_str());
         }
-        !affected.is_empty()
+        affected.into_iter().map(|(_, handle)| handle).collect()
+    }
+
+    /// The files beside a model it named, from a load (`keep` false: they
+    /// replace the old list) or a refused re-import (`keep`: added to it).
+    fn record_dependencies(&mut self, model: &AssetPath, named: Vec<AssetPath>, keep: bool) {
+        let list = self.dependencies.entry(model.clone()).or_default();
+        if !keep {
+            list.clear();
+        }
+        for file in named {
+            if !list.contains(&file) {
+                list.push(file.clone());
+            }
+            if !self.new_dependencies.contains(&file) {
+                self.new_dependencies.push(file);
+            }
+        }
+    }
+
+    /// The dependencies named since the last call: files a watcher filtering
+    /// by extension would drop (`crate.buffer`, `data`), which it must pass
+    /// on so writing one reloads its model. Each is answered once per
+    /// model load that names it; telling a watcher twice is harmless.
+    pub fn take_new_dependencies(&mut self) -> Vec<AssetPath> {
+        std::mem::take(&mut self.new_dependencies)
     }
 
     /// The model `handle` addresses, if it is current.

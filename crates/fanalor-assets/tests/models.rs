@@ -71,7 +71,7 @@ impl Stores {
             device,
             queue,
         };
-        self.models.reload(&path(raw), &mut sinks)
+        !self.models.reload(&path(raw), &mut sinks).is_empty()
     }
 }
 
@@ -200,21 +200,38 @@ fn a_re_import_swaps_every_part_under_the_handles_it_had() {
     assert!(!stores.reload(&device, &queue, "other.glb"));
 }
 
+/// A triangle `size` across, its buffer kept beside the file: the JSON is
+/// the same for every size, so only the buffer changes.
+fn triangle_beside(size: f32) -> GltfBuilder {
+    let mut builder = GltfBuilder::new();
+    let positions = builder.add_positions(&[[0.0; 3], [size, 0.0, 0.0], [0.0, size, 0.0]]);
+    let indices = builder.add_indices(&[0, 1, 2]);
+    builder.add_mesh(
+        "Tri",
+        &[primitive(&[("POSITION", positions)], Some(indices), None)],
+    );
+    builder
+}
+
 #[test]
 fn a_buffer_beside_the_model_reloads_it_and_a_refused_model_says_why() {
     let (device, queue) = device_or_skip!();
     let root = scratch_root();
-    let mut builder = GltfBuilder::new();
-    builder.add_quad(None);
-    std::fs::write(root.join("q.bin"), builder.bin()).expect("written");
-    std::fs::write(
-        root.join("q.gltf"),
-        builder.to_gltf_with_buffer_uri("q.bin"),
-    )
-    .expect("written");
+    let small = triangle_beside(1.0);
+    std::fs::write(root.join("q.bin"), small.bin()).expect("written");
+    std::fs::write(root.join("q.gltf"), small.to_gltf_with_buffer_uri("q.bin")).expect("written");
     let mut stores = Stores::new(&device, &queue, &root);
-    assert_eq!(stores.load(&device, &queue, "q.gltf").error, None);
+    let loaded = stores.load(&device, &queue, "q.gltf");
+    assert_eq!(loaded.error, None);
+    let mesh = loaded.meshes[0].primitives[0].mesh;
+    let width = |stores: &Stores| stores.meshes.bounds(mesh).expect("current").max.x;
+    assert!((width(&stores) - 1.0).abs() < 1e-6);
+
+    // The buffer rewritten, the file untouched: the new triangles, under
+    // the handle the old ones had.
+    std::fs::write(root.join("q.bin"), triangle_beside(3.0).bin()).expect("written");
     assert!(stores.reload(&device, &queue, "q.bin"));
+    assert!((width(&stores) - 3.0).abs() < 1e-6);
 
     let mut draco = GltfBuilder::new();
     draco.add_quad(None);
@@ -230,4 +247,37 @@ fn a_buffer_beside_the_model_reloads_it_and_a_refused_model_says_why() {
             .resolve(&MeshPath::File(path("d.gltf#Mesh0/Primitive0")))
             .missing
     );
+}
+
+#[test]
+fn a_model_refused_for_a_missing_buffer_loads_when_the_buffer_appears() {
+    let (device, queue) = device_or_skip!();
+    let root = scratch_root();
+    let builder = triangle_beside(2.0);
+    std::fs::write(
+        root.join("late.gltf"),
+        builder.to_gltf_with_buffer_uri("late.data"),
+    )
+    .expect("written");
+    let mut stores = Stores::new(&device, &queue, &root);
+    assert!(stores.load(&device, &queue, "late.gltf").error.is_some());
+    // Named even though missing, so a watcher passes it on.
+    assert_eq!(
+        stores.models.take_new_dependencies(),
+        vec![path("late.data")]
+    );
+    assert!(
+        stores.models.take_new_dependencies().is_empty(),
+        "said once"
+    );
+
+    std::fs::write(root.join("late.data"), builder.bin()).expect("written");
+    assert!(stores.reload(&device, &queue, "late.data"));
+    let handle = stores
+        .models
+        .by_path_handle(&path("late.gltf"))
+        .expect("loaded");
+    let model = stores.models.get(handle).expect("current");
+    assert_eq!(model.error, None);
+    assert_eq!(model.meshes[0].primitives.len(), 1);
 }

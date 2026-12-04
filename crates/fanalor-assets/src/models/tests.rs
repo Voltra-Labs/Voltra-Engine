@@ -2,6 +2,7 @@
 //! by sub-asset paths, files beside it confined to the root.
 
 use fanalor_gltf::Limits;
+use fanalor_render::texture::decode_image;
 use fanalor_testkit::gltf::{primitive, GltfBuilder};
 use fanalor_testkit::{jpeg_bytes, png_bytes, scratch_root};
 
@@ -94,7 +95,9 @@ fn a_uri_escaping_the_root_refuses_the_model() {
             .to_gltf_with_buffer_uri("../../outside.bin")
             .as_bytes(),
     );
-    let e = prepare(&root, &path("models/sneaky.gltf"), &Limits::DEFAULT).expect_err("refused");
+    let e = prepare(&root, &path("models/sneaky.gltf"), &Limits::DEFAULT)
+        .expect_err("refused")
+        .reason;
     assert!(e.contains("buffer 0's URI \"../../outside.bin\""), "{e}");
     assert!(e.contains("escapes the asset root"), "{e}");
 
@@ -106,7 +109,9 @@ fn a_uri_escaping_the_root_refuses_the_model() {
     ));
     builder.add_quad(Some(material));
     write(&root, "models/peek.gltf", builder.to_gltf().as_bytes());
-    let e = prepare(&root, &path("models/peek.gltf"), &Limits::DEFAULT).expect_err("refused");
+    let e = prepare(&root, &path("models/peek.gltf"), &Limits::DEFAULT)
+        .expect_err("refused")
+        .reason;
     assert!(e.contains("image 0's URI"), "{e}");
     assert!(e.contains("escapes the asset root"), "{e}");
 }
@@ -122,11 +127,12 @@ fn embedded_png_and_jpeg_images_decode_under_their_labels() {
     write(&root, "m.glb", &builder.to_glb());
 
     let prepared = prepare(&root, &path("m.glb"), &Limits::DEFAULT).expect("read");
-    let decoded = |i: usize| prepared.images[i].1.as_ref().expect("embedded");
+    // Kept encoded, decoded one at a time as the model is installed.
+    let decoded = |i: usize| decode_image(prepared.images[i].1.as_ref().expect("embedded"));
     assert_eq!(prepared.images[0].0.as_str(), "m.glb#Image0");
-    let png = decoded(0).as_ref().expect("a PNG");
+    let png = decoded(0).expect("a PNG");
     assert_eq!(&png.rgba[..4], &[10, 20, 30, 255]);
-    let jpeg = decoded(1).as_ref().expect("a JPEG");
+    let jpeg = decoded(1).expect("a JPEG");
     assert_eq!((jpeg.width, jpeg.height), (8, 8));
     assert!(jpeg.rgba[0].abs_diff(200) <= 3);
     // An image that will not decode is the checker's to draw, not a
@@ -165,7 +171,7 @@ fn a_file_over_the_caps_or_requiring_draco_is_refused_with_its_reason() {
     builder.require("KHR_draco_mesh_compression");
     write(&root, "draco.gltf", builder.to_gltf().as_bytes());
     let e = prepare(&root, &path("draco.gltf"), &Limits::DEFAULT).expect_err("refused");
-    assert!(e.contains("Draco"), "{e}");
+    assert!(e.reason.contains("Draco"), "{}", e.reason);
 
     let mut builder = GltfBuilder::new();
     builder.add_quad(None);
@@ -175,7 +181,43 @@ fn a_file_over_the_caps_or_requiring_draco_is_refused_with_its_reason() {
         ..Limits::DEFAULT
     };
     let e = prepare(&root, &path("big.gltf"), &tight).expect_err("refused");
-    assert!(e.contains("over the cap of 3"), "{e}");
+    assert!(e.reason.contains("over the cap of 3"), "{}", e.reason);
     let e = prepare(&root, &path("missing.glb"), &Limits::DEFAULT).expect_err("refused");
-    assert!(e.contains("cannot be read"), "{e}");
+    assert!(e.reason.contains("cannot be read"), "{}", e.reason);
+    // Over the file cap: refused from its size, before it is read.
+    let small = Limits {
+        file_bytes: 32,
+        ..Limits::DEFAULT
+    };
+    let e = prepare(&root, &path("big.gltf"), &small).expect_err("refused");
+    assert!(e.reason.contains("over the 32 it may be"), "{}", e.reason);
+}
+
+#[test]
+fn a_missing_buffer_refuses_the_model_and_is_still_its_dependency() {
+    let root = scratch_root();
+    let mut builder = GltfBuilder::new();
+    builder.add_quad(None);
+    write(
+        &root,
+        "models/later.gltf",
+        builder.to_gltf_with_buffer_uri("later.data").as_bytes(),
+    );
+    let e = prepare(&root, &path("models/later.gltf"), &Limits::DEFAULT).expect_err("refused");
+    assert!(e.reason.contains("cannot be read"), "{}", e.reason);
+    assert_eq!(e.dependencies, vec![path("models/later.data")]);
+
+    // A buffer over what is left of the buffer cap is refused from its
+    // size, never read whole.
+    write(&root, "models/later.data", &vec![0; 4096]);
+    let small = Limits {
+        buffer_bytes: 1024,
+        ..Limits::DEFAULT
+    };
+    let e = prepare(&root, &path("models/later.gltf"), &small).expect_err("refused");
+    assert!(
+        e.reason.contains("4096 bytes, over the 1024"),
+        "{}",
+        e.reason
+    );
 }

@@ -49,9 +49,10 @@ pub fn is_model(name: &str) -> bool {
     has_extension(name, MODEL_EXTENSIONS)
 }
 
-/// Whether a file name is a buffer a `.gltf` may keep beside it: `.bin`,
-/// which [`Models::reload`](crate::Models::reload) reloads every model
-/// naming.
+/// Whether a file name is a buffer a `.gltf` usually keeps beside it:
+/// `.bin`, which [`Models::reload`](crate::Models::reload) reloads every
+/// model naming. A buffer under any other name is passed on once its model
+/// names it ([`AssetWatcher::also_watch`]).
 pub fn is_model_buffer(name: &str) -> bool {
     has_extension(name, &["bin"])
 }

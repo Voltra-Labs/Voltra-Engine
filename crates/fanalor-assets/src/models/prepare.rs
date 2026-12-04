@@ -5,11 +5,9 @@ use std::path::Path;
 
 use fanalor_gltf::{ImageSource, Limits, Model, TextureRef};
 use fanalor_render::render3d::{AlphaMode, MeshData3D, UvTransform, Vertex3D};
-use fanalor_render::texture::{decode_image, DecodedImage};
 
 use super::beside;
 use super::label::ModelLabel;
-use crate::error::AssetError;
 use crate::material::{MaterialFile, StandardFile};
 use crate::path::AssetPath;
 
@@ -23,10 +21,12 @@ pub(crate) struct Prepared {
     /// Each material's name, sub-asset path and file.
     pub materials: Vec<(Option<String>, AssetPath, MaterialFile)>,
     /// Each image: the path it is cached under, and — for one inside the
-    /// model — its decoded pixels or why not. A file beside the model is
-    /// loaded by `Textures` itself.
-    pub images: Vec<(AssetPath, Option<Result<DecodedImage, AssetError>>)>,
-    /// Files beside the model it read: its `.bin` buffers.
+    /// model — its encoded bytes, decoded one at a time as it is installed
+    /// so a model never holds every image's pixels at once. A file beside
+    /// the model is loaded by `Textures` itself.
+    pub images: Vec<(AssetPath, Option<Vec<u8>>)>,
+    /// Files beside the model it read: its buffers, whatever their
+    /// extension.
     pub dependencies: Vec<AssetPath>,
     /// The parsed model, its meshes emptied (they are in `meshes`).
     pub model: Model,
@@ -40,39 +40,66 @@ pub(crate) struct PreparedPrimitive {
     pub material: Option<AssetPath>,
 }
 
+/// Why a model was refused, and the files beside it it named before it
+/// was: watched all the same, so the `.bin` that was missing reloads the
+/// model when it appears.
+#[derive(Debug)]
+pub(crate) struct Refused {
+    pub reason: String,
+    pub dependencies: Vec<AssetPath>,
+}
+
 /// Reads the model at `path` under `root` through the asset funnel and
 /// prepares it, or says why not.
-pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<Prepared, String> {
-    let full = root.join(path.as_str());
-    let bytes = crate::fs::read(&full).map_err(|e| format!("cannot be read: {e}"))?;
+///
+/// The file and each buffer are read with their size checked first
+/// ([`read_at_most`](crate::fs::read_at_most)): the file against
+/// [`Limits::file_bytes`], a buffer against what is left of
+/// [`Limits::buffer_bytes`].
+pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<Prepared, Refused> {
     let mut dependencies = Vec::new();
-    let mut fetch = |uri: &str| -> Result<Vec<u8>, String> {
-        let beside = beside::resolve(path, uri)?;
-        let bytes = crate::fs::read(&root.join(beside.as_str()))
-            .map_err(|e| format!("cannot be read: {e}"))?;
-        dependencies.push(beside);
-        Ok(bytes)
+    let refused = |reason: String, dependencies: Vec<AssetPath>| Refused {
+        reason,
+        dependencies,
     };
-    let mut model = fanalor_gltf::parse(&bytes, limits, &mut fetch).map_err(|e| e.to_string())?;
+    let full = root.join(path.as_str());
+    let bytes = match crate::fs::read_at_most(&full, limits.file_bytes) {
+        Ok(bytes) => bytes,
+        Err(e) => return Err(refused(format!("cannot be read: {e}"), dependencies)),
+    };
+    let mut fetch = |uri: &str, allowed: usize| -> Result<Vec<u8>, String> {
+        let beside = beside::resolve(path, uri)?;
+        // Named before it is read, so a missing one is watched for.
+        dependencies.push(beside.clone());
+        crate::fs::read_at_most(&root.join(beside.as_str()), allowed)
+            .map_err(|e| format!("cannot be read: {e}"))
+    };
+    let parsed = fanalor_gltf::parse(&bytes, limits, &mut fetch);
+    drop(bytes);
+    let mut model = match parsed {
+        Ok(model) => model,
+        Err(e) => return Err(refused(e.to_string(), dependencies)),
+    };
 
     // Every image's path, a file's checked against the root, before
-    // anything is decoded or stored.
+    // anything is stored; embedded bytes taken out of the model, not
+    // copied.
     let mut images = Vec::with_capacity(model.images.len());
-    for (index, image) in model.images.iter().enumerate() {
-        images.push(match &image.source {
-            ImageSource::Embedded { bytes, .. } => {
-                let at = ModelLabel::Image(index).path(path);
-                let decoded = decode_image(bytes).map_err(|source| AssetError::Decode {
-                    path: root.join(at.as_str()),
-                    source,
-                });
-                (at, Some(decoded))
-            }
-            ImageSource::Relative(uri) => {
-                let at = beside::resolve(path, uri)
-                    .map_err(|reason| format!("image {index}'s URI {uri:?}: {reason}"))?;
-                (at, None)
-            }
+    for (index, image) in model.images.iter_mut().enumerate() {
+        images.push(match &mut image.source {
+            ImageSource::Embedded { bytes, .. } => (
+                ModelLabel::Image(index).path(path),
+                Some(std::mem::take(bytes)),
+            ),
+            ImageSource::Relative(uri) => match beside::resolve(path, uri) {
+                Ok(at) => (at, None),
+                Err(reason) => {
+                    return Err(refused(
+                        format!("image {index}'s URI {uri:?}: {reason}"),
+                        dependencies,
+                    ))
+                }
+            },
         });
     }
     let image_path = |texture: Option<TextureRef>| -> String {
@@ -147,8 +174,12 @@ pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<
                     .collect(),
                 indices: p.indices,
             };
-            data.check()
-                .map_err(|e| format!("{label} cannot be drawn: {e}"))?;
+            if let Err(e) = data.check() {
+                return Err(refused(
+                    format!("{label} cannot be drawn: {e}"),
+                    dependencies,
+                ));
+            }
             primitives.push(PreparedPrimitive {
                 path: label.path(path),
                 data,

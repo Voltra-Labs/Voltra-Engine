@@ -25,6 +25,9 @@ impl AssetWatcher {
         })
     }
 
+    /// Nothing is watched, so there is nothing to add to.
+    pub fn also_watch(&mut self, _paths: impl IntoIterator<Item = AssetPath>) {}
+
     /// Nothing ever changed.
     pub fn drain(&mut self) -> Vec<AssetPath> {
         Vec::new()

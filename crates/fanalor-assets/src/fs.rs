@@ -46,6 +46,37 @@ pub fn read(path: &Path) -> io::Result<Vec<u8>> {
     from_disk(path)
 }
 
+/// [`read`], refusing a file over `max` bytes before reading it: its size
+/// is the pack entry's length or the disk's metadata, and a file that grows
+/// between the two is cut off at `max + 1` bytes and refused all the same.
+/// For a file whose size is untrusted input (a model's buffer).
+pub fn read_at_most(path: &Path, max: usize) -> io::Result<Vec<u8>> {
+    let over = |size: u64| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("it is {size} bytes, over the {max} it may be"),
+        )
+    };
+    if let Some(found) = with_pack(path, |root, relative, files, key| {
+        let bytes = files.get(key).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} is not in the asset pack", root.join(relative).display()),
+            )
+        })?;
+        if bytes.len() > max {
+            return Err(over(bytes.len() as u64));
+        }
+        Ok(bytes.clone())
+    }) {
+        return found;
+    }
+    from_disk_at_most(path, max).and_then(|bytes| match bytes {
+        Ok(bytes) => Ok(bytes),
+        Err(size) => Err(over(size)),
+    })
+}
+
 /// Whether a file is at `path`: in the pack mounted over it, else on the
 /// disk. What `Path::is_file` would answer, for a target with no disk.
 pub fn exists(path: &Path) -> bool {
@@ -105,6 +136,28 @@ fn from_disk(path: &Path) -> io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
+/// The file's bytes, or its size when that is over `max`.
+#[cfg(not(target_arch = "wasm32"))]
+fn from_disk_at_most(path: &Path, max: usize) -> io::Result<Result<Vec<u8>, u64>> {
+    use std::io::Read;
+    let file = std::fs::File::open(path)?;
+    let size = file.metadata()?.len();
+    if size > max as u64 {
+        return Ok(Err(size));
+    }
+    let mut bytes = Vec::with_capacity(size as usize);
+    file.take(max as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > max {
+        return Ok(Err(bytes.len() as u64));
+    }
+    Ok(Ok(bytes))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn from_disk_at_most(path: &Path, _max: usize) -> io::Result<Result<Vec<u8>, u64>> {
+    from_disk(path).map(Ok)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn on_disk(path: &Path) -> bool {
     path.is_file()
@@ -158,5 +211,24 @@ mod tests {
             read(&root.join("scenes/a.ron")).is_err(),
             "gone with its pack"
         );
+    }
+
+    #[test]
+    fn read_at_most_refuses_a_file_over_its_size_before_reading_it() {
+        let root = std::env::temp_dir().join(format!("fanalor-pack-max-{}", std::process::id()));
+        mount(&root, [("big.bin".to_owned(), vec![0; 10])]);
+        assert_eq!(
+            read_at_most(&root.join("big.bin"), 10).expect("fits").len(),
+            10
+        );
+        let e = read_at_most(&root.join("big.bin"), 9).expect_err("over");
+        assert!(e.to_string().contains("10 bytes, over the 9"), "{e}");
+        unmount(&root);
+
+        let disk = std::env::temp_dir().join(format!("fanalor-max-{}.bin", std::process::id()));
+        std::fs::write(&disk, [1; 10]).expect("written");
+        assert_eq!(read_at_most(&disk, 10).expect("fits"), vec![1; 10]);
+        assert!(read_at_most(&disk, 9).is_err());
+        let _ = std::fs::remove_file(&disk);
     }
 }
