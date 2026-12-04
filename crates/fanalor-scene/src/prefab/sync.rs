@@ -45,7 +45,7 @@ use std::collections::{HashMap, HashSet};
 use fanalor_ecs::{Entity, World};
 
 use super::adopt::adopt;
-use super::compare::{canonical, differences, ids_to_records, parent_record, subtree};
+use super::compare::{canonical, children_of, differences, ids_to_records, reachable, subtree};
 use super::membership::{members, Children};
 use super::{placement, Prefab, PrefabInstance, PrefabPart};
 use crate::format::{ComponentRegistry, EntityRecord, SceneError};
@@ -175,24 +175,9 @@ pub(super) fn sync_with(
     }
 
     // What the instance should hold: every record but those it deleted and
-    // what was under them.
-    let by_id: HashMap<SceneId, &EntityRecord> = records.iter().map(|r| (r.id, *r)).collect();
-    let wanted = |record: &EntityRecord| {
-        let mut at = Some(record.id);
-        for _ in 0..=records.len() {
-            let Some(id) = at else {
-                return true;
-            };
-            if removed.contains(&id) {
-                return false;
-            }
-            if id == top {
-                return true;
-            }
-            at = by_id.get(&id).and_then(|r| parent_record(r));
-        }
-        false
-    };
+    // what was under them — found once, top down, not walked up per record.
+    let kept = reachable(&children_of(records.iter().copied()), top, &removed);
+    let wanted = |record: &EntityRecord| kept.contains(&record.id);
 
     // Every part put back, but for what it overrides. A value naming other
     // entities is compared in the file's ids and put back in the instance's.
@@ -248,20 +233,25 @@ pub(super) fn sync_with(
     )?;
 
     // What the file lost: a part whose record is gone. What was added under
-    // it goes with it, as a deleted parent's children do.
+    // it goes with it, as a deleted parent's children do. Every lost
+    // override is read before anything is despawned — a lost part under
+    // another lost part would be gone with it, its overrides unsaid — in
+    // record order, so a report reads the same each run.
     let present: HashSet<SceneId> = records.iter().map(|r| r.id).collect();
-    let lost: Vec<Entity> = parts
+    let mut lost: Vec<(SceneId, Entity)> = parts
         .iter()
         .filter(|(record, _)| !present.contains(record))
-        .map(|(_, &entity)| entity)
+        .map(|(&record, &entity)| (record, entity))
         .collect();
+    lost.sort_unstable_by_key(|&(record, _)| record);
     let source = prefab
         .source()
         .map_or("an unsaved prefab", |path| path.as_str());
-    for entity in lost {
-        if let Some(lost) = lost::lost(world, entity, source) {
-            report.lost.push(lost);
-        }
+    report.lost.extend(
+        lost.iter()
+            .filter_map(|&(_, entity)| lost::lost(world, entity, source)),
+    );
+    for (_, entity) in lost {
         if world.is_alive(entity) {
             report.despawned += hierarchy::despawn_recursive(world, entity).len().max(1);
         }
