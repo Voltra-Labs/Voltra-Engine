@@ -10,6 +10,7 @@ mod hud;
 mod hud_controls;
 mod hud_menus;
 mod light;
+mod prefab;
 mod shapes;
 mod skeleton;
 mod text;
@@ -18,6 +19,7 @@ pub(crate) use hud::{hud_button, hud_column, hud_panel, hud_text, particles};
 pub(crate) use hud_controls::{hud_scroll_list, hud_slider, hud_text_field, hud_toggle};
 pub(crate) use hud_menus::{hud_dropdown, hud_tabs};
 pub(crate) use light::{global_light, light};
+pub(crate) use prefab::prefab;
 pub(crate) use shapes::{line, polygon, trail};
 pub(crate) use skeleton::{child_bone, skeleton, skinned_sprite};
 pub(crate) use text::text;
@@ -27,7 +29,7 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    prefab, AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, RigidBody2D, SceneId,
+    AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, RigidBody2D, SceneId,
     Sprite2D, Tilemap, Transform2D,
 };
 
@@ -90,40 +92,6 @@ pub(crate) fn record_all(
         selected: editor.selection.ids(frame.world),
     };
     editor.history.commit_including(view, ids);
-}
-
-/// Spawns a copy of the prefab at `path` with its roots around `at`, and
-/// answers what it made and its first root to select.
-///
-/// Through the store the game's ticks spawn from, so a prefab edited on disk
-/// drops as it now is. A file that will not read is logged and drops nothing:
-/// the drop is a gesture, and an error dialogue for it would be the only one
-/// in the editor. The spawned sprites and sources are resolved on the spot —
-/// they are drawn this very frame.
-pub(crate) fn prefab(
-    frame: &mut UiFrame<'_>,
-    registry: &ComponentRegistry,
-    at: Vec2,
-    path: &AssetPath,
-) -> (Vec<Entity>, Option<Entity>) {
-    let handle = frame.prefabs.load(path);
-    let spawned = prefab::spawn(
-        frame.world,
-        registry,
-        frame.prefabs.get(handle),
-        Transform2D::from_translation(at),
-    );
-    match spawned {
-        Ok(instance) => {
-            frame.resolve_assets_of(&instance.entities);
-            let root = instance.root();
-            (instance.entities, root)
-        }
-        Err(e) => {
-            log::error!("could not drop {}: {e}", path.as_str());
-            (Vec::new(), None)
-        }
-    }
 }
 
 /// Drops a white unit sprite at `at`, ready to be moved.
