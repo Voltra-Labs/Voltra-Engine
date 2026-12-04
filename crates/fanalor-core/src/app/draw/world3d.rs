@@ -86,7 +86,7 @@ impl World3D {
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         let settings = *self
             .settings
-            .get_or_insert_with(|| render_settings::read(root));
+            .get_or_insert_with(|| render_settings::read_render_settings(root));
         renderer.set_msaa(settings.msaa);
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
@@ -153,7 +153,7 @@ impl World3D {
             return false;
         }
         if self.settings.is_some() {
-            self.settings = Some(render_settings::read(root));
+            self.settings = Some(render_settings::read_render_settings(root));
             log::info!("reloaded {DEFAULT_RENDER_SETTINGS}");
         }
         true

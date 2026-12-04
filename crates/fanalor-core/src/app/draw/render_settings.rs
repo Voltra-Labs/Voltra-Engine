@@ -128,9 +128,11 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
     })
 }
 
-/// The settings under `root`: the defaults when there is no file, and when
-/// it will not read or parse — with the reason logged.
-pub(in crate::app) fn read(root: &Path) -> RenderSettings {
+/// The settings under the asset root `root`: the defaults when there is no
+/// file, and when it will not read or parse — with the reason logged. What
+/// the engine draws by, and what the editor and the MCP tools read a
+/// project's light units from.
+pub fn read_render_settings(root: &Path) -> RenderSettings {
     let path = root.join(DEFAULT_RENDER_SETTINGS);
     if !fanalor_assets::fs::exists(&path) {
         return RenderSettings::default();
@@ -190,10 +192,10 @@ mod tests {
         );
         assert_eq!(RenderSettings::default().msaa, 4);
         let root = fanalor_testkit::scratch_root();
-        assert_eq!(read(&root), RenderSettings::default());
+        assert_eq!(read_render_settings(&root), RenderSettings::default());
         std::fs::write(root.join(DEFAULT_RENDER_SETTINGS), "(version: 1, msaa: 1)")
             .expect("writes");
-        assert_eq!(read(&root).msaa, 1);
+        assert_eq!(read_render_settings(&root).msaa, 1);
     }
 
     #[test]
@@ -235,7 +237,7 @@ mod tests {
         let root = fanalor_testkit::scratch_root();
         std::fs::write(root.join(DEFAULT_RENDER_SETTINGS), "(version: 1, msaa: 3)")
             .expect("writes");
-        assert_eq!(read(&root), RenderSettings::default());
+        assert_eq!(read_render_settings(&root), RenderSettings::default());
     }
 
     #[test]

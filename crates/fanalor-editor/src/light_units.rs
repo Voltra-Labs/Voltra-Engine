@@ -6,8 +6,6 @@ use std::path::Path;
 
 use fanalor_scene::LightUnits;
 
-use crate::project_settings::{self, SettingsFile};
-
 /// The light units the inspector labels and converts by.
 #[derive(Debug, Default)]
 pub(crate) struct ProjectLightUnits {
@@ -33,11 +31,7 @@ impl ProjectLightUnits {
 }
 
 fn read(assets: &Path) -> LightUnits {
-    project_settings::read(SettingsFile::Render, assets)
-        .ok()
-        .filter(|text| !text.trim().is_empty())
-        .and_then(|text| fanalor_core::parse_render_settings(&text).ok())
-        .map_or(LightUnits::Simple, |settings| settings.light_units)
+    fanalor_core::read_render_settings(assets).light_units
 }
 
 /// `text`, a render settings file, with its `light_units` set to `units`:

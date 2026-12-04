@@ -20,7 +20,7 @@ pub mod ui;
 pub mod window;
 
 pub use app::draw::render_settings::{
-    parse_render_settings, RenderSettings, DEFAULT_RENDER_SETTINGS,
+    parse_render_settings, read_render_settings, RenderSettings, DEFAULT_RENDER_SETTINGS,
 };
 pub use app::headless::{Headless, HeadlessError, Screenshot, ScreenshotError};
 pub use app::{

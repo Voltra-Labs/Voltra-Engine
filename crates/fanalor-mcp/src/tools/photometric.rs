@@ -11,10 +11,7 @@ use fanalor_scene::{
 /// The project's light units under `assets`: its `default.render.ron`'s,
 /// simple when there is none or it does not read.
 pub fn light_units(assets: &Path) -> LightUnits {
-    std::fs::read_to_string(assets.join(fanalor_core::DEFAULT_RENDER_SETTINGS))
-        .ok()
-        .and_then(|text| fanalor_core::parse_render_settings(&text).ok())
-        .map_or(LightUnits::Simple, |settings| settings.light_units)
+    fanalor_core::read_render_settings(assets).light_units
 }
 
 /// The component `name` holding `raw` in physical units — `"100000 lx"`
