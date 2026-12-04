@@ -10,8 +10,10 @@
 
 mod asset;
 mod beside;
+mod import;
 mod install;
 mod label;
+mod outline;
 mod prepare;
 #[cfg(test)]
 mod tests;
@@ -22,7 +24,9 @@ use std::path::{Path, PathBuf};
 use fanalor_gltf::Limits;
 
 pub use asset::{ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks};
+pub use import::{ModelColliders, ModelImport, MAX_IMPORT_BYTES};
 pub use label::ModelLabel;
+pub use outline::read_outline;
 
 use crate::handle::Handle;
 use crate::path::AssetPath;
@@ -191,6 +195,33 @@ impl Models {
     /// model load that names it; telling a watcher twice is harmless.
     pub fn take_new_dependencies(&mut self) -> Vec<AssetPath> {
         std::mem::take(&mut self.new_dependencies)
+    }
+
+    /// Lets go of the model loaded from `path`: its primitives are taken
+    /// out of [`Meshes`](crate::Meshes) — their triangles are what a model
+    /// holds most of — and the next [`load`](Self::load) of it reads the
+    /// file again. Its materials and images stay in their stores, as any
+    /// texture a scene stops naming does. Whether one was loaded.
+    ///
+    /// For a scene change: a model no instance names any more (see
+    /// `fanalor-core`'s `world3d/models.rs`).
+    pub fn unload(&mut self, path: &AssetPath, meshes: &mut crate::Meshes) -> bool {
+        let Some(handle) = self.by_path.remove(path) else {
+            return false;
+        };
+        if let Some(asset) = self.store.remove(handle) {
+            for primitive in asset.meshes.iter().flat_map(|m| &m.primitives) {
+                meshes.remove_file(&primitive.path);
+            }
+        }
+        self.dependencies.remove(path);
+        self.warned.remove(path);
+        true
+    }
+
+    /// The path of every model loaded, refused ones included.
+    pub fn paths(&self) -> impl Iterator<Item = &AssetPath> {
+        self.by_path.keys()
     }
 
     /// The model `handle` addresses, if it is current.

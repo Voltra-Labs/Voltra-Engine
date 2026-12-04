@@ -49,7 +49,8 @@ pub use material::{
 pub use materials::{read_material_file, Materials};
 pub use meshes::{BuiltinMesh, MeshPath, Meshes, ResolvedMesh};
 pub use models::{
-    ModelAsset, ModelLabel, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks, Models,
+    read_outline, ModelAsset, ModelColliders, ModelImport, ModelLabel, ModelMaterial, ModelMesh,
+    ModelPrimitive, ModelSinks, Models,
 };
 pub use panoramas::Panoramas;
 pub use path::AssetPath;

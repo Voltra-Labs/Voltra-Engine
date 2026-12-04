@@ -49,6 +49,15 @@ pub fn is_model(name: &str) -> bool {
     has_extension(name, MODEL_EXTENSIONS)
 }
 
+/// Whether a file name is a model's import settings — `crate.glb.import.ron`
+/// beside `crate.glb` ([`ModelImport`](crate::ModelImport)): what a scene's
+/// instances of the model are made with, so saving one re-syncs them.
+pub fn is_model_import(name: &str) -> bool {
+    name.to_ascii_lowercase()
+        .strip_suffix(".import.ron")
+        .is_some_and(is_model)
+}
+
 /// Whether a file name is a buffer a `.gltf` usually keeps beside it:
 /// `.bin`, which [`Models::reload`](crate::Models::reload) reloads every
 /// model naming. A buffer under any other name is passed on once its model
@@ -141,8 +150,8 @@ pub fn is_animator(name: &str) -> bool {
 
 /// Whether a file name is a scene, which is also what a prefab is.
 ///
-/// Any `.ron` that is not a slicing, an input map, a layer list, a clip
-/// or a state machine. The atomic save's
+/// Any `.ron` that is not a slicing, an input map, a layer list, a clip,
+/// a state machine or a model's import settings. The atomic save's
 /// `demo.ron.tmp` does not match, so a save is seen once, as the rename
 /// lands.
 pub fn is_scene(name: &str) -> bool {
@@ -155,6 +164,7 @@ pub fn is_scene(name: &str) -> bool {
         && !is_render_settings(name)
         && !is_animation(name)
         && !is_animator(name)
+        && !is_model_import(name)
 }
 
 fn has_extension(name: &str, extensions: &[&str]) -> bool {
