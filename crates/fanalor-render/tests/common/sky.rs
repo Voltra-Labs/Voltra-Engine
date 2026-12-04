@@ -34,7 +34,7 @@ pub fn red_blue() -> Panorama {
 
 /// `panorama` made into an environment map with a `size`² cube.
 pub fn map(gpu: &mut Gpu, panorama: Panorama, size: u32) -> EnvironmentMap3D {
-    gpu.renderer.environment_map(panorama, size)
+    gpu.renderer.environment_map(&panorama, size)
 }
 
 /// The texels of `layer` at `level` of `texture` (`width` × `height` at

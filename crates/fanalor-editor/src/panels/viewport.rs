@@ -58,6 +58,9 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if !whole && !editor.view.show_game_camera(frame.world, frame.camera) {
                     no_camera(ui, &scene);
                 }
+                if let Some(exposure) = frame.exposure_3d() {
+                    exposure_readout(ui, &scene, &exposure.label());
+                }
                 return;
             }
 
@@ -268,6 +271,26 @@ fn no_camera(ui: &mut Ui, scene: &egui::Response) {
                 .heading()
                 .color(egui::Color32::WHITE)
                 .background_color(egui::Color32::from_black_alpha(160)),
+        )
+        .selectable(false),
+    );
+}
+
+/// The game's 3D camera's exposure, small in the view's top-right corner:
+/// a manual EV100 as set, an automatic one as it adapts.
+fn exposure_readout(ui: &mut Ui, scene: &egui::Response, label: &str) {
+    let corner = egui::Rect::from_min_size(
+        scene.rect.right_top() + egui::vec2(-140.0, 6.0),
+        egui::vec2(134.0, 18.0),
+    );
+    ui.put(
+        corner,
+        egui::Label::new(
+            egui::RichText::new(label)
+                .small()
+                .monospace()
+                .color(egui::Color32::WHITE)
+                .background_color(egui::Color32::from_black_alpha(140)),
         )
         .selectable(false),
     );

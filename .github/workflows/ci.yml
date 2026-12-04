@@ -99,6 +99,10 @@ jobs:
         run: node crates/fanalor-player/web/test/lights3d.mjs
       - name: Cascaded directional shadows on both backends
         run: node crates/fanalor-player/web/test/shadows3d.mjs
+      - name: Image-based light from an HDR sky on both backends
+        run: node crates/fanalor-player/web/test/sky3d.mjs
+      - name: Automatic exposure metered and adapted on both backends
+        run: node crates/fanalor-player/web/test/exposure3d.mjs
       - name: Shaders WebGPU refuses draw their fallbacks
         run: node crates/fanalor-player/web/test/refusals.mjs
       - name: The platformer walked by a finger on its on-screen stick

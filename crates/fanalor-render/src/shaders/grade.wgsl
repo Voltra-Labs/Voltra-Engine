@@ -17,6 +17,9 @@ struct Params {
     // x: bloom intensity, y: the tone curve and z: 1 for straight alpha
     // (`tonemap.wgsl`'s; 0 elsewhere)
     bloom: vec4<f32>,
+    // x: a 3D picture's fixed exposure scale, y: 1 to read the adapted EV100
+    // (`tonemap.wgsl`'s; unused elsewhere)
+    exposure: vec4<f32>,
 }
 
 @group(0) @binding(0)

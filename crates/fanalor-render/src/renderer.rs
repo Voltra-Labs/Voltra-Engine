@@ -19,6 +19,7 @@ use crate::{pipeline, texture};
 mod access;
 mod composite;
 mod direct;
+mod exposure3d;
 mod frame;
 mod gpu_timing;
 mod layer;
@@ -27,6 +28,7 @@ mod normals;
 mod post_chain;
 mod shadow3d;
 mod sky3d;
+mod state3d;
 mod world3d;
 
 pub use composite::Placed;
@@ -79,7 +81,9 @@ pub struct Renderer {
     frame_target: Option<RenderTarget>,
     /// The 3D pass and its targets, made with the first 3D frame: a 2D
     /// game never builds them.
-    state3d: world3d::State3D,
+    state3d: state3d::State3D,
+    /// Each 3D camera's adapted exposure, made with the first automatic one.
+    exposure3d: exposure3d::ExposureState,
     /// The composite's pipeline, blending pictures premultiplied; made
     /// with the first frame of several cameras.
     composite: std::sync::OnceLock<crate::pipeline::SpritePipeline>,
@@ -204,7 +208,8 @@ impl Renderer {
             particles,
             skin,
             frame_target: None,
-            state3d: world3d::State3D::default(),
+            state3d: state3d::State3D::default(),
+            exposure3d: exposure3d::ExposureState::default(),
             composite: std::sync::OnceLock::new(),
             viewport_binding,
             camera,

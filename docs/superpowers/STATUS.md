@@ -11,7 +11,16 @@ in ARCHITECTURE.md. Last full check, after stage 140's review fixes
 failed; `cargo clippy --workspace --all-targets -D warnings` clean;
 `lights3d.mjs` and `shadows3d.mjs` pass on WebGPU and WebGL2.
 
-## Stage 141 — image-based light: half built, not reviewed
+## Stage 141 — image-based light: done, not yet cold-reviewed
+
+All six items below are built (branch `feature/3d-141`): the scene's
+`Background3D::Panorama` and `Ambient3D::FromSky`, the frame's `Skies`
+(`fanalor-core/src/app/draw/world3d/skies.rs`), `radiance_size` in
+`default.render.ron`, the inspector's modes, `fanalor-core/tests/sky3d.rs`
+and `web/test/sky3d.mjs`, and the docs (ARCHITECTURE's stage 141
+decision). Left: the cold review of `eb2b607..HEAD` against the spec.
+
+### As it stood before (kept for the review)
 
 Built and committed (compiles, its own tests pass, clippy clean on
 render, assets and editor):

@@ -14,6 +14,7 @@
 
 mod bounds;
 mod depth;
+mod exposure;
 mod frame_group;
 mod frustum;
 mod hdr;
@@ -36,6 +37,10 @@ mod winding;
 
 pub use bounds::Aabb3;
 pub use depth::{DepthTarget, DEPTH_CLEAR, DEPTH_COMPARE, DEPTH_FORMAT};
+pub use exposure::{
+    AdaptedExposure3D, AutoExposurePass, AutoSettings, Exposure3D, EV100_OF_LOG_ENERGY,
+    EXPOSURE_FORMAT, LUMINANCE_SIZE, PHOTOMETRIC_K,
+};
 pub use frustum::Frustum;
 pub use hdr::{Hdr3D, HdrDegraded};
 pub use instance::{Instance3D, InstanceRefused};

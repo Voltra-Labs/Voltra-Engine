@@ -7,7 +7,8 @@ use std::path::Path;
 /// root:
 ///
 /// ```ron
-/// (version: 1, msaa: 4, shadow_resolution: 2048)
+/// (version: 1, msaa: 4, shadow_resolution: 2048, radiance_size: Some(256),
+///  light_units: Physical)
 /// ```
 ///
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
@@ -15,15 +16,21 @@ use std::path::Path;
 /// once a frame draws a 3D camera: a 2D game never opens it.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
-/// The format version this build reads. `shadow_resolution` (stage 140)
-/// came with a default, so a file written before it reads as it did: no
-/// new version.
+/// The format version this build reads. `shadow_resolution` (stage 140),
+/// `radiance_size` (stage 141) and `light_units` (stage 142) came with
+/// defaults, so a file written
+/// before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
 /// 8192. The device may still cut it to its own limit (2048 is all WebGL2
 /// guarantees), said once (`Renderer::shadow_resolution`).
 const SHADOW_RESOLUTIONS: std::ops::RangeInclusive<u32> = 256..=8192;
+
+/// The sky cube sides a project may ask for: powers of two from 32 to 2048
+/// (Godot's `radiance_size` choices). The device may still cut it to its
+/// own limit, said once (`Renderer::radiance_size`).
+const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 
 /// What `default.render.ron` sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +40,14 @@ pub struct RenderSettings {
     /// The side, in texels, of each layer of the shadowed sun's map: 2048,
     /// the default (Unity URP's).
     pub shadow_resolution: u32,
+    /// The side, in texels, of the cube a panorama sky is prefiltered into
+    /// for its reflections; `None`, the default, is the renderer's — 256
+    /// natively, 128 on WebGL2.
+    pub radiance_size: Option<u32>,
+    /// How 3D lights are shown and typed, and whether a camera's exposure
+    /// is read: `Simple`, the default, or `Physical`. Never what a light
+    /// stores.
+    pub light_units: fanalor_scene::LightUnits,
 }
 
 impl Default for RenderSettings {
@@ -40,6 +55,8 @@ impl Default for RenderSettings {
         Self {
             msaa: fanalor_render::render3d::Hdr3D::DEFAULT_SAMPLES,
             shadow_resolution: 2048,
+            radiance_size: None,
+            light_units: fanalor_scene::LightUnits::Simple,
         }
     }
 }
@@ -52,6 +69,10 @@ struct RenderFile {
     msaa: u32,
     #[serde(default = "default_shadow_resolution")]
     shadow_resolution: u32,
+    #[serde(default)]
+    radiance_size: Option<u32>,
+    #[serde(default)]
+    light_units: fanalor_scene::LightUnits,
 }
 
 fn default_msaa() -> u32 {
@@ -64,7 +85,8 @@ fn default_shadow_resolution() -> u32 {
 
 /// The settings a render file's `text` holds, or why it holds none: it
 /// does not parse, is of another version, asks for an MSAA other than 1
-/// or 4, or a shadow resolution that is no power of two from 256 to 8192.
+/// or 4, a shadow resolution that is no power of two from 256 to 8192, or
+/// a radiance size that is no power of two from 32 to 2048.
 /// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
     let file: RenderFile =
@@ -89,15 +111,28 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
             SHADOW_RESOLUTIONS.end()
         ));
     }
+    if let Some(size) = file.radiance_size {
+        if !(size.is_power_of_two() && RADIANCE_SIZES.contains(&size)) {
+            return Err(format!(
+                "radiance_size {size}: a power of two from {} to {}",
+                RADIANCE_SIZES.start(),
+                RADIANCE_SIZES.end()
+            ));
+        }
+    }
     Ok(RenderSettings {
         msaa: file.msaa,
         shadow_resolution: shadows,
+        radiance_size: file.radiance_size,
+        light_units: file.light_units,
     })
 }
 
-/// The settings under `root`: the defaults when there is no file, and when
-/// it will not read or parse — with the reason logged.
-pub(in crate::app) fn read(root: &Path) -> RenderSettings {
+/// The settings under the asset root `root`: the defaults when there is no
+/// file, and when it will not read or parse — with the reason logged. What
+/// the engine draws by, and what the editor and the MCP tools read a
+/// project's light units from.
+pub fn read_render_settings(root: &Path) -> RenderSettings {
     let path = root.join(DEFAULT_RENDER_SETTINGS);
     if !fanalor_assets::fs::exists(&path) {
         return RenderSettings::default();
@@ -127,14 +162,28 @@ mod tests {
             parse_render_settings("(version: 1, msaa: 1)"),
             Ok(RenderSettings {
                 msaa: 1,
-                shadow_resolution: 2048
+                ..RenderSettings::default()
             })
         );
         assert_eq!(
             parse_render_settings("(version: 1, shadow_resolution: 1024)"),
             Ok(RenderSettings {
-                msaa: 4,
-                shadow_resolution: 1024
+                shadow_resolution: 1024,
+                ..RenderSettings::default()
+            })
+        );
+        assert_eq!(
+            parse_render_settings("(version: 1, radiance_size: Some(64))"),
+            Ok(RenderSettings {
+                radiance_size: Some(64),
+                ..RenderSettings::default()
+            })
+        );
+        assert_eq!(
+            parse_render_settings("(version: 1, light_units: Physical)"),
+            Ok(RenderSettings {
+                light_units: fanalor_scene::LightUnits::Physical,
+                ..RenderSettings::default()
             })
         );
         assert_eq!(
@@ -143,10 +192,10 @@ mod tests {
         );
         assert_eq!(RenderSettings::default().msaa, 4);
         let root = fanalor_testkit::scratch_root();
-        assert_eq!(read(&root), RenderSettings::default());
+        assert_eq!(read_render_settings(&root), RenderSettings::default());
         std::fs::write(root.join(DEFAULT_RENDER_SETTINGS), "(version: 1, msaa: 1)")
             .expect("writes");
-        assert_eq!(read(&root).msaa, 1);
+        assert_eq!(read_render_settings(&root).msaa, 1);
     }
 
     #[test]
@@ -168,6 +217,19 @@ mod tests {
                 "(version: 1, shadow_resolution: 16384)",
                 "shadow_resolution 16384",
             ),
+            (
+                "(version: 1, radiance_size: Some(100))",
+                "radiance_size 100",
+            ),
+            ("(version: 1, radiance_size: Some(16))", "radiance_size 16"),
+            (
+                "(version: 1, light_units: Lux)",
+                "not a render settings file",
+            ),
+            (
+                "(version: 1, radiance_size: Some(4096))",
+                "radiance_size 4096",
+            ),
         ] {
             let e = parse_render_settings(text).expect_err(text);
             assert!(e.contains(why), "{text}: {e}");
@@ -175,7 +237,7 @@ mod tests {
         let root = fanalor_testkit::scratch_root();
         std::fs::write(root.join(DEFAULT_RENDER_SETTINGS), "(version: 1, msaa: 3)")
             .expect("writes");
-        assert_eq!(read(&root), RenderSettings::default());
+        assert_eq!(read_render_settings(&root), RenderSettings::default());
     }
 
     #[test]

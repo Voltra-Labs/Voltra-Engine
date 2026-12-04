@@ -80,6 +80,7 @@ impl Renderer {
                     .filter(|_| layers)
                     .map(RenderTarget::view),
                 mode: Grade::Picture,
+                exposure: crate::post::Exposed::SIMPLE,
             },
             &mut self.transients,
             &mut self.gpu_timer,
@@ -174,6 +175,7 @@ impl Renderer {
                     .filter(|_| layers)
                     .map(RenderTarget::view),
                 mode: grade,
+                exposure: crate::post::Exposed::SIMPLE,
             },
             &mut self.transients,
             &mut self.gpu_timer,

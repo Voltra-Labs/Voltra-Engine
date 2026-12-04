@@ -43,6 +43,8 @@ impl App {
     /// Nothing here has to inherit that: input is read at the top of the frame,
     /// so the frame that saw the key is the frame that moves.
     pub(crate) fn advance(&mut self, delta: f32) {
+        // How far an automatic exposure adapts when this frame is drawn.
+        self.world3d.frame_seconds = delta;
         // First: the starting scene is the world every part of this frame
         // sees, the game's first tick included.
         self.open_requested_scenes();

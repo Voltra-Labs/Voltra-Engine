@@ -12,7 +12,7 @@
             components: {
                 "Camera3D": (projection:Perspective(fov_y_degrees:55.0,near:0.1),priority:0,active:true),
                 "Name": "Camera",
-                "Transform3D": (translation:(0,4,9),rotation:(-0.173648,0.000000,0.000000,0.984808),scale:(1,1,1)),
+                "Transform3D": (translation:(0.0,4.0,9.0),rotation:(-0.173648,0.0,0.0,0.984808),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -27,7 +27,7 @@
             components: {
                 "DirectionalLight3D": (color:(1.0,0.95,0.85),energy:2.5,shadows:Some(())),
                 "Name": "Sun",
-                "Transform3D": (translation:(0,8,0),rotation:(-0.446016,0.229575,0.119510,0.856787),scale:(1,1,1)),
+                "Transform3D": (translation:(0.0,8.0,0.0),rotation:(-0.446016,0.229575,0.11951,0.856787),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -35,7 +35,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:plane",color:(0.55,0.55,0.5,1.0)),
                 "Name": "Ground",
-                "Transform3D": (translation:(0,0,0),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(30,1,30)),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(30.0,1.0,30.0)),
             },
         ),
         (
@@ -43,7 +43,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:cube",color:(0.9,0.5,0.3,1.0)),
                 "Name": "Box",
-                "Transform3D": (translation:(-1.5,0.5,0),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(1,1,1)),
+                "Transform3D": (translation:(-1.5,0.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -51,7 +51,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:cube",color:(0.3,0.6,0.9,1.0)),
                 "Name": "Floating Box",
-                "Transform3D": (translation:(1.5,2,0),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(0.8,0.8,0.8)),
+                "Transform3D": (translation:(1.5,2.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(0.8,0.8,0.8)),
             },
         ),
         (
@@ -59,7 +59,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:cube",color:(0.9,0.85,0.3,1.0),cast_shadows:false),
                 "Name": "Shy Box",
-                "Transform3D": (translation:(3.5,1.5,0),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(0.8,0.8,0.8)),
+                "Transform3D": (translation:(3.5,1.5,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(0.8,0.8,0.8)),
             },
         ),
         (
@@ -67,7 +67,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:cube",material:Some(Path("materials/glass.material.ron"))),
                 "Name": "Glass Box",
-                "Transform3D": (translation:(-1.5,1.8,2.5),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(0.8,0.8,0.8)),
+                "Transform3D": (translation:(-1.5,1.8,2.5),rotation:(0.0,0.0,0.0,1.0),scale:(0.8,0.8,0.8)),
             },
         ),
         (
@@ -75,7 +75,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/grate.material.ron"))),
                 "Name": "Grate",
-                "Transform3D": (translation:(-3,2,0.5),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(2,1,2)),
+                "Transform3D": (translation:(-3.0,2.0,0.5),rotation:(0.0,0.0,0.0,1.0),scale:(2.0,1.0,2.0)),
             },
         ),
         (
@@ -83,7 +83,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:cube",color:(0.5,0.9,0.4,1.0)),
                 "Name": "Box Over Tile",
-                "Transform3D": (translation:(4.5,1.2,3),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(0.8,0.8,0.8)),
+                "Transform3D": (translation:(4.5,1.2,3.0),rotation:(0.0,0.0,0.0,1.0),scale:(0.8,0.8,0.8)),
             },
         ),
         (
@@ -91,7 +91,7 @@
             components: {
                 "MeshInstance3D": (mesh:"builtin:plane",color:(0.95,0.9,0.8,1.0),receive_shadows:false),
                 "Name": "Unshadowed Tile",
-                "Transform3D": (translation:(4.08,0.01,2.27),rotation:(0.000000,0.000000,0.000000,1.000000),scale:(1.6,1,1.6)),
+                "Transform3D": (translation:(4.08,0.01,2.27),rotation:(0.0,0.0,0.0,1.0),scale:(1.6,1.0,1.6)),
             },
         ),
     ],

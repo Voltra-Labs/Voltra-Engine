@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use fanalor_render::render3d::Panorama;
 
@@ -28,17 +29,34 @@ use crate::store::Assets;
 /// `max_texture_dimension_2d` ([`set_limit`](Self::set_limit); 2048 is
 /// all WebGL2 promises) is halved to fit as it loads, so no more than the
 /// GPU can take is ever kept.
+///
+/// **Bounded by use**: each [`tick`](Self::tick) lets go of a panorama
+/// not [`load`](Self::load)ed for [`UNNAMED_FRAMES_KEPT`] ticks — its
+/// pixels, path and handle (which then reads as an error); the next
+/// `load` of the path reads the file again under a new handle. A broken
+/// path keeps only its reason, so it is said once however long it goes
+/// unnamed.
 #[derive(Debug)]
 pub struct Panoramas {
     root: PathBuf,
     limit: u32,
-    store: Assets<Panorama>,
+    store: Assets<Arc<Panorama>>,
     by_path: HashMap<AssetPath, Handle<Panorama>>,
     /// Why each handle holding a stand-in would not load.
     broken: HashMap<Handle<Panorama>, String>,
     /// How many times each handle's pixels were swapped by a reload.
     revisions: HashMap<Handle<Panorama>, u64>,
+    /// The tick each handle was last loaded on.
+    named: HashMap<Handle<Panorama>, u64>,
+    tick: u64,
 }
+
+/// How many [`Panoramas::tick`]s a panorama is kept once nothing loads
+/// it: a second at 60 frames a second. Long enough that a camera cut, or
+/// a scene left and come back to, does not read the file again; short
+/// enough that a decoded 8192 × 4096 file — 400 MB — is not held for a
+/// sky no longer shown.
+pub const UNNAMED_FRAMES_KEPT: u64 = 60;
 
 impl Panoramas {
     /// An empty store rooted at `root`, keeping panoramas within `limit`
@@ -51,7 +69,43 @@ impl Panoramas {
             by_path: HashMap::new(),
             broken: HashMap::new(),
             revisions: HashMap::new(),
+            named: HashMap::new(),
+            tick: 0,
         }
+    }
+
+    /// Starts a frame: lets go of every panorama — not a broken path's
+    /// reason — not loaded for [`UNNAMED_FRAMES_KEPT`] ticks.
+    pub fn tick(&mut self) {
+        self.tick += 1;
+        let tick = self.tick;
+        let (named, broken) = (&self.named, &self.broken);
+        let stale: Vec<(AssetPath, Handle<Panorama>)> = self
+            .by_path
+            .iter()
+            .filter(|(_, handle)| {
+                !broken.contains_key(handle)
+                    && tick - named.get(handle).copied().unwrap_or(0) > UNNAMED_FRAMES_KEPT
+            })
+            .map(|(path, handle)| (path.clone(), *handle))
+            .collect();
+        for (path, handle) in stale {
+            self.by_path.remove(&path);
+            self.store.remove(inner(handle));
+            self.revisions.remove(&handle);
+            self.named.remove(&handle);
+            log::debug!("let go of the panorama {}, unnamed", path.as_str());
+        }
+    }
+
+    /// How many panoramas are held, broken paths' stand-ins included.
+    pub fn len(&self) -> usize {
+        self.store.len()
+    }
+
+    /// Whether none is held.
+    pub fn is_empty(&self) -> bool {
+        self.store.is_empty()
     }
 
     /// Keeps panoramas loaded from now on within `limit` texels a side:
@@ -71,34 +125,39 @@ impl Panoramas {
     }
 
     /// The handle for `path`, read and decoded if this is the first time
-    /// it is asked for. A file that will not load is said once, here, and
-    /// its handle holds the reason.
+    /// it is asked for (or the first since it was let go); kept another
+    /// [`UNNAMED_FRAMES_KEPT`] ticks. A file that will not load is said
+    /// once, here, and its handle holds the reason.
     pub fn load(&mut self, path: &AssetPath) -> Handle<Panorama> {
-        if let Some(handle) = self.by_path.get(path) {
-            return *handle;
+        if let Some(&handle) = self.by_path.get(path) {
+            self.named.insert(handle, self.tick);
+            return handle;
         }
         let handle = match self.read(path) {
-            Ok(panorama) => self.store.insert(panorama),
+            Ok(panorama) => outer(self.store.insert(Arc::new(panorama))),
             Err(why) => {
                 log::warn!("{why}; the sky is drawn as the daylight gradient instead");
-                let handle = self.store.insert(stand_in());
+                let handle = outer(self.store.insert(Arc::new(stand_in())));
                 self.broken.insert(handle, why);
                 handle
             }
         };
         self.by_path.insert(path.clone(), handle);
+        self.named.insert(handle, self.tick);
         handle
     }
 
-    /// What `handle` holds: the panorama, or why its file would not load.
-    /// A handle this store never issued reads as an error too.
-    pub fn get(&self, handle: Handle<Panorama>) -> Result<&Panorama, &str> {
+    /// What `handle` holds: the panorama — shared, so a caller may keep
+    /// it past the borrow without a copy — or why its file would not load.
+    /// A handle let go of, or one this store never issued, reads as an
+    /// error too.
+    pub fn get(&self, handle: Handle<Panorama>) -> Result<&Arc<Panorama>, &str> {
         if let Some(why) = self.broken.get(&handle) {
             return Err(why);
         }
         self.store
-            .get(handle)
-            .ok_or("a panorama handle from another store")
+            .get(inner(handle))
+            .ok_or("a panorama handle let go of, or from another store")
     }
 
     /// How many times a reload has swapped `handle`'s pixels: what a copy
@@ -123,10 +182,10 @@ impl Panoramas {
         };
         match self.read(path) {
             Ok(panorama) => {
-                let Some(slot) = self.store.get_mut(handle) else {
+                let Some(slot) = self.store.get_mut(inner(handle)) else {
                     return false;
                 };
-                *slot = panorama;
+                *slot = Arc::new(panorama);
                 self.broken.remove(&handle);
                 *self.revisions.entry(handle).or_insert(0) += 1;
                 log::info!("reloaded {}", path.as_str());
@@ -152,19 +211,35 @@ impl Panoramas {
         let panorama = Panorama::decode_hdr(&bytes)
             .map_err(|e| format!("the panorama {}: {e}", full.display()))?;
         let (width, height) = (panorama.width(), panorama.height());
-        let fitted = panorama.fit_within(self.limit);
-        if (fitted.width(), fitted.height()) != (width, height) {
-            log::info!(
-                "the panorama {} is {width} × {height}, past this device's {}² texture limit: \
-                 halved to {} × {}",
-                path.as_str(),
-                self.limit,
-                fitted.width(),
-                fitted.height()
-            );
-        }
+        // Halved into a new panorama only when past the limit: one that
+        // fits is kept as decoded, not copied.
+        let halved = match panorama.fit_within(self.limit) {
+            std::borrow::Cow::Owned(fitted) => Some(fitted),
+            std::borrow::Cow::Borrowed(_) => None,
+        };
+        let Some(fitted) = halved else {
+            return Ok(panorama);
+        };
+        log::info!(
+            "the panorama {} is {width} × {height}, past this device's {}² texture limit: halved \
+             to {} × {}",
+            path.as_str(),
+            self.limit,
+            fitted.width(),
+            fitted.height()
+        );
         Ok(fitted)
     }
+}
+
+/// The store's handle for a panorama's: the same slot.
+fn inner(handle: Handle<Panorama>) -> Handle<Arc<Panorama>> {
+    Handle::new(handle.index(), handle.generation())
+}
+
+/// A panorama's handle for the store's: the same slot.
+fn outer(handle: Handle<Arc<Panorama>>) -> Handle<Panorama> {
+    Handle::new(handle.index(), handle.generation())
 }
 
 /// What a broken handle holds in the store: one black texel, never drawn

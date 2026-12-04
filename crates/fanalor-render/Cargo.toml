@@ -20,6 +20,7 @@ serde.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true
+ron.workspace = true
 
 # WebGL2 beside WebGPU in a web build: wgpu picks WebGPU where the browser has
 # it and falls back to WebGL2 where it does not (`GpuContext::new_async`).

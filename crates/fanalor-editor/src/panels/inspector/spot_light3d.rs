@@ -1,14 +1,18 @@
 //! A 3D spot light: a point light's fields and its cone.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
-use fanalor_scene::SpotLight3D;
+use fanalor_scene::{LightUnits, Photometric, SpotLight3D};
 
 use super::active;
 use super::point_light3d::{problem, shared};
 
 /// The light's colour, energy and range, its cone's inner and outer
 /// angles in degrees from the axis, and its layers.
-pub(super) fn show(ui: &mut Ui, light: &mut SpotLight3D) -> Option<&'static str> {
+pub(super) fn show(
+    ui: &mut Ui,
+    light: &mut SpotLight3D,
+    units: LightUnits,
+) -> Option<&'static str> {
     ui.label(RichText::new(SpotLight3D::NAME).strong())
         .on_hover_text(
         "lights the 3D world down the entity's −Z in a cone, whole within the inner angle, gone \
@@ -18,7 +22,12 @@ pub(super) fn show(ui: &mut Ui, light: &mut SpotLight3D) -> Option<&'static str>
     egui::Grid::new("spot_light3d")
         .num_columns(2)
         .show(ui, |ui| {
-            claim = shared(ui, &mut light.color, &mut light.energy, &mut light.range);
+            claim = shared(
+                ui,
+                (&mut light.color, &mut light.energy, &mut light.range),
+                units,
+                Photometric::SpotLumens,
+            );
             for (label, angle, hint) in [
                 (
                     "inner angle",

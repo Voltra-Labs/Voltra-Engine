@@ -169,6 +169,7 @@ pub(in crate::panels::inspector) fn show(
         mixed::marker(ui, multi, &[Camera2D::NAME]);
         claim = claim.or(camera::show(ui, camera));
     }
+    let units = editor.light_units.get(frame.textures.root());
     if let Some(camera) = gate(
         frame.world.get_mut::<fanalor_scene::Camera3D>(entity),
         multi,
@@ -176,7 +177,7 @@ pub(in crate::panels::inspector) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[fanalor_scene::Camera3D::NAME]);
-        claim = claim.or(camera3d::show(ui, camera));
+        claim = claim.or(camera3d::show(ui, camera, units));
     }
     let camera = if frame.world.get::<Camera2D>(entity).is_some() {
         Some(Camera2D::NAME)

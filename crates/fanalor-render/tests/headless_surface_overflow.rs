@@ -76,6 +76,7 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
                 },
                 ..PostSettings::NEUTRAL
             },
+            ..Look3D::NEUTRAL
         };
         let format = gpu.renderer.context().format();
         let target = RenderTarget::new(&gpu.device, "overflow", format, size, size, Filter::Linear);

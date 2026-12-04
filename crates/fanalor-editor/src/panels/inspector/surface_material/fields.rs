@@ -9,8 +9,9 @@ use fanalor_render::render3d::{AlphaMode, UvTransform};
 use super::super::path_field::{self, PathEdit};
 
 /// Every field of `standard`. Colours are linear, picked in sRGB; a
-/// texture is a path typed or dropped from the asset browser.
-pub(super) fn show(ui: &mut Ui, standard: &mut StandardFile) {
+/// texture is a path typed or dropped from the asset browser; the emissive
+/// strength is in the project's light `units` — nits in physical ones.
+pub(super) fn show(ui: &mut Ui, standard: &mut StandardFile, units: fanalor_scene::LightUnits) {
     egui::Grid::new("surface_material")
         .num_columns(2)
         .show(ui, |ui| {
@@ -65,12 +66,23 @@ pub(super) fn show(ui: &mut Ui, standard: &mut StandardFile) {
             ui.label("colour");
             crate::panels::colour_edit::rgb(ui, &mut standard.emissive);
             ui.end_row();
-            ui.label("strength")
-                .on_hover_text("in the light units' energy");
-            ui.add(
-                DragValue::new(&mut standard.emissive_strength)
-                    .speed(0.01)
-                    .range(0.0..=f32::MAX),
+            ui.label(match units {
+                fanalor_scene::LightUnits::Simple => "strength",
+                fanalor_scene::LightUnits::Physical => "luminance",
+            })
+            .on_hover_text(match units {
+                fanalor_scene::LightUnits::Simple => "in the light units' energy",
+                fanalor_scene::LightUnits::Physical => {
+                    "nits of a white emissive colour (stored as nits over K = 1.2·2¹⁵)"
+                }
+            });
+            // Written when the gesture ends, as every field here is.
+            let _ = super::super::light_energy::field(
+                ui,
+                &mut standard.emissive_strength,
+                units,
+                fanalor_scene::Photometric::Nits,
+                "Set emissive",
             );
             ui.end_row();
             texture(

@@ -1,0 +1,10 @@
+// An automatically exposed camera under physical light units:
+// exposure/scenes/exposure.ron. A web-test fixture, built only by
+// crates/fanalor-player/web/test/exposure3d.mjs — not a sample.
+(
+    version: 1,
+    name: "Fanalor Exposure 3D",
+    scene: "scenes/exposure.ron",
+    window: (width: 960, height: 540),
+    assets: "exposure",
+)

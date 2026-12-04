@@ -13,7 +13,10 @@
 // light. Must match `bloom::BloomUniform`.
 
 struct Bloom {
-    // threshold, knee (threshold × softness), upsample radius, unused
+    // threshold, knee (threshold × softness), upsample radius, and what
+    // the first two are multiplied by to be in stored light: a fixed
+    // exposure's 1 / scale (exactly 1 at EV100 15), 0 to read the adapted
+    // one's
     params: vec4<f32>,
 }
 
@@ -23,6 +26,10 @@ var source: texture_2d<f32>;
 var source_sampler: sampler;
 @group(0) @binding(2)
 var<uniform> bloom: Bloom;
+// A 3D camera's adapted exposure, 1 × 1: EV100 as a coarse eighth (red)
+// plus the rest (green), alpha 1 once written. A placeholder otherwise.
+@group(0) @binding(3)
+var exposure_map: texture_2d<f32>;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -75,12 +82,28 @@ fn downsample13(uv: vec2<f32>) -> vec3<f32> {
 
 // Brightness past the threshold, eased in over the knee (Karis's quadratic
 // soft threshold), scaling the colour so its hue survives.
+// The threshold and knee are in light as exposed; this takes them to
+// stored light: a fixed exposure's 1 / scale from the CPU, or an adapted
+// EV100's 2^(EV100 − 15), held in −20..40 as `Exposure3D::scale` holds
+// it (1 until the eye's texel is written).
+fn exposed_by() -> f32 {
+    let adapted = textureLoad(exposure_map, vec2<i32>(0, 0), 0);
+    let ev = adapted.r + adapted.g;
+    let ok = (bitcast<u32>(ev) & 0x7f800000u) != 0x7f800000u;
+    let by_adapted = select(1.0, exp2(clamp(ev, -20.0, 40.0) - 15.0), adapted.a > 0.5 && ok);
+    return select(bloom.params.w, by_adapted, bloom.params.w == 0.0);
+}
+
 fn threshold(c: vec3<f32>) -> vec3<f32> {
     let brightness = max(c.r, max(c.g, c.b));
-    let knee = bloom.params.y;
-    var soft = clamp(brightness - bloom.params.x + knee, 0.0, 2.0 * knee);
-    soft = soft * soft / (4.0 * knee + 1e-5);
-    let contribution = max(soft, brightness - bloom.params.x) / max(brightness, 1e-5);
+    let by = exposed_by();
+    let edge = bloom.params.x * by;
+    let knee = bloom.params.y * by;
+    // The epsilons move with the exposure, so a dark exposure's small knee
+    // is not swamped; at a scale of 1 they are what they always were.
+    var soft = clamp(brightness - edge + knee, 0.0, 2.0 * knee);
+    soft = soft * soft / (4.0 * knee + 1e-5 * by);
+    let contribution = max(soft, brightness - edge) / max(brightness, 1e-5 * by);
     return c * max(contribution, 0.0);
 }
 

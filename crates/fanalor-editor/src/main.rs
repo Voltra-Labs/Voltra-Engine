@@ -15,6 +15,7 @@ mod grab;
 mod icons;
 mod instance;
 mod joints;
+mod light_units;
 mod marquee;
 mod multi_edit;
 mod netplay;

@@ -11,6 +11,11 @@ break the API.
 stages land, for the 0.5 entry.
 
 ### Breaking
+- **3D exposure API** (stage 142): `Camera3D::look` takes the project's
+  `LightUnits`; `Look3D` gains `exposure` and `eye` (a struct literal
+  needs `..Look3D::NEUTRAL`); `PostPass::record_as` and `BloomPass::add`
+  take an `Exposed` (`Exposed::SIMPLE` for what they did). No scene or
+  file format changes.
 - **Paired names** (stage 132): `Transform`, the scene's `Camera`,
   `Sprite`, `RigidBody`, `Collider` and `WorldTransforms` are
   `Transform2D`, `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D` and
@@ -99,6 +104,44 @@ stages land, for the 0.5 entry.
   carries `RECEIVES_SHADOWS` above the directional bits.
   `Gathered3D` gains `shadow`, `unshadowed` and `shadow_problems`, and
   `DrawList3D` the casters.
+- **Image-based light from an HDR sky** (stage 141): `Environment3D`'s
+  `background` gains `Panorama(path: Path(...))`, an equirectangular Radiance
+  `.hdr` drawn as the sky, and its `ambient` is an `Ambient3D` —
+  `Color((r, g, b))`, written as the bare tuple every older file has, or
+  `FromSky`, which lights by the background: a panorama's or gradient's
+  irradiance (nine SH coefficients) and reflections (a GGX-prefiltered
+  cube and a split-sum table), so metals reflect the sky. Read with the
+  first frame that names it and on hot reload; missing or unreadable, the
+  daylight gradient stands in, said once. `Environment3D` and
+  `Background3D` are no longer `Copy`; `Environment3D::ambient_light`
+  answers an `Option`. `default.render.ron` gains `radiance_size`
+  (256 natively, 128 on WebGL2 when left out). In `fanalor-render`,
+  `Lighting3D` gains `sky_light` and `Sky3D::Panorama`, `Scene3D`
+  `environment` (`Renderer::environment_map` makes one); group 0 gains
+  the cube, the BRDF table and their sampler, the light block the SH
+  (6 784 bytes). `fanalor-assets` gains `Panoramas`; `Gathered3D` gains
+  `sky_ambient`. The workspace `image` gains `hdr`.
+
+- **Physical light units and exposure** (stage 142): `default.render.ron`
+  gains `light_units: Simple | Physical` (Simple by default). It changes
+  only how lights are shown and typed — a light, environment or material
+  still stores `energy`, the photometric value over K = 1.2 · 2¹⁵ — so no
+  scene is migrated and switching changes no pixel. Under Physical the
+  inspector shows lux, lumens and candela, nits, and reads
+  `Camera3D::exposure`: `Manual { ev100 }` (15 by default, unwritten) or
+  `Auto { min_ev100, max_ev100, compensation, speed_up, speed_down }`,
+  metered and adapted on the GPU — black left out of the meter, bloom's
+  threshold following the exposure, EV100 held in −20..40, a field left
+  out of an `Auto` read as its default. Project Settings ▸ Render has the
+  switch; the game view shows the EV100; the MCP's `scene_read` answers
+  `light_units` and each light's `photometric` value. In `fanalor-render`,
+  `Look3D` gains `exposure` and `eye`, `PostPass::record_as` an
+  `Exposed`, and the renderer `set_exposure_seconds`, `reset_exposure`,
+  `exposure_readout`, `read_exposure_now` and `auto_exposure_falls_back`;
+  `Camera3D::look` takes the project's `LightUnits`; core exports
+  `read_render_settings`. Simple units draw every shipped 3D scene byte
+  for byte as 141 did. `scenes/lights3d.ron` and `shadows3d.ron` are
+  rewritten as `cargo xtask migrate` writes them (numbers only).
 - **`fanalor-physics` is `fanalor-physics2d`** (stage 148): the crate, its
   path and `fanalor_physics::` are renamed, and its dimensioned types end
   in `2D` — `PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`,

@@ -42,8 +42,10 @@ impl Sky3D {
 pub struct SkyLight3D {
     /// The sky's diffuse light at energy 1.
     pub irradiance: SkyIrradiance,
-    /// What its light is multiplied by: the panorama's energy times the
-    /// environment's ambient energy.
+    /// What its light is multiplied by: the environment's
+    /// `ambient_energy`, as `ambient: FromSky` lights by it (core passes
+    /// `Environment3D::sky_ambient()`). The background is drawn at the
+    /// file's radiance; a sky has no energy of its own yet.
     pub energy: f32,
 }
 

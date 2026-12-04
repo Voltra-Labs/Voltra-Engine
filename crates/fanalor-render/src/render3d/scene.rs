@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use super::exposure::Exposure3D;
 use super::instance::Instance3D;
 use super::lighting::Lighting3D;
 use super::mesh::Mesh3D;
@@ -66,6 +67,19 @@ pub struct Look3D {
     pub tonemap: Tonemap,
     /// Exposure, bloom and the grade, as a 2D camera's.
     pub post: PostSettings,
+    /// The exposure the light is scaled by before the curve: EV100 15
+    /// (the light as stored) unless the project's light units are
+    /// physical.
+    pub exposure: Exposure3D,
+    /// Which eye an automatic exposure adapts: a camera's entity bits.
+    /// Each eye keeps its own adaptation; one that did not draw the frame
+    /// before starts over — a cut. [`NEUTRAL`](Self::NEUTRAL)'s is 0, one
+    /// eye shared by every shot that leaves it: two cameras drawn with it
+    /// in a frame are exposed alike, by the first. The engine gives each
+    /// camera its own. Adapting needs
+    /// [`Renderer::begin_frame`](crate::Renderer::begin_frame) each frame:
+    /// without it every shot starts over at what it meters.
+    pub eye: u64,
 }
 
 impl Look3D {
@@ -73,6 +87,8 @@ impl Look3D {
     pub const NEUTRAL: Self = Self {
         tonemap: Tonemap::None,
         post: PostSettings::NEUTRAL,
+        exposure: Exposure3D::SIMPLE,
+        eye: 0,
     };
 }
 
@@ -82,6 +98,8 @@ impl Default for Look3D {
         Self {
             tonemap: Tonemap::default(),
             post: PostSettings::NEUTRAL,
+            exposure: Exposure3D::SIMPLE,
+            eye: 0,
         }
     }
 }

@@ -1,0 +1,6 @@
+// Physical light units, so a camera's exposure is read
+// (crates/fanalor-player/web/test/exposure3d.mjs).
+(
+    version: 1,
+    light_units: Physical,
+)

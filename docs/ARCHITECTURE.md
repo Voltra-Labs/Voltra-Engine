@@ -403,7 +403,8 @@ and 3D cameras draw one frame by priority*: a `Camera2D` has no `clear`
 yet, so a 2D camera over a 3D one is always an overlay; a glow over an
 overlay's transparent pixels is left out; and two cameras of different
 dimensions into one render texture replace rather than overlay each
-other. Exposure is `post.exposure` until stage 142.
+other. Exposure is `Camera3D::exposure` since stage 142, `post.exposure` a
+multiplier on top.
 
 ```
 texture shots (CameraTarget), a producer before every shot that samples it
@@ -562,7 +563,12 @@ ambient energy and the fog — see *A view's lights are one array; each
 instance is lit by the eight that matter most to it*. **Built (stage
 140)**: one directional light's shadows, cascaded — see *One sun a view
 casts shadows, through cascades fitted to spheres and snapped to
-texels*. The rest is the plan.
+texels*. **Built (stage 141)**: the HDR panorama sky and image-based
+light — see *A sky lights by nine harmonics and a cube prefiltered per
+roughness, made when its panorama loads*. **Built (stage 142)**: the
+light units and the exposure, as below — see *Light is authored in simple
+or physical units, and a 3D camera is exposed by EV100, fixed or adapted
+on the GPU*, which also decides a sky's units. The rest is the plan.
 
 - **`DirectionalLight3D`, `PointLight3D`, `SpotLight3D`**: colour,
   `energy`, range, a spot's inner and outer cone angles, layers.
@@ -10529,7 +10535,7 @@ pass*, and replaces stage 135's lone-3D-camera rule.
   as they are — premultiplied for the composite, **straight for a render
   texture** (`render_3d_texture`, `PictureAlpha::Straight`), which sprites
   and HUD images blend by its alpha: a 3D camera cleared to a colour at
-  alpha 0.5 is blended once, not darkened twice. Order: (scene + glow) × `post.exposure` → curve → tint →
+  alpha 0.5 is blended once, not darkened twice. Order: (scene + glow) × `post.exposure` (× the EV100 exposure since 142) → curve → tint →
   contrast, saturation, vignette. **The colour is unpremultiplied around
   the curve** and the alpha passes through: an overlay's background is
   transparent black and an MSAA edge resolves to colour × coverage, and a
@@ -10671,8 +10677,8 @@ pass*, and replaces stage 135's lone-3D-camera rule.
   cameras of different dimensions into one render texture (the later
   replaces the earlier); a glow over an overlay's transparent pixels; a 3D
   surface showing a render texture (137 leaves such a slot empty, warned
-  once: the frame order does not read surface images yet); exposure modes
-  (142); ~~alpha to coverage~~ (built in 137); the sRGB fallback is pinned by `Hdr3D::choose`'s
+  once: the frame order does not read surface images yet); ~~exposure modes~~
+  (built in 142); ~~alpha to coverage~~ (built in 137); the sRGB fallback is pinned by `Hdr3D::choose`'s
   unit test only — headless Chromium's SwiftShader has float targets.
 
 ### A mesh draws through a standard surface material, lit by one sun and an ambient (stage 137)
@@ -10944,9 +10950,9 @@ loads, a handle that never fails, a bank of pipelines by what varies.
   the candidates. What is left is the bigger candidate (the material, its
   class and sides) and a material lookup per instance.
 - **Not yet**: ~~point and spot lights,
-  several directional lights, light layers~~ (built in 139); ~~shadows~~ (built in 140); an HDR
+  several directional lights, light layers~~ (built in 139); ~~shadows~~ (built in 140); ~~an HDR
   sky that lights — metals reflect only the ambient's constant sky, so they
-  are dark (141); physical units and exposure (142); mipmaps, anisotropic
+  are dark~~ (built in 141); ~~physical units and exposure~~ (built in 142); mipmaps, anisotropic
   filtering and a per-material sampler — surfaces always sample linearly
   and repeat, whatever the project's texture filter; a second texture
   coordinate set per slot (glTF's `texCoord`); a 3D surface showing a
@@ -11350,8 +11356,8 @@ storage buffers for a clustered grid; one path on every backend.
   point and spot together; the array's layout is the one a clustered
   lookup would index, so Forward+ for WebGPU/native can come later beside
   it when a measured scene needs more than 8 lights on one mesh.
-- **Not yet**: clustered forward; ~~shadows~~ (built in 140); a panorama sky and
-  image-based light (141); physical units and exposure (142); a light's
+- **Not yet**: clustered forward; ~~shadows~~ (built in 140); ~~a panorama sky and
+  image-based light~~ (built in 141); ~~physical units and exposure~~ (built in 142); a light's
   gizmo (its range, its cone) in the 3D view (147); volumetric fog; light
   cookies; area lights.
 
@@ -11526,6 +11532,352 @@ shadow map has no 2D twin — and changes no 2D type.
   options screen exposes no render setting yet — MSAA neither — and
   needs a channel from a tick to the renderer: 140b); a second sun's
   shadows.
+
+### A sky lights by nine harmonics and a cube prefiltered per roughness, made when its panorama loads (stage 141)
+
+An equirectangular Radiance `.hdr` drawn as the sky and, with the ambient
+taken from it, lighting the scene: the diffuse from its irradiance, the
+specular from its reflection blurred per roughness — image-based light,
+Filament's split sum, made when a panorama is first drawn, on hot reload
+and when the cube size changes — and for a gradient that lights whenever
+its colours change, so one animated every frame re-filters every frame.
+
+- **The components** (`fanalor-scene`): `Background3D::Panorama { path }`
+  (an `AssetPath`, so `Background3D` and `Environment3D` are no longer
+  `Copy`) and `Environment3D::ambient: Ambient3D` — `Color([f32; 3])` or
+  `FromSky`, Godot's `ambient_light_source` Color and Sky. The colour is
+  written as the bare tuple every stage-137 to 140 file has: a private
+  `#[serde(untagged)]` mirror (`(r, g, b)` or the word `FromSky`) that
+  `Ambient3D` converts through, so old files load unchanged and the
+  defaults stay unwritten (ron 0.12 reads a bare identifier inside an
+  untagged enum as its unit variant — checked against the vendored
+  source and pinned by `environment3d/tests.rs`). `ambient_light()`
+  answers the uniform colour — for `FromSky` a `Color` background's
+  colour — or `None`; `sky_ambient()` the energy the frame lights the sky
+  by. `lighting3d::gather` carries both, the panorama's path in
+  `Gathered3D::background` and the energy in `sky_ambient`; the frame
+  does the rest, since only it has the device and the files.
+- **The asset** (`fanalor-assets`): `Panoramas`, keyed by path under
+  stable handles through the asset funnel (native root or web pack),
+  infallible as `Textures` is — a file that will not load gets a handle
+  holding the reason, said once when first asked for; one over 8192 ×
+  4096 refused from its header; one past the device's
+  `max_texture_dimension_2d` (2048 on WebGL2) halved as it loads; a
+  reload swaps the pixels behind the handle and bumps its revision, and
+  a reload that fails keeps the pixels there were. Decoded straight into
+  the texels (`read_image` into `bytemuck::cast_slice_mut`), so the file's
+  bytes and the pixels are not held twice; a web build refuses past
+  `WEB_MAX_SIDE` (4096, twice WebGL2's limit) from the header, the page's
+  memory being the ceiling. Held as `Arc<Panorama>` and let go after
+  `UNNAMED_FRAMES_KEPT` (60) ticks without a `load` — a broken path keeps
+  only its reason, so it is said once; the next `load` reads the file
+  again under a new handle.
+- **The render half** (`render3d/sky_light/`, `renderer/sky3d.rs`):
+  `EnvironmentMap3D` is the panorama uploaded with its mips
+  (`Rgba16Float`, filterable everywhere), its irradiance as nine SH
+  coefficients projected on the CPU from the upload's own mip chain, at
+  its first level 128 wide or less — one chain for both (on the web on
+  the main thread), and its specular cube — `radiance_size`², mips down
+  to 8² (`cube_mips`), each level's roughness `mip_roughness` — drawn by
+  fragment passes, 128 GGX importance samples a texel with
+  PDF-chosen source mips, from the panorama (a separate source texture)
+  into the cube (a separate target): WebGL2 has no compute and GL cannot
+  sample what it draws into. `Rgba16Float` where it can be drawn into,
+  else 8 bits, clipped at 1 — said once. The split-sum BRDF table is
+  made on the CPU once per renderer (32², `Rg16Float`). Group 0 gains
+  the cube, the table and their sampler (12 of WebGL2's 16 textures with
+  a custom surface's), the light block the SH (6 784 bytes); the sky
+  pipeline a panorama group. A surface's specular is the cube at its
+  roughness's level times `F0·A + B`, its diffuse the SH times the
+  albedo, both with stage 137's `(1 − E)` energy compensation.
+- **The frame** (`fanalor-core`, `world3d/skies.rs`, `sky_key.rs`,
+  `from_sky.rs`): `Skies` makes the `Panoramas` store with the first 3D
+  frame that draws or lights by a panorama (rooted at the asset root, at
+  the device's limit; a shot whose camera clears to its own colour and
+  whose ambient is not `FromSky` loads nothing) and a map per key — a
+  panorama's path, or a gradient's colours' bits — made again when the
+  cube size asked for changes or the watch reloads the file. A
+  gradient's map is let go after 4 frames undrawn (a gradient dragged in
+  the inspector makes one a frame; the texture pass and the screen pass
+  of one frame both mark it). A panorama's is kept however long it goes
+  undrawn — cutting between cameras or scenes on different panoramas
+  filters none again — until the undrawn ones pass 256 MiB
+  (`PANORAMA_MAPS_BUDGET`, `EnvironmentMap3D::bytes`), least recently
+  drawn first; it outlives the store's pixels, which are read again only
+  to make it again. Maps made on 3 frames running are said once (an
+  animated gradient lit by `FromSky`). `Pass3D` keeps the frame group it
+  bound before by map id, so two shots a frame on two maps swap groups
+  instead of making one each. A panorama that will not load is drawn as
+  `Background3D::DAYLIGHT`, which lights in its place; the warning is the
+  store's, once. `ambient: FromSky` lights by the map's SH and cube for a
+  panorama, and for a gradient by a 64 × 32 panorama made from it (the
+  same work: `Panorama::from_gradient`); a `Color` background lights with
+  its colour (the gather's), `Clear` with the camera's clear colour. The
+  watch's change to a `.hdr` reaches `Skies::reload` (its map made again
+  next frame); `default.render.ron`'s change, the cube size.
+- **Settings**: `default.render.ron` gains `radiance_size:
+  Option<u32>`, a power of two from 32 to 2048 (Godot's choices),
+  checked as `shadow_resolution` is — by the engine and by Project
+  Settings before saving. Left out it is the renderer's: 256 natively
+  (Godot's default), 128 on a device short of WebGPU (WebGL2), a quarter
+  of the prefilter's work and memory; past the device's limit, cut to it
+  and said once. The shipped file leaves it out, so each backend gets
+  its own.
+- **Editor**: the environment's section picks the ambient — colour or
+  from the sky — and offers a panorama background, set once its path is:
+  typed, or a `.hdr` dropped from the asset browser (whose panorama tiles
+  drag their path), anything else refused with a warning.
+- **Tests**: render — `headless_sky3d.rs` (the BRDF table GPU = CPU and
+  its corners within 0.01, the cube's mirror level the panorama and its
+  roughest within 5 % of the irradiance, a chrome sphere's red/blue split
+  on the right sides, a rough metal's blur), `brdf_table/tests.rs`,
+  `irradiance.rs` (a white sky constant within 1 %), `panorama/tests.rs`
+  (a 4096-wide file on a 2048 limit halved, a too-large file refused
+  with the reason, an odd side's last texel folded in, a web build's
+  refusal past 4096), `renderer/sky3d.rs` (256 compliant, 128 downlevel,
+  a size past the limit cut and said once); assets —
+  `panoramas/tests.rs` (a panorama unnamed for 60 ticks let go and read
+  again, a broken one's reason kept); scene — `environment3d/tests.rs`
+  (`FromSky` and a panorama read back, written exactly; a stage-139
+  colour written as the bare tuple; a bad word refused as "expected (r,
+  g, b) or FromSky"), `lighting3d/tests/environment.rs` (the path and energy
+  carried, no uniform colour); core — `render_settings.rs`
+  (`radiance_size` read, refused off the powers of two from 32 to 2048),
+  `world3d/clear.rs`, `world3d/sky_key.rs`, `world3d/skies.rs` (maps
+  made on frames running said once), and
+  `fanalor-core/tests/sky3d.rs` through the shipped `scenes/sky3d.ron`:
+  the sky and the ground at five pixels within 8 of
+  255 of the panorama's texel along each ray; the chrome's top bluer
+  than red by 60 and its bottom redder than blue by 60, each within 24
+  of the panorama times its base colour along the mirrored ray; the
+  chalk toward three normals within 16 of its SH diffuse (measured
+  within 1); a red panorama written and reloaded turning the chalk, the
+  chrome and the sky red (red over green and blue by 80) the next
+  frame, the chalk within 16 of the new diffuse; a missing file said
+  once over four frames, the daylight gradient drawn within 2 and
+  lighting the chalk, and the file's arrival and reload mending it. Web: `sky3d.mjs` on WebGPU and WebGL2.
+- **What the engines do**: Godot 4 renders its `Sky` — a
+  `PanoramaSkyMaterial` among others — into a radiance cubemap of
+  `radiance_size` (32 to 2048, default 256) whose roughness layers it
+  filters by GGX importance sampling, again only when the sky changes
+  (`process_mode`), the ambient from the sky's roughest light; ambient
+  sources Background, Disabled, Color and Sky. Filament bakes offline:
+  `cmgen` prefilters the specular cube by GGX importance sampling into
+  its mips and projects the irradiance onto three bands of spherical
+  harmonics; the split-sum DFG table is computed once. Bevy's
+  `EnvironmentMapLight` takes a diffuse and a specular cubemap already
+  filtered offline (KTX2); its run-time filtering uses compute shaders,
+  which WebGL2 lacks. Ours is Filament's math — nine SH for the
+  diffuse, a GGX cube and the split-sum table for the specular — made at
+  load as Godot does rather than offline, because the engine has no
+  import step and a hot reload must swap the light, and by fragment
+  passes because WebGL2 has no compute.
+- **Not yet**: rotating a panorama (Godot's `sky_rotation`); a sky's
+  energy apart from the ambient's (the background draws at the file's
+  radiance; exposure is stage 142's); procedural, physical or
+  time-of-day skies; reflection probes — every mesh reflects the one
+  sky, indoors too; the prefilter's sample count as a setting (128);
+  the filtering on a worker in the browser; filtered maps cached on
+  disk; occlusion of the sky's light (no SSAO); an 8-bit cube on a
+  WebGL2 device without `EXT_color_buffer_float` clips reflections at 1;
+  an animated gradient sky re-filters each frame (said once; light it by
+  a colour ambient instead) — a cheaper path would project its SH alone
+  and skip the cube. No bench suite: the per-frame cost is that re-filter,
+  which only an animated gradient lit by `FromSky` pays.
+
+### Light is authored in simple or physical units, and a 3D camera is exposed by EV100, fixed or adapted on the GPU (stage 142)
+
+One stored number, two ways to read and type it, and a camera exposure
+that only the physical way reads — Filament's photometric model, Godot
+4's physical light units — so a project can switch at any time and no
+file, and at the default exposure no pixel, changes.
+
+- **The constant** (`render3d::PHOTOMETRIC_K`): **K = 1.2 · 2¹⁵ =
+  39 321.6**, what an EV100 15 exposure maps to 1 (Filament's `exposure =
+  1 / (1.2 · 2^EV100)`). Every stored `energy` is a photometric value over
+  K: a `DirectionalLight3D`'s lux, a `PointLight3D`'s or `SpotLight3D`'s
+  candela — lumens `4π` times that for a point, `π` times for a spot
+  whatever its cone (Filament's decoupled spot) — and nits for an
+  emissive surface and for a colour ambient (`fanalor_scene::Photometric`,
+  `from_energy` / `to_energy` / `describe`, in `f64` so a value shown and
+  typed back stores the same bits). 100 000 lux is an energy of 2.543.
+- **The project's switch** (`default.render.ron`'s `light_units: Simple |
+  Physical`, `fanalor_scene::LightUnits`, read into core's
+  `RenderSettings`; no version bump, the field defaults). **It is never
+  what is stored**: Simple shows `energy` as it is (Godot's unitless
+  default) and exposes every camera at EV100 15; Physical shows lux,
+  lumens and candela, nits, and reads each camera's exposure. So the
+  shipped scenes are not migrated and nothing is breaking: they hold
+  `energy` and keep it.
+- **The sky's units.** A sky has no energy of its own yet (141 left
+  `SkyLight3D::energy` as the environment's ambient energy, and the
+  background draws at the file's radiance). Decided: **a sky's texel, or a
+  background colour, is a luminance over K** — a panorama's 1.0 is
+  39 322 nits, drawn under EV100 15 as 1.0, as before — so a background
+  needs no conversion and is exposed like everything else. A **colour
+  ambient's** `ambient_energy` is shown in Physical as the nits of a
+  uniform white sky lighting that much; **`FromSky`'s** stays a unitless
+  multiplier (shown "×"), since the sky's own luminance is in its file. A
+  sky luminance of its own (Godot's `background_intensity` in nits,
+  Unreal's sky light intensity) is **Not yet**.
+- **`Camera3D::exposure: Exposure3D`** (`render3d::Exposure3D`, serde,
+  unwritten at its default): `Manual { ev100 }`, default 15, or `Auto {
+  min_ev100, max_ev100, compensation, speed_up, speed_down }` (defaults
+  `Exposure3D::AUTO`: −2 to 18, 0, 3 and 1 EV a second — Bevy's speeds,
+  faster out of the dark; a field left out of an `Auto` reads as its
+  default). The light is multiplied by `2^(15 − EV100)`
+  (`Exposure3D::scale`) before the curve, after bloom is added, with
+  `post.exposure` still a linear multiplier on top. **EV100 is held in
+  −20..40** (`Exposure3D::held`; the inspector's fields are ranged, and
+  an exposure outside is a `problem()`), so no scale, bloom threshold or
+  knee overflows. **A fixed exposure's scale is made on the CPU** and
+  handed to the post pass: `exp2` of an integer is exact, so EV100 15 is
+  bit for bit 1.0 and simple units multiply every pixel by one — the
+  shader works the scale out only for an adapted EV100. `Camera3D::look(units)`
+  answers `Exposure3D::SIMPLE` under simple units whatever the camera
+  says; `Look3D` carries the exposure and the **eye**, the camera's
+  entity bits (index and generation), which keys its adaptation.
+- **Auto exposure on the GPU, no readback** (`render3d/exposure/`,
+  `exposure3d.wgsl`, `renderer/exposure3d.rs`): after the 3D pass, a
+  fragment pass meters the resolved picture into a 256² `Rgba16Float`
+  level — each texel four bilinear taps of its share, `(w · log₂ L, w,
+  dark w)` with `w` the centre weight (4 × at the centre to 1 × at the
+  corners) times alpha, so an overlay's transparent background meters
+  nothing, and `L` unpremultiplied (luminance / alpha) so its soft edge
+  meters as the light it is, not darker. **A tap darker than the darkest
+  scene the camera adapts to** — `log₂ L < min_ev100 − log₂(K · 100 /
+  12.5) + compensation` (`AutoSettings::dark_log`), and black always —
+  **weighs nothing in the average** and counts in the dark weight
+  instead: forty per cent of black clear would otherwise aim about six EV
+  too bright. A frame of nothing but dark aims at `min_ev100`. Then
+  `fs_reduce` takes it by fours to 64², 16², 4², 1² (four bilinear
+  taps on 2 × 2 corners average 4 × 4 texels). `fs_adapt` reads that 1 × 1
+  and the eye's last exposure, aims at `log₂ L̄ + log₂(K · 100 / 12.5) −
+  compensation` (Lagarde's `EV100 = log₂(L · S / K)`) within the range,
+  and walks at most `speed_up` or `speed_down` EV a second of the frame
+  (`Renderer::set_exposure_seconds`, the app's frame delta) into the other
+  of two 1 × 1 targets (`AdaptedExposure3D`, ping-pong: GL cannot sample
+  what it draws into). The tone curve's pass `textureLoad`s the latest at
+  a new binding 4 — a black placeholder for a fixed exposure and for 2D.
+  **EV100 is stored split**, a coarse eighth in red and the rest in green:
+  one half float keeps 1/128 EV at EV 15, and a slow adaptation's
+  per-frame step (0.3 EV/s at 60 Hz is 0.005) would round to nothing; the
+  split keeps a thousandth. `AutoSettings::adapt` is the shader's walk on
+  the CPU, number for number.
+- **NaN and resets.** A tap whose luminance or alpha is not finite (tested
+  by its bits — a compiler may fold `v != v`) weighs nothing; a frame that
+  meters nothing keeps the last exposure; a last exposure that is not
+  finite, unwritten (alpha 0) or reset jumps to the target; neither, 15
+  within the range. **A cut** — an eye that did not adapt the frame
+  before (a camera switched to, or back to) — starts over at what it
+  meters; **a scene change** (`sweep_roots`, so a replace and a change
+  over frames) calls `Renderer::reset_exposure`. An eye unused for two
+  frames is let go. One eye drawn twice a frame (a texture shot and a
+  screen shot) adapts once. Auto exposure on a device with no float 3D
+  target (8 bits, light clipped at 1) is exposed at 15 within its range,
+  said once.
+- **Bloom's threshold** is in exposed light, fixed or adapted: the bloom
+  uniform's `w` is a fixed exposure's `1 / scale` (exactly 1 at EV100 15),
+  or 0 to make the prefilter `textureLoad` the eye's 1 × 1 and multiply
+  threshold and knee by `2^(EV100 − 15)` there (bloom binding 3, a
+  placeholder for 2D). The knee's and the brightness's epsilons move with
+  it, so a dark exposure's small knee is not swamped; at a scale of 1
+  they are what they were. A scene at EV100 17 blooms where it did at 15,
+  and an adapted bright scene does not bloom from its stored light.
+- **Eyes.** `Look3D::eye` defaults to 0 in `Look3D::NEUTRAL`, one eye
+  shared by every shot that leaves it — the engine gives each camera its
+  own (`eye_of`: index and generation). Adapting needs
+  `Renderer::begin_frame` each frame: a renderer never told meters each
+  shot afresh.
+- **Editor**: Project Settings ▸ Render has a **light units** switch over
+  the file's text — it rewrites the field's value, found at a field
+  position of the settings struct with comments and strings skipped, or
+  adds the field before that struct's own closing parenthesis, comments
+  kept (`light_units::with_light_units`) — and saves at once, the one
+  file it writes (`light_units::switch`); the inspector's labels and conversions follow the
+  same frame (`ProjectLightUnits`, read again after any save of the file).
+  Physical: a sun's **illuminance** in lx; a point's or spot's **flux** in
+  lm and **intensity** in cd, either typed; a colour ambient's
+  **luminance** in nt; a surface material's emissive **luminance** in nt.
+  A field writes only when dragged or typed, and a value typed back as
+  shown stores the same bits (`light_energy::stored`). `Camera3D` gains
+  an **exposure** section — Manual with its EV100, Auto with its five
+  numbers — greyed under simple units with why. The **game view** shows
+  the game camera's exposure in its corner: a manual EV100 as set, an
+  automatic one read back without waiting (`AdaptedExposure3D::readout`,
+  a copy and `map_async` collected a frame or two later; the tone curve
+  never waits for it), "EV100 15.0 (8-bit fallback)" where an automatic
+  camera cannot adapt (`Renderer::auto_exposure_falls_back`), nothing once
+  the camera is gone. A spot's lumens read **flux (decoupled)**, with why.
+  The editor and the MCP tools read the units through core's
+  `read_render_settings`, the engine's own reader.
+- **MCP**: `scene_read` answers the project's `light_units` and, under
+  Physical, each entity's `photometric` values by component (`"100000
+  lx"`, `"800 lm (63.662 cd)"`, a colour ambient's nits). The glTF
+  importer (143) converts `KHR_lights_punctual` through K.
+- **What the engines do**: **Godot 4** has a project switch
+  (`use_physical_light_units`) that adds `light_intensity_lux` /
+  `_lumens` beside the unitless `light_energy` — two stored fields — and
+  `CameraAttributesPhysical` (aperture, shutter, ISO, auto exposure by
+  min/max sensitivity); its sky has `background_intensity` in nits.
+  **Unreal** stores one intensity with a unit per light (candela, lumens,
+  EV), exposure by EV100 with manual and eye-adaptation modes (a
+  histogram, compute), its sky light a multiplier. **Bevy** is physical
+  only: lux and lumens, `Exposure { ev100 }` (default 9.7, indoor) and
+  `AutoExposure` (a compute histogram, `speed_brighten` 3, `speed_darken`
+  1). Ours is Filament's constant behind Godot's switch, but **one stored
+  field** rather than Godot's two, so switching is free and scenes do not
+  diverge between modes; EV100 directly (Bevy's and Unreal's) rather than
+  Godot's aperture/shutter/ISO, which a game rarely needs and EV100
+  summarises; a mean of log luminance by fragment passes rather than a
+  histogram, because WebGL2 has no compute.
+- **Tests**: render — `exposure/tests.rs` (K at EV100 15, a sunlit grey card at
+  EV100 15.48, the walk at its speed and holding, NaN kept out,
+  problems), `exposure/adapted.rs` (the split keeps 10⁻³ EV),
+  `exposure/uniform.rs`, `post/uniform.rs` (the fixed scale bit for bit
+  1.0 at EV100 15, held at 40), a partial `Auto` read with its defaults,
+  the range held and said,
+  `tests/headless_exposure.rs` (EV100 16, 14, 17 at 0.25, 1, 0.125 of the
+  light ±1/255; dark to bright within 0.1 EV of 3 EV up after a second and
+  of the target after 2.5 s, still within 0.01 EV over two more seconds,
+  falling 2 EV in two; a reset and a new eye start at their metering
+  within 0.1; an eye drawn on frames 1–3, skipped on 4 and bright on 5
+  lands on the bright metering within 0.1, not one step on, then walks
+  1/30 EV a frame; a manual eye keeps no adaptation, and one turned manual
+  is let go; half a frame black metered as the lit half alone within 0.15
+  EV, an all-black frame at `min_ev100`; half a frame of NaN metered over
+  the finite half within 0.15 EV, an all-NaN frame keeping the exposure
+  within 0.01), `tests/headless_exposure_bloom.rs` (stored 1.0 past a
+  0.8 threshold glows at EV100 15, not at 17; adapted to 0.104 it does
+  not glow, with four EV of compensation it does — failing if the
+  prefilter ignores the adapted exposure), `bloom/settings.rs` (threshold
+  × exactly 1 at 15, ×4 at 17, finite at any EV); scene —
+  `light_units.rs` (100 000 lx = 2.543, lumens/candela 4π and π, round
+  trips to the bit), `camera3d.rs` (simple units expose at 15, the field
+  unwritten at its default); core — `render_settings.rs` (`light_units`
+  read, a bad word refused), `world3d/readout.rs`,
+  `tests/light_units.rs` (every shipped 3D scene byte-identical between
+  Simple and Physical, ±0/255; a camera at EV100 17 unchanged under
+  Simple, darker under Physical). Against the past: the seven shipped 3D
+  scenes were drawn headless at the 141 tip (ab3a5e32) and at 142, byte
+  for byte identical — a one-off check, as frames differ between GPUs;
+  what keeps it so is the exact 1.0 above. Editor — `light_units.rs`
+  (the switch writes `default.render.ron` alone on a project of scenes, a
+  refused save changes nothing), `light_units/rewrite.rs` (only the field,
+  never the word in a comment, a block comment or a nested value),
+  `light_energy.rs`, `camera3d_exposure.rs`; MCP — `photometric.rs`.
+- **Not yet**: a sky's luminance of its own (above); a meter that sees
+  every pixel — each 256² texel takes four bilinear taps, 16 source
+  pixels, so a 1080p picture is metered from about half its pixels and a
+  lone bright pixel can be missed (a mip chain of the picture, or more
+  taps, would see them all); a histogram with percentile clipping
+  (Unreal's, Bevy's: compute); a metering mask or spot metering; exposure
+  by aperture, shutter and ISO, and depth of field or motion blur from
+  them; a game forcing a cut on a teleport (a new eye, or a scene change,
+  is the only reset); `editor_read`'s answer in physical units (the
+  bridge answers it; `scene_read` does); light units in the options
+  screen (a project setting, not a player's); auto exposure on the web's
+  8-bit fallback.
 
 ### 3D bodies step through parry's manifolds and our TGS Soft (stage 148)
 
@@ -12541,6 +12893,9 @@ Verified against the crate source, not from memory:
 | Shadow sampling | `SamplerDescriptor::compare: Option<CompareFunction>` makes a comparison sampler; `DepthBiasState { constant: i32, slope_scale: f32, clamp: f32 }` |
 | Shadow array bindings (stage 140) | `BindingType::Texture { sample_type: TextureSampleType::Depth, view_dimension: D2Array, .. }` and `BindingType::Sampler(SamplerBindingType::Comparison)` are WGSL's `texture_depth_2d_array` and `sampler_comparison`; a comparison sampler may filter linearly (four comparisons blended: hardware 2 × 2 PCF) |
 | One-layer arrays on GL | The GLES backend makes a `D2` texture of one layer a `TEXTURE_2D` (`wgpu-hal/src/gles/mod.rs`, `get_info_from_desc`), which cannot be viewed as `D2Array`: give an array at least two layers |
+| Cubes on GL (stage 141) | Any square, single-sample `D2` texture of 6 layers is made a `TEXTURE_CUBE_MAP` — whatever its views (`wgpu-hal/src/gles/mod.rs`, `get_info_from_desc`, through `TextureDescriptor::is_cube_compatible` in `wgpu-hal/src/lib.rs`: layers a multiple of 6, width = height); 12 layers would be a `TEXTURE_CUBE_MAP_ARRAY`. The sky cube is one, so it can be viewed as `Cube` on WebGL2 |
+| A cube face as a GL colour attachment (stage 141) | A `D2` view of one layer and one mip of that cube attaches with `framebuffer_texture_2d` to the face `TEXTURE_CUBE_MAP_POSITIVE_X + layer` (`wgpu-hal/src/gles/queue.rs`, `set_attachment` and `get_2d_target`; `TEXTURE_CUBE_MAP` is not a layered target, `gles/conv.rs` `is_layered_target`); it asserts one mip. This is how the prefilter draws each face and level |
+| Half floats on WebGL2 (stage 141) | `Rg16Float` and `Rgba16Float` are always filterable (`gles/adapter.rs`, `filterable` in their format features); drawing into them needs `PrivateCapabilities::COLOR_BUFFER_HALF_FLOAT`, which on WebGL2 only `EXT_color_buffer_float` sets — the half-float names checked carry the native `GL_` prefix (`gles/adapter.rs`, `color_buffer_half_float`). So the BRDF table and the panorama are uploaded, never drawn; the cube falls back to `Rgba8Unorm` without the extension |
 | A layer as an attachment | `create_view(&TextureViewDescriptor { dimension: Some(D2), base_array_layer: n, array_layer_count: Some(1), .. })` of an array is a depth attachment; `color_attachments: &[]` and `fragment: None` make a depth-only pass and pipeline — GLES links an empty fragment shader for it (`wgpu-hal/src/gles/device.rs`) |
 | Shadow lookups in GLSL ES 300 | `textureSampleCompareLevel` on a depth array becomes `textureGrad(sampler2DArrayShadow, …, vec2(0), vec2(0))` (naga `back/glsl/writer.rs`: GLSL ES has no `textureLod` for it); an `offset` or a bias would need `GL_EXT_texture_shadow_lod`. Level 0 takes no derivative, so it may follow a branch |
 | Depth readback | `copy_texture_to_buffer` with `aspect: TextureAspect::DepthOnly` and the layer in `origin.z` copies `Depth32Float` as 4 bytes a texel; the texture needs `COPY_SRC` |
@@ -12563,6 +12918,8 @@ Verified against the crate source, not from memory:
 | Uncaptured errors | Without `Device::on_uncaptured_error(Arc<dyn Fn(Error) + Send + Sync>)` an uncaptured error panics (`default_error_handler`); a lost device is not one — `set_device_lost_callback` hears it |
 | Unset overrides | A WGSL `override` without a default and without a value in `PipelineCompilationOptions::constants` fails `create_render_pipeline` (a panic through the default handler); `naga::Module::overrides` lists them |
 | GLSL ES 300 | `naga::back::glsl::Writer::new(out, &module, &info, &Options { version: Version::Embedded { version: 300, is_webgl: true }, writer_flags, binding_map, .. }, &PipelineOptions { shader_stage, entry_point, multiview: None }, BoundsCheckPolicies::default())` then `write()` — what wgpu's GL backend runs (`wgpu-hal/src/gles/device.rs`); it refuses `textureNumLevels` (`Features(TEXTURE_LEVELS)`) and `pack4x8unorm`. `glsl-out` is a naga feature wgpu turns on only with its GL backend |
+| A readback that does not wait (stage 142) | `buffer.map_async(MapMode::Read, .., callback)` then, each later frame, `device.poll(PollType::Poll)` — non-blocking; the callback runs inside a poll on wgpu-core and from the event loop on WebGPU — and `buffer.get_mapped_range(..)`, a `Result<BufferView, MapRangeError>`, dropped before `unmap()`. A one-row `copy_texture_to_buffer` may leave `bytes_per_row` and `rows_per_image` `None` (8 bytes for one `Rgba16Float` texel) |
+| `textureLoad` on a filterable binding | A `texture_2d<f32>` bound as `TextureSampleType::Float { filterable: true }` may be read by `textureLoad(t, coords, level)` with no sampler: the 1 × 1 exposure targets are read so by the tone curve and the adaptation, in non-uniform control flow too (only `textureSample` needs uniformity) |
 
 When touching wgpu, read the vendored source under
 `~/.cargo/registry/src/index.crates.io-*/wgpu-30.0.0/src/api/` or query Context7
@@ -12702,6 +13059,12 @@ Both differ from most training data and from every tutorial written against
 | Decode | `from_bytes` ignores trailing bytes; `take_from_bytes` returns them — check they are empty for "one message is one value" |
 | Untrusted lengths | a sequence's `size_hint` is `None` when its claimed length exceeds the bytes left, so serde preallocates nothing for a lying length |
 | `Error` | `#[non_exhaustive]`, `Clone + Eq`; `DeserializeBadEncoding` is the generic "not well encoded" |
+
+### `image` 0.25 notes
+
+| Thing | 0.25.10 |
+| --- | --- |
+| `HdrDecoder::new` reads the header only (stage 141) | `with_strictness` reads the signature, the attribute lines and the dimensions line, then returns (`codecs/hdr/decoder.rs`): `dimensions()` is known before a pixel is decoded, so a too-large file is refused there. `read_image(self, buf: &mut [u8])` asserts `buf.len() == total_bytes()` and writes `Rgb32F` texels in native byte order (`bytemuck::cast_slice` of `[f32; 3]`), so it can write straight into a `Vec<[f32; 3]>` through `bytemuck::cast_slice_mut` |
 
 ### `ron` 0.12 notes
 

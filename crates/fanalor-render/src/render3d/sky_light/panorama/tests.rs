@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use glam::Vec3;
 
 use super::*;
@@ -72,13 +74,51 @@ fn a_4096_wide_file_on_a_2048_limit_is_downsampled_keeping_its_light() {
     assert!((mean - 2.0).abs() < 1e-4, "{mean}");
     // One within the limit is left alone.
     let small = Panorama::uniform([1.0; 3], 64, 32).expect("a panorama");
-    assert_eq!(small.clone().fit_within(2048), small);
+    assert!(matches!(small.fit_within(2048), Cow::Borrowed(kept) if *kept == small));
     // An odd size halves to a texture mip's: max(1, n / 2).
     let odd = Panorama::uniform([1.0; 3], 5, 1)
         .expect("a panorama")
         .halved();
     assert_eq!((odd.width(), odd.height()), (2, 1));
     assert_eq!(odd.texels(), &[[1.0; 3]; 2]);
+}
+
+#[test]
+fn an_odd_side_s_last_texel_is_folded_in_not_dropped() {
+    // 5 × 3: columns 0..2 and 2..5, rows 0..3 (one texel high, three).
+    let texels = (0..3)
+        .flat_map(|y| (0..5).map(move |x| [(x + 10 * y) as f32; 3]))
+        .collect();
+    let panorama = Panorama::new(5, 3, texels).expect("a panorama");
+    let halved = panorama.halved();
+    assert_eq!((halved.width(), halved.height()), (2, 1));
+    // Left: x 0..2 over rows 0..3 — mean of x 0.5, row 10.
+    assert_eq!(halved.texels()[0], [10.5; 3]);
+    // Right: x 2..5, the last column folded in — mean of x 3, row 10.
+    assert_eq!(halved.texels()[1], [13.0; 3]);
+    // One texel wide stays one, its column kept.
+    let thin = Panorama::new(1, 2, vec![[1.0; 3], [3.0; 3]]).expect("a panorama");
+    assert_eq!(thin.halved().texels(), &[[2.0; 3]]);
+}
+
+#[test]
+fn a_web_build_refuses_past_twice_webgl2_s_limit_with_the_reason() {
+    assert_eq!(Panorama::admit(4096, 2048, true), Ok(()));
+    assert_eq!(Panorama::admit(8192, 4096, false), Ok(()));
+    let e = Panorama::admit(8192, 4096, true).expect_err("too large for the web");
+    assert_eq!(
+        e,
+        PanoramaError::TooLargeForWeb {
+            width: 8192,
+            height: 4096
+        }
+    );
+    let said = e.to_string();
+    assert!(
+        said.contains("8192 × 4096") && said.contains("4096 a side") && said.contains("2048"),
+        "{said}"
+    );
+    assert_eq!(Panorama::admit(0, 8, true), Err(PanoramaError::Empty));
 }
 
 #[test]

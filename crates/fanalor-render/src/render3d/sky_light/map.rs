@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::half::to_f16;
-use super::irradiance::SkyIrradiance;
+use super::irradiance::{SkyIrradiance, PROJECTION_WIDTH};
 use super::layouts::{panorama_group, SkyLayouts};
 use super::panorama::Panorama;
 use super::prefilter::{cube_mips, Prefilter};
@@ -18,10 +18,13 @@ pub const PANORAMA_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Floa
 /// another is bound.
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-/// A sky that lights, ready to draw: made once per panorama loaded (and
-/// again on a hot reload), never per frame — the panorama uploaded with
-/// its mips, `SkyIrradiance::of` it, and its cube prefiltered on the GPU
-/// in the same submit.
+/// A sky that lights, ready to draw: made when a panorama is first drawn
+/// (and again on a hot reload or a new cube size), or when a gradient
+/// that lights changes — each frame, while one is animated — the
+/// panorama uploaded with its mips, its irradiance projected from the
+/// first of them [`PROJECTION_WIDTH`] wide or less (what
+/// `SkyIrradiance::of` answers), and its cube prefiltered on the GPU in
+/// the same submit.
 #[derive(Debug)]
 pub struct EnvironmentMap3D {
     id: u64,
@@ -46,15 +49,14 @@ impl EnvironmentMap3D {
         queue: &wgpu::Queue,
         layouts: &SkyLayouts,
         prefilter: &Prefilter,
-        panorama: Panorama,
+        panorama: &Panorama,
         size: u32,
     ) -> Self {
         let limit = device.limits().max_texture_dimension_2d;
         let original = (panorama.width(), panorama.height());
         let panorama = panorama.fit_within(limit);
         let downsampled = (original != (panorama.width(), panorama.height())).then_some(original);
-        let irradiance = SkyIrradiance::of(&panorama);
-        let (source, source_mips) = upload(device, queue, &panorama);
+        let (source, source_mips, irradiance) = upload(device, queue, &panorama);
         let source_view = source.create_view(&wgpu::TextureViewDescriptor::default());
 
         let size = size.clamp(1, limit.max(1));
@@ -164,12 +166,36 @@ impl EnvironmentMap3D {
     pub fn downsampled_from(&self) -> Option<(u32, u32)> {
         self.downsampled
     }
+
+    /// What it holds on the GPU, in bytes: the panorama and the cube, each
+    /// with its mips — what a cache of maps budgets by.
+    pub fn bytes(&self) -> u64 {
+        texture_bytes(&self.panorama) + texture_bytes(&self.cube)
+    }
+}
+
+/// `texture`'s texels over every mip and layer, in bytes.
+fn texture_bytes(texture: &wgpu::Texture) -> u64 {
+    let texel = u64::from(texture.format().block_copy_size(None).unwrap_or(8));
+    let layers = u64::from(texture.depth_or_array_layers());
+    (0..texture.mip_level_count())
+        .map(|mip| {
+            let width = u64::from((texture.width() >> mip).max(1));
+            let height = u64::from((texture.height() >> mip).max(1));
+            width * height * layers * texel
+        })
+        .sum()
 }
 
 /// `panorama` as an [`PANORAMA_FORMAT`] texture with every mip down to
-/// 1 × 1, each made on the CPU by [`Panorama::halved`]; and its level
-/// count.
-fn upload(device: &wgpu::Device, queue: &wgpu::Queue, panorama: &Panorama) -> (wgpu::Texture, u32) {
+/// 1 × 1, each made on the CPU by [`Panorama::halved`]; its level count;
+/// and its irradiance, projected from the first level no wider than
+/// [`PROJECTION_WIDTH`] — the chain is made once, for both.
+fn upload(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    panorama: &Panorama,
+) -> (wgpu::Texture, u32, SkyIrradiance) {
     let (width, height) = (panorama.width(), panorama.height());
     let mips = width.max(height).ilog2() + 1;
     let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -189,9 +215,13 @@ fn upload(device: &wgpu::Device, queue: &wgpu::Queue, panorama: &Panorama) -> (w
         view_formats: &[],
     });
     let mut level = std::borrow::Cow::Borrowed(panorama);
+    let mut irradiance = None;
     for mip in 0..mips {
         if mip > 0 {
             level = std::borrow::Cow::Owned(level.halved());
+        }
+        if irradiance.is_none() && level.width() <= PROJECTION_WIDTH {
+            irradiance = Some(SkyIrradiance::project(&level));
         }
         let halves: Vec<u16> = level
             .texels()
@@ -218,5 +248,8 @@ fn upload(device: &wgpu::Device, queue: &wgpu::Queue, panorama: &Panorama) -> (w
             },
         );
     }
-    (texture, mips)
+    // The last level is 1 wide, so the projection has been made; the
+    // fallback only spells that out.
+    let irradiance = irradiance.unwrap_or_else(|| SkyIrradiance::of(panorama));
+    (texture, mips, irradiance)
 }

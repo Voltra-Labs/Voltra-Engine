@@ -1,0 +1,9 @@
+// A matte white dielectric: chalk. scenes/sky3d.ron, lit by the sky alone.
+(
+    version: 1,
+    domain: Surface,
+    standard: (
+        base_color: (0.9, 0.9, 0.9, 1.0),
+        roughness: 1.0,
+    ),
+)

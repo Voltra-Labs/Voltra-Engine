@@ -4,7 +4,7 @@
 mod projection;
 
 use fanalor_ecs::{Entity, World};
-use fanalor_render::render3d::{Look3D, Tonemap, View3D};
+use fanalor_render::render3d::{Exposure3D, Look3D, Tonemap, View3D};
 
 use crate::camera::Viewport;
 
@@ -52,6 +52,12 @@ pub struct Camera3D {
     /// set.
     #[serde(default, skip_serializing_if = "crate::post::PostProcess::is_neutral")]
     pub post: crate::post::PostProcess,
+    /// How its light is exposed before the curve — read only when the
+    /// project's light units are physical; simple units expose every
+    /// camera at EV100 15. `Manual { ev100: 15 }`, the default, is not
+    /// written.
+    #[serde(default, skip_serializing_if = "Exposure3D::is_default")]
+    pub exposure: Exposure3D,
 }
 
 fn yes() -> bool {
@@ -68,6 +74,7 @@ impl Default for Camera3D {
             viewport: Viewport::FULL,
             tonemap: Tonemap::default(),
             post: crate::post::PostProcess::default(),
+            exposure: Exposure3D::default(),
         }
     }
 }
@@ -105,11 +112,19 @@ impl Camera3D {
         self
     }
 
-    /// How its picture is made from its light: the curve and the grade.
-    pub fn look(&self) -> Look3D {
+    /// How its picture is made from its light: the curve, the grade and
+    /// the exposure — its own under `units`'s physical units, EV100 15
+    /// under simple ones. The eye an automatic exposure adapts is the
+    /// caller's to set ([`Look3D::eye`]).
+    pub fn look(&self, units: crate::LightUnits) -> Look3D {
         Look3D {
             tonemap: self.tonemap,
             post: self.post.settings(),
+            exposure: match units {
+                crate::LightUnits::Simple => Exposure3D::SIMPLE,
+                crate::LightUnits::Physical => self.exposure,
+            },
+            eye: 0,
         }
     }
 }
@@ -206,7 +221,7 @@ mod tests {
     #[test]
     fn a_camera_round_trips_and_writes_only_what_it_changes() {
         let plain = ron::to_string(&Camera3D::default()).expect("serialises");
-        for unwritten in ["clear", "viewport", "tonemap", "post"] {
+        for unwritten in ["clear", "viewport", "tonemap", "post", "exposure"] {
             assert!(!plain.contains(unwritten), "{plain}");
         }
         let back: Camera3D = ron::from_str("(projection: Perspective())").expect("defaults");
@@ -215,10 +230,36 @@ mod tests {
             clear: CameraClear::Color([0.0, 0.0, 0.0, 1.0]),
             viewport: Viewport::RIGHT,
             tonemap: Tonemap::Aces,
+            exposure: Exposure3D::AUTO,
             ..Camera3D::default().with_projection(Projection3D::orthographic(8.0))
         };
         let text = ron::to_string(&ortho).expect("serialises");
         assert_eq!(ron::from_str::<Camera3D>(&text).expect("parses"), ortho);
+        let manual: Camera3D =
+            ron::from_str("(exposure: Manual(ev100: 12.5))").expect("a manual exposure");
+        assert_eq!(manual.exposure, Exposure3D::Manual { ev100: 12.5 });
+    }
+
+    #[test]
+    fn simple_units_expose_at_15_whatever_the_camera_says() {
+        let camera = Camera3D {
+            exposure: Exposure3D::Manual { ev100: 9.0 },
+            ..Camera3D::default()
+        };
+        assert_eq!(
+            camera.look(crate::LightUnits::Simple).exposure,
+            Exposure3D::SIMPLE
+        );
+        assert_eq!(
+            camera.look(crate::LightUnits::Physical).exposure,
+            Exposure3D::Manual { ev100: 9.0 }
+        );
+        // The default camera looks the same in both.
+        let plain = Camera3D::default();
+        assert_eq!(
+            plain.look(crate::LightUnits::Simple),
+            plain.look(crate::LightUnits::Physical)
+        );
     }
 
     #[test]

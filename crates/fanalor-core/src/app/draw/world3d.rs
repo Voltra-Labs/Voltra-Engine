@@ -11,24 +11,29 @@ use std::path::Path;
 use fanalor_assets::{Materials, Meshes, Textures};
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
-use fanalor_render::render3d::{MeshDraw3D, Scene3D, ShadowCasters3D};
-use fanalor_render::{wgpu, Layer, RenderTarget, Renderer};
-use fanalor_scene::camera::{FrameShots, Shot3D};
-use fanalor_scene::camera3d;
-use fanalor_scene::draw3d::PARALLEL_FROM;
+use fanalor_render::{wgpu, RenderTarget, Renderer};
+use fanalor_scene::camera::FrameShots;
 use fanalor_scene::{DrawList3D, MeshInstance3D};
 
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
+mod from_sky;
 mod lights;
 mod previews;
+mod readout;
 mod shadows;
+mod shot;
+mod skies;
+mod sky_key;
+mod sources;
 mod surfaces;
 
-use clear::clear;
 pub(in crate::app) use clear::Picture3D;
 pub(in crate::app) use previews::SurfacePreviews;
+pub use readout::ExposureReadout;
+use skies::Skies;
+pub(in crate::app) use sources::{shader_seconds, Sources3D};
 use surfaces::Surfaces;
 
 /// What drawing the 3D world keeps from frame to frame.
@@ -49,6 +54,8 @@ pub(in crate::app) struct World3D {
     cycle_warned: HashSet<Entity>,
     /// The frame's surface materials on the GPU.
     surfaces: Surfaces,
+    /// The panoramas environments name and the maps lit by.
+    skies: Skies,
     /// What has been said about the lights, once each: a light that cannot
     /// light, lights past the caps, environments past the one used.
     light_warned: HashSet<(Entity, &'static str)>,
@@ -61,6 +68,14 @@ pub(in crate::app) struct World3D {
     /// Whether the editor's game view asked, during the last layout, to
     /// show the game's whole frame.
     pub game_view: bool,
+    /// How long the last frame advanced, in seconds: how far an automatic
+    /// exposure adapts when it is drawn.
+    pub frame_seconds: f32,
+    /// The cameras whose exposure problem was said, and which.
+    exposure_warned: HashSet<(Entity, &'static str)>,
+    /// The screen camera last drawn: its entity and its exposure, for a
+    /// readout.
+    pub last_exposed: Option<(Entity, fanalor_render::render3d::Exposure3D)>,
 }
 
 impl World3D {
@@ -82,13 +97,22 @@ impl World3D {
     }
 
     /// Reads `default.render.ron` under `root` the first time a frame has a
-    /// 3D camera, and hands the renderer its MSAA (the shadow resolution is
-    /// read by each shot).
+    /// 3D camera, and hands the renderer its MSAA (the shadow resolution
+    /// and the sky cube's size are read by each shot); starts the frame's
+    /// skies, read from `root`.
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         let settings = *self
             .settings
-            .get_or_insert_with(|| render_settings::read(root));
+            .get_or_insert_with(|| render_settings::read_render_settings(root));
         renderer.set_msaa(settings.msaa);
+        renderer.set_exposure_seconds(self.frame_seconds);
+        self.skies.tick(root);
+    }
+
+    /// Reads `path` again if it is a panorama a sky was drawn from — the
+    /// next frame makes its light again; whether it is a panorama file.
+    pub fn reload_panorama(&mut self, path: &fanalor_assets::AssetPath) -> bool {
+        self.skies.reload(path)
     }
 
     /// Draws the material previews the layout asked for: see
@@ -146,7 +170,7 @@ impl World3D {
             return false;
         }
         if self.settings.is_some() {
-            self.settings = Some(render_settings::read(root));
+            self.settings = Some(render_settings::read_render_settings(root));
             log::info!("reloaded {DEFAULT_RENDER_SETTINGS}");
         }
         true
@@ -167,141 +191,10 @@ impl World3D {
             }
         }
     }
-
-    /// Draws `world` through `shot` into `output` — the window for `None`
-    /// — and `ui` over it, as `picture` says: an overlay starts transparent
-    /// where the camera's clear would have filled it, a render texture is
-    /// written in straight alpha. `sources` are the world and the stores
-    /// its surfaces draw from, resolved before the frame.
-    pub fn draw(
-        &mut self,
-        renderer: &mut Renderer,
-        sources: Sources3D<'_>,
-        shot: &Shot3D,
-        output: Option<&RenderTarget>,
-        picture: Picture3D,
-        ui: Layer<'_>,
-    ) {
-        let world = sources.world;
-        let (width, height) = match output {
-            Some(target) => (target.width(), target.height()),
-            None => {
-                let config = renderer.context().config();
-                (config.width, config.height)
-            }
-        };
-        let aspect = width.max(1) as f32 / height.max(1) as f32;
-        let camera = shot.entity;
-        let Some(view) = camera3d::view(world, camera, aspect) else {
-            return;
-        };
-        if let Some(problem) = shot.camera.projection.problem() {
-            if self.projection_warned.insert((camera, problem)) {
-                log::warn!(
-                    "the Camera3D on {camera:?} cannot draw as set: {problem}; drawn corrected"
-                );
-            }
-        }
-        let mut gathered = self.lighting(world, camera, &view);
-        // Asked of the device only when a sun casts, so a project's size
-        // past the device's limit is said where a shadow would show it.
-        if gathered.shadow.is_some() {
-            let asked = self.settings.unwrap_or_default().shadow_resolution;
-            gathered.fit_shadow(&view, renderer.shadow_resolution(asked));
-        }
-        let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        meshes.upload(renderer.context().device());
-        let count = world
-            .components::<MeshInstance3D>()
-            .map_or(0, |all| all.len());
-        let long = count >= PARALLEL_FROM
-            || count * gathered.punctual.len() >= fanalor_scene::draw3d::LIGHT_PARALLEL_FROM;
-        let jobs = if long {
-            Some(
-                &*self
-                    .jobs
-                    .get_or_insert_with(JobPool::with_available_parallelism),
-            )
-        } else {
-            None
-        };
-        self.list
-            .rebuild(world, &view, meshes, sources.materials, jobs);
-        let crowded = self.list.light(&gathered, jobs);
-        self.warn_crowded(crowded);
-        self.list.cast_shadows(gathered.lighting.shadow.as_ref());
-        let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        for draws in [&self.list.draws, &self.list.caster_draws] {
-            self.surfaces
-                .prepare(renderer, sources.materials, sources.textures, draws);
-        }
-        // One per mesh, material and winding, not per instance: made each
-        // shot, as it borrows this frame's meshes and materials.
-        let draws: Vec<MeshDraw3D<'_>> = self
-            .list
-            .draws
-            .iter()
-            .filter_map(|draw| {
-                Some(MeshDraw3D {
-                    mesh: meshes.gpu(draw.mesh)?,
-                    material: self.surfaces.get(draw.material)?,
-                    instances: draw.instances.clone(),
-                    winding: draw.winding,
-                })
-            })
-            .collect();
-        let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
-        let (clear, sky) = clear(
-            shot.camera.clear,
-            picture == Picture3D::Overlay,
-            &gathered.background,
-            renderer.clear_color,
-        );
-        let mut lighting = gathered.lighting;
-        lighting.sky = sky.map(Into::into);
-        let scene = Scene3D {
-            lighting,
-            view,
-            instances: &self.list.instances,
-            draws: &draws,
-            clear,
-            time: sources.time,
-            casters: ShadowCasters3D {
-                instances: &self.list.casters,
-                draws: &caster_draws,
-                cascades,
-            },
-            environment: None,
-        };
-        let look = shot.camera.look();
-        match (output, picture) {
-            (Some(target), Picture3D::Texture) => renderer.render_3d_texture(target, &scene, &look),
-            (Some(target), _) => renderer.render_3d_into(target, &scene, &look, ui),
-            (None, _) => renderer.render_3d(&scene, &look, ui),
-        }
-    }
 }
 
-/// What a 3D shot draws from: the world, and the asset stores its
-/// surfaces read — both resolved before the frame.
-#[derive(Clone, Copy)]
-pub(in crate::app) struct Sources3D<'a> {
-    /// The world drawn.
-    pub world: &'a World,
-    /// The images surfaces sample.
-    pub textures: &'a Textures,
-    /// The surface materials; `None` before the asset root is known.
-    pub materials: Option<&'a Materials>,
-    /// What a surface's `in.time` reads: [`shader_seconds`] of the loop's
-    /// clock.
-    pub time: f32,
-}
-
-/// The loop's clock as a surface shader reads it: wrapped at an hour
-/// ([`FrameUniform3D::TIME_WRAP`](fanalor_render::render3d::FrameUniform3D::TIME_WRAP))
-/// in `f64` first, so the `f32` keeps a quarter of a millisecond however
-/// long the game has been open.
-pub(in crate::app) fn shader_seconds(elapsed: f64) -> f32 {
-    let wrap = f64::from(fanalor_render::render3d::FrameUniform3D::TIME_WRAP);
-    elapsed.rem_euclid(wrap) as f32
+/// The eye an automatic exposure adapts for `camera`: its index and
+/// generation, so a respawned camera starts over.
+pub(in crate::app) fn eye_of(camera: Entity) -> u64 {
+    u64::from(camera.generation()) << 32 | u64::from(camera.index())
 }

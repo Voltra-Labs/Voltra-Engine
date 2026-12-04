@@ -80,6 +80,10 @@ pub const TONEMAP: &str = concat!(
     include_str!("shaders/tonemap.wgsl")
 );
 
+/// A 3D camera's automatic exposure: the meter, its reduction and the
+/// adaptation. See [`AutoExposurePass`](crate::render3d::AutoExposurePass).
+pub const EXPOSURE_3D: &str = include_str!("shaders/exposure3d.wgsl");
+
 /// Bloom's prefilter, downsample and upsample. See [`BloomPass`](crate::bloom::BloomPass).
 pub const BLOOM: &str = include_str!("shaders/bloom.wgsl");
 
