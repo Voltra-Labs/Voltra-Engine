@@ -4,9 +4,9 @@
 //! Unity frames the selection's renderer bounds with their children, Godot
 //! its `AABB`s; both fall back to the whole scene. A mesh's box is the
 //! mesh store's bounds of what is drawn ([`UiFrame::mesh_bounds`](fanalor_core::UiFrame::mesh_bounds));
-//! one the store has not read — a mesh file, until glTF (143), or any
-//! mesh before the first 3D frame — falls back to its stand-in's: the
-//! built-in's shape, or the 1 m cube a file is drawn as. An entity with no
+//! one the store has not read — a model's primitive not loaded (yet, or
+//! at all), or any mesh before the first 3D frame — falls back to its
+//! stand-in's: the built-in's shape, or the 1 m cube a file is drawn as. An entity with no
 //! mesh is a point, which the camera frames as a small sphere.
 
 use fanalor_assets::{BuiltinMesh, MeshPath};

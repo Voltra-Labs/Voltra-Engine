@@ -165,14 +165,14 @@ impl Meshes {
     }
 
     /// The bounds of the mesh `path` names about its origin, when it is
-    /// loaded: a built-in's own; `None` for a mesh file not read — every
-    /// one until a mesh file format is (glTF, stage 143), so a caller
-    /// falls back to the stand-in's box. Reads only: nothing is loaded or
-    /// warned about.
+    /// loaded: a built-in's own, a model's primitive's as it was stored
+    /// ([`insert_file`](Self::insert_file)); `None` for a file not stored
+    /// (yet, or at all), so a caller falls back to the box of the magenta
+    /// cube it is drawn as. Reads only: nothing is loaded or warned about.
     pub fn bounds_of(&self, path: &MeshPath) -> Option<Aabb3> {
         match path {
             MeshPath::Builtin(mesh) => self.bounds(self.builtin(*mesh)),
-            MeshPath::File(_) => None,
+            MeshPath::File(file) => self.bounds(typed(*self.files.get(file)?)),
         }
     }
 
@@ -274,6 +274,8 @@ mod tests {
         let again = meshes.insert_file(&path, triangle(3.0)).expect("drawable");
         assert_eq!(again, handle);
         assert!((meshes.bounds(handle).expect("current").max.x - 3.0).abs() < 1e-6);
+        let by_path = meshes.bounds_of(&MeshPath::File(path.clone()));
+        assert!((by_path.expect("stored").max.x - 3.0).abs() < 1e-6);
         // Triangles that cannot be drawn change nothing.
         let mut broken = triangle(2.0);
         broken.indices = vec![0, 1, 9];
@@ -282,6 +284,7 @@ mod tests {
         // Gone from its model: the magenta cube.
         assert!(meshes.remove_file(&path));
         assert!(meshes.bounds(handle).is_none());
+        assert_eq!(meshes.bounds_of(&MeshPath::File(path.clone())), None);
         assert!(meshes.resolve(&MeshPath::File(path)).missing);
     }
 

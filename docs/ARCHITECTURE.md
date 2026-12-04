@@ -12481,7 +12481,8 @@ scoped to the viewport by us, not egui) and *The editor snaps to a grid*
   as Blender's, is to come); per-scene camera memory (the camera is the
   session's, the view is per scene); a camera's environment shown in
   the view while its camera is selected; mesh
-  files' bounds for F (a 1 m cube until stage 143's models give them); a
+  files' bounds for F (built: a model primitive's own box, from the mesh
+  store, at the 147 merge); a
   "preview sun" direction the author can turn.
 
 ### The 3D view picks through an ID pass, read back a frame later, and boxes on the CPU (stage 146)
@@ -12560,8 +12561,8 @@ placement*.
 - **The marquee** (`view3d/marquee.rs`) is a screen box drawn by egui;
   on release every 3D entity with a `SceneId` whose mesh box's eight
   corners (the mesh store's bounds, `UiFrame::mesh_bounds`; a mesh not
-  read — a mesh file until 143 — its stand-in's: the 1 m cube it is
-  drawn as), placed in the world, all lie inside the box's **sub-frustum**
+  read — a model's primitive not loaded — its stand-in's: the 1 m cube
+  it is drawn as), placed in the world, all lie inside the box's **sub-frustum**
   (the view-projection cropped to the box, its planes by Gribb and
   Hartmann — `Frustum`), or with no mesh whose origin does, is taken,
   furthest first so the nearest is the primary. The 2D "wholly inside"
@@ -12639,11 +12640,12 @@ placement*.
   else the ground or ahead; the kind decides what is placed;
   `view3d/picking.rs` — only the latest
   click is answered, once, and a click never replaces a drop;
-  `meshes.rs` — a built-in's bounds by path, none for a file not read; `view3d.rs` — the outline holds the
+  `meshes.rs` — a built-in's bounds by path, a stored primitive's, none
+  for a file not stored; `view3d.rs` — the outline holds the
   primary and the rest with what hangs under them, not a 2D entity;
   `draw3d/tests.rs` — each instance's entity beside it.
-- **Not yet**: mesh files' real bounds (read through the mesh store,
-  which reads none until 143: their stand-in's 1 m cube meanwhile);
+- **Not yet**: ~~mesh files' real bounds~~ (built: `Meshes::bounds_of`
+  answers a stored model primitive's box, at the 147 merge);
   ~~dropping a glTF model as a whole~~ (built: `Dropped3D::Model`, at
   the 144 merge); the ID pipelines are banked
   per target format, so a material both picked and outlined compiles

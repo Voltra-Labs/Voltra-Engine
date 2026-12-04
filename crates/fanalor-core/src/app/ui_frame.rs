@@ -305,7 +305,7 @@ impl<'a> UiFrame<'a> {
 
     /// The bounds of the mesh `path` names about its origin, as the 3D
     /// view draws it: `None` before the first 3D frame and for a mesh file
-    /// not read (see [`Meshes::bounds_of`](fanalor_assets::Meshes::bounds_of)).
+    /// not stored (see [`Meshes::bounds_of`](fanalor_assets::Meshes::bounds_of)).
     pub fn mesh_bounds(
         &self,
         path: &fanalor_assets::MeshPath,
