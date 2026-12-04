@@ -68,12 +68,18 @@ pub fn spawn(
     prefab: &Prefab,
     at: impl Into<Placement>,
 ) -> Result<Instance, SceneError> {
+    // A model's entities sort among their instance (`crate::model`).
+    let ids = if prefab.source().is_some_and(crate::model::is_model) {
+        Ids::Derived
+    } else {
+        Ids::Fresh
+    };
     spawn_copy(
         world,
         registry,
         prefab,
         Some(at.into()),
-        Ids::Fresh,
+        ids,
         &HashSet::new(),
     )
 }
@@ -98,6 +104,12 @@ pub fn spawn_scene(
 pub(super) enum Ids {
     /// A fresh one each: a copy of a copy.
     Fresh,
+    /// The first root a fresh one, every other entity's derived from it
+    /// and its record ([`SceneId::derived`]) — what a sync gives an entity
+    /// the file gained, so a spawn and a sync agree — falling back to a
+    /// fresh one where two records share an id. For a one-root file: a
+    /// model's.
+    Derived,
     /// Their records' own: the level as authored.
     Authored,
 }
@@ -125,10 +137,25 @@ pub(super) fn spawn_copy(
     // One fresh id per record, and a map from the old ids for the links. The
     // map keeps the first record under a duplicated id, which is what a link
     // to it resolved to in the file as well.
+    let root = SceneId::new();
+    let first_root = records
+        .iter()
+        .position(|record| !record.components.contains_key(Parent::NAME));
+    let mut taken = HashSet::new();
     let fresh: Vec<SceneId> = records
         .iter()
-        .map(|record| match ids {
+        .enumerate()
+        .map(|(n, record)| match ids {
             Ids::Fresh => SceneId::new(),
+            Ids::Derived if Some(n) == first_root => root,
+            Ids::Derived => {
+                let id = SceneId::derived(root, record.id);
+                if taken.insert(id) {
+                    id
+                } else {
+                    SceneId::new()
+                }
+            }
             Ids::Authored => record.id,
         })
         .collect();

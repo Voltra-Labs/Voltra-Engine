@@ -75,6 +75,7 @@ impl GltfBuilder {
             .into_iter()
             .flatten(),
         );
+        fields.extend(self.top_level.iter().cloned());
         if !self.nodes.is_empty() {
             let roots: Vec<String> = (0..self.nodes.len())
                 .filter(|n| !self.nodes.iter().any(|node| is_child(node, *n)))

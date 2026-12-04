@@ -23,6 +23,7 @@ pub struct GltfBuilder {
     nodes: Vec<String>,
     required: Vec<String>,
     used: Vec<String>,
+    top_level: Vec<String>,
 }
 
 impl GltfBuilder {
@@ -151,6 +152,12 @@ impl GltfBuilder {
     pub fn require(&mut self, extension: &str) {
         self.required.push(extension.to_owned());
         self.uses(extension);
+    }
+
+    /// A top-level field written as given — `"cameras":[…]`, the
+    /// `"extensions"` object holding `KHR_lights_punctual`'s lights.
+    pub fn add_top_level_json(&mut self, field: impl Into<String>) {
+        self.top_level.push(field.into());
     }
 
     /// Lists `extension` in `extensionsUsed`.

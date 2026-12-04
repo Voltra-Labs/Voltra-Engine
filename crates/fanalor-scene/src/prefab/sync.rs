@@ -38,6 +38,7 @@
 //! An instance root under another is left to its outer one.
 
 mod gained;
+mod lost;
 
 use std::collections::{HashMap, HashSet};
 
@@ -51,6 +52,7 @@ use crate::format::{ComponentRegistry, EntityRecord, SceneError};
 use crate::hierarchy;
 use crate::scene_id::SceneId;
 use gained::gained;
+pub use lost::LostOverride;
 
 /// What a sync did.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -73,6 +75,9 @@ pub struct SyncReport {
     /// taking the other dimension's would mix the two: such an instance is
     /// left as it is, named here, and warned about.
     pub other_dimension: Vec<Entity>,
+    /// What the parts it despawned had overridden: an edit to the file
+    /// that renamed or removed a record an instance had changed.
+    pub lost: Vec<LostOverride>,
 }
 
 impl SyncReport {
@@ -88,6 +93,7 @@ impl SyncReport {
         self.adopted += other.adopted;
         self.touched.extend(other.touched);
         self.other_dimension.extend(other.other_dimension);
+        self.lost.extend(other.lost);
     }
 }
 
@@ -249,7 +255,13 @@ pub(super) fn sync_with(
         .filter(|(record, _)| !present.contains(record))
         .map(|(_, &entity)| entity)
         .collect();
+    let source = prefab
+        .source()
+        .map_or("an unsaved prefab", |path| path.as_str());
     for entity in lost {
+        if let Some(lost) = lost::lost(world, entity, source) {
+            report.lost.push(lost);
+        }
         if world.is_alive(entity) {
             report.despawned += hierarchy::despawn_recursive(world, entity).len().max(1);
         }
