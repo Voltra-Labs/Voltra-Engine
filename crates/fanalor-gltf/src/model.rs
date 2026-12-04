@@ -5,10 +5,12 @@
 mod material;
 mod mesh;
 mod node;
+mod outline;
 
 pub use material::{AlphaMode, Material, TextureRef, UvTransform};
 pub use mesh::{Mesh, Primitive};
 pub use node::{Camera, Light, LightKind, Node, Projection};
+pub use outline::{MeshOutline, Outline, PrimitiveOutline};
 
 /// One glTF file, read whole and checked.
 ///

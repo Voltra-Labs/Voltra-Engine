@@ -4,6 +4,7 @@ mod buffers;
 mod image;
 mod material;
 mod mesh;
+mod outline;
 mod scene;
 
 use gltf::{Document, Gltf};
@@ -13,6 +14,8 @@ use crate::error::GltfError;
 use crate::limits::Limits;
 use crate::model::Model;
 use crate::warnings::{Ignored, Warnings};
+
+pub use outline::outline;
 
 /// The extensions this engine reads: any other one a file *requires* is
 /// refused by name. One it merely *uses* is read past, as glTF allows.
@@ -45,22 +48,7 @@ pub type Fetch<'a> = dyn FnMut(&str, usize) -> Result<Vec<u8>, String> + 'a;
 /// relative path ([`ImageSource::Relative`](crate::ImageSource)), so the
 /// caller loads it as any texture and two models naming one PNG share it.
 pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Model, GltfError> {
-    if bytes.len() > limits.file_bytes {
-        return Err(GltfError::OverCap {
-            what: "the file".to_owned(),
-            size: bytes.len() as u64,
-            cap: limits.file_bytes as u64,
-            unit: "bytes",
-        });
-    }
-    check_glb_header(bytes)?;
-    check_json_length(bytes, limits)?;
-    let gltf = Gltf::from_slice_without_validation(bytes).map_err(malformed)?;
-    refuse_required_extensions(&gltf)?;
-    let Gltf { document, blob } = gltf;
-    let document = Document::from_json(document.into_json()).map_err(malformed)?;
-    check_counts(&document, limits)?;
-
+    let (document, blob) = read_document(bytes, limits)?;
     let mut budget = Budget::new(limits);
     let buffers = buffers::read(&document, blob, limits, &mut budget, fetch)?;
     let mut warnings = Warnings::default();
@@ -86,6 +74,29 @@ pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Mod
         lights,
         warnings: warnings.into_lines(),
     })
+}
+
+/// The front half [`parse`] and [`outline`] share: the file's size, its
+/// GLB header and JSON length checked, the JSON read, its required
+/// extensions refused by name, validated, and its counts capped. Answers
+/// the document and a `.glb`'s binary chunk.
+fn read_document(bytes: &[u8], limits: &Limits) -> Result<(Document, Option<Vec<u8>>), GltfError> {
+    if bytes.len() > limits.file_bytes {
+        return Err(GltfError::OverCap {
+            what: "the file".to_owned(),
+            size: bytes.len() as u64,
+            cap: limits.file_bytes as u64,
+            unit: "bytes",
+        });
+    }
+    check_glb_header(bytes)?;
+    check_json_length(bytes, limits)?;
+    let gltf = Gltf::from_slice_without_validation(bytes).map_err(malformed)?;
+    refuse_required_extensions(&gltf)?;
+    let Gltf { document, blob } = gltf;
+    let document = Document::from_json(document.into_json()).map_err(malformed)?;
+    check_counts(&document, limits)?;
+    Ok((document, blob))
 }
 
 fn malformed(e: gltf::Error) -> GltfError {

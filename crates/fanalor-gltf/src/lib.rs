@@ -28,7 +28,7 @@ mod warnings;
 pub use error::GltfError;
 pub use limits::Limits;
 pub use model::{
-    AlphaMode, Camera, Image, ImageSource, Light, LightKind, Material, Mesh, Model, Node,
-    Primitive, Projection, TextureRef, UvTransform,
+    AlphaMode, Camera, Image, ImageSource, Light, LightKind, Material, Mesh, MeshOutline, Model,
+    Node, Outline, Primitive, PrimitiveOutline, Projection, TextureRef, UvTransform,
 };
-pub use parse::{parse, Fetch, READ_EXTENSIONS};
+pub use parse::{outline, parse, Fetch, READ_EXTENSIONS};
