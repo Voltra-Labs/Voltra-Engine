@@ -114,6 +114,9 @@ pub struct UiFrame<'a> {
     /// The editor view's picks: what [`take_picked_3d`](Self::take_picked_3d)
     /// answers.
     pub(super) picker: &'a mut super::draw::world3d::Picker3D,
+    /// The 3D meshes, once a 3D frame made them: what
+    /// [`mesh_bounds`](Self::mesh_bounds) reads.
+    pub(super) meshes: Option<&'a fanalor_assets::Meshes>,
     /// Loaded textures as egui knows them, for a panel that draws one.
     pub(super) thumbnails: &'a HashMap<Handle<Texture>, TextureId>,
     /// The scene as this frame drew it, graded: what `capture_viewport`
@@ -252,12 +255,23 @@ impl<'a> UiFrame<'a> {
         *self.editor_view = Some(view);
     }
 
-    /// The answer to the last pick the 3D view asked for
-    /// ([`EditorView3D::pick`](super::draw::EditorView3D::pick)), taken —
-    /// once it has come back from the GPU, a frame or more after it was
-    /// asked; `None` until then. Its tag says which ask it answers.
-    pub fn take_picked_3d(&mut self) -> Option<super::draw::Picked3D> {
+    /// The answers to the picks the 3D view asked for
+    /// ([`EditorView3D::picks`](super::draw::EditorView3D::picks)) that
+    /// have come back from the GPU since the last call, oldest first,
+    /// taken — each a frame or more after it was asked. Each tag says
+    /// which ask it answers; every ask is answered once.
+    pub fn take_picked_3d(&mut self) -> Vec<super::draw::Picked3D> {
         self.picker.take()
+    }
+
+    /// The bounds of the mesh `path` names about its origin, as the 3D
+    /// view draws it: `None` before the first 3D frame and for a mesh file
+    /// not read (see [`Meshes::bounds_of`](fanalor_assets::Meshes::bounds_of)).
+    pub fn mesh_bounds(
+        &self,
+        path: &fanalor_assets::MeshPath,
+    ) -> Option<fanalor_render::render3d::Aabb3> {
+        self.meshes?.bounds_of(path)
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.

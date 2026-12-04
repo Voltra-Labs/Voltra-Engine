@@ -22,9 +22,11 @@ pub struct EditorView3D {
     pub preview: Preview3D,
     /// The grid and the cascade debug view.
     pub overlay: Overlay3D,
-    /// A pick to draw under the pointer: answered a frame or more later
-    /// through [`UiFrame::take_picked_3d`](crate::UiFrame::take_picked_3d).
-    pub pick: Option<PickRequest3D>,
+    /// The picks to draw under the pointer this frame — a click and a
+    /// drop may come together — each answered a frame or more later
+    /// through [`UiFrame::take_picked_3d`](crate::UiFrame::take_picked_3d),
+    /// in the order asked; none is dropped unanswered.
+    pub picks: Vec<PickRequest3D>,
     /// What to outline, and how.
     pub selection: Selection3D,
 }
@@ -63,7 +65,8 @@ pub struct Picked3D {
 /// The entities the 3D view outlines: the primary selection (and what
 /// hangs under it) in [`Outline3D::primary`]'s colour, the rest of the
 /// selection (and what hangs under it) in [`Outline3D::other`]'s. Empty,
-/// nothing is outlined.
+/// nothing is outlined. The colours are the editor's: it hands them in
+/// ([`empty`](Self::empty)), as it draws the 2D view's outlines in them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Selection3D {
     /// Edged in the primary colour.
@@ -74,21 +77,16 @@ pub struct Selection3D {
     pub outline: Outline3D,
 }
 
-impl Default for Selection3D {
-    fn default() -> Self {
+impl Selection3D {
+    /// Nothing outlined yet, edged as `outline` says once something is.
+    pub fn empty(outline: Outline3D) -> Self {
         Self {
             primary: Vec::new(),
             others: Vec::new(),
-            outline: Outline3D {
-                primary: [1.0, 0.6, 0.15, 1.0],
-                other: [1.0, 0.6, 0.15, 0.55],
-                width: 2.0,
-            },
+            outline,
         }
     }
-}
 
-impl Selection3D {
     /// Whether nothing is outlined.
     pub fn is_empty(&self) -> bool {
         self.primary.is_empty() && self.others.is_empty()

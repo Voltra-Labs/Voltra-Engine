@@ -79,8 +79,12 @@ impl Viewport3D {
                 grid: grid.then(|| grid::grid_for(&self.camera, step)),
                 cascade_tint: self.cascade_tint,
             },
-            pick: None,
-            selection: Selection3D::default(),
+            picks: Vec::new(),
+            selection: Selection3D::empty(fanalor_render::render3d::Outline3D {
+                primary: crate::view::selection::PRIMARY,
+                other: crate::view::selection::OTHER,
+                width: 2.0,
+            }),
         }
     }
 
@@ -130,7 +134,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     let size = Vec2::new(scene.rect.width(), scene.rect.height());
     editor.view3d.camera.navigate(&input, size, target);
     let view = editor.view3d.view(size);
-    if let Some(picked) = frame.take_picked_3d() {
+    for picked in frame.take_picked_3d() {
         answered(editor, frame, &picked);
     }
     let marks = icons::icons(frame.world, view.view_projection(), scene.rect);
@@ -164,7 +168,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     let mut asked = editor
         .view3d
         .request(frame.world, editor.snap.step, editor.snap.show_grid);
-    asked.pick = pick;
+    asked.picks = pick.into_iter().collect();
     let (primary, others) = outlined(frame.world, &editor.selection);
     asked.selection.primary = primary;
     asked.selection.others = others;

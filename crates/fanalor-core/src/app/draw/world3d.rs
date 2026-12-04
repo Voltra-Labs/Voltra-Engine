@@ -39,7 +39,7 @@ use surfaces::Surfaces;
 #[derive(Debug, Default)]
 pub(in crate::app) struct World3D {
     /// Every mesh by handle; made with the first 3D frame.
-    meshes: Option<Meshes>,
+    pub meshes: Option<Meshes>,
     /// Last shot's draw list, rebuilt in place for each.
     list: DrawList3D,
     /// Threads to cull a long list across; made with the first long one.

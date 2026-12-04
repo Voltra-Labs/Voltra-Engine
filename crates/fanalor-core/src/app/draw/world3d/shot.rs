@@ -210,11 +210,9 @@ impl World3D {
             self.picker.after_view(
                 renderer,
                 target,
-                &view,
-                sources.time,
+                (&view, sources.time),
                 (&self.list.instances, &self.list.entities),
                 &draws,
-                asked.pick,
                 &asked.selection,
             );
         }

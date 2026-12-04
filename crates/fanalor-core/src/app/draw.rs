@@ -94,7 +94,13 @@ impl App {
             std::mem::take(&mut self.world3d.game_view) && frame.screen().any(|s| s.shot.is_3d());
         // The editor's 3D view, when last frame's layout asked for it and
         // the game view did not take the viewport.
-        let view_3d = self.world3d.editor_view.take().filter(|_| !game_frame);
+        let mut view_3d = self.world3d.editor_view.take();
+        // Its picks are queued whether or not the view is drawn this frame:
+        // each is answered, if only later.
+        if let Some(view) = view_3d.as_mut() {
+            self.world3d.picker.ask(std::mem::take(&mut view.picks));
+        }
+        let view_3d = view_3d.filter(|_| !game_frame);
         if game_frame {
             prepare_text(&self.world, fonts, textures, &device, &queue, scale);
         }
@@ -222,6 +228,7 @@ impl App {
             game_frame: &mut self.world3d.game_view,
             editor_view: &mut self.world3d.editor_view,
             picker: &mut self.world3d.picker,
+            meshes: self.world3d.meshes.as_ref(),
             previews: &mut self.world3d.previews,
         };
         {

@@ -1,22 +1,63 @@
 //! The editor's pick and outline in its 3D view: drawn after the view's
 //! picture from the same draw list, so a click selects what is seen and
-//! the outline follows what is drawn; the pick is answered a frame or
-//! more later, never waited for.
+//! the outline follows what is drawn; each pick is answered a frame or
+//! more later, never waited for, and every one asked is answered.
+
+use std::collections::VecDeque;
 
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::{Mat4, UVec2, Vec2, Vec3};
+use fanalor_render::glam::{Mat4, UVec2, Vec2};
 use fanalor_render::render3d::{
-    unproject, IdScene3D, Instance3D, MeshDraw3D, PickPixels, PickWindow, View3D,
+    IdScene3D, Instance3D, MeshDraw3D, PickLost, PickPixels, PickWindow, View3D,
 };
 use fanalor_render::{RenderTarget, Renderer};
 
 use super::editor_view::{PickRequest3D, Picked3D, Selection3D};
 use super::outline::outlined;
 
-/// What a pick in flight was drawn with: the entity of each id (id `n` is
-/// `entities[n − 1]`) and the view, to turn its pixels into an answer.
+mod answer;
+#[cfg(test)]
+mod tests;
+
+use answer::{answer, nothing};
+
+/// How many picks may wait for the one in flight. Past it the oldest is
+/// answered as landing on nothing — a click then selects nothing, a drop
+/// still lands along its ray — and said in the log: never lost unsaid.
+pub(in crate::app) const MAX_QUEUED_PICKS: usize = 16;
+
+/// What the picker needs of the GPU: the renderer's pick, behind a seam
+/// so its queue and its flight are tested without a device.
+pub(in crate::app) trait PickGpu {
+    /// Whether a pick is in flight.
+    fn busy(&self) -> bool;
+    /// Draws a pick of `scene` round `window`, tagged `tag`; `false`,
+    /// drawing nothing, while another is in flight.
+    fn pick(&mut self, scene: &IdScene3D<'_>, window: PickWindow, tag: u64) -> bool;
+    /// The pick in flight, once it is back or lost; never waits.
+    fn picked(&mut self) -> Option<Result<PickPixels, PickLost>>;
+}
+
+impl PickGpu for Renderer {
+    fn busy(&self) -> bool {
+        self.pick_3d_busy()
+    }
+
+    fn pick(&mut self, scene: &IdScene3D<'_>, window: PickWindow, tag: u64) -> bool {
+        self.pick_3d(scene, window, tag)
+    }
+
+    fn picked(&mut self) -> Option<Result<PickPixels, PickLost>> {
+        self.picked_3d()
+    }
+}
+
+/// What a pick in flight was drawn with: its tag, the entity of each id
+/// (id `n` is `entities[n − 1]`) and the view, to turn its pixels into an
+/// answer.
 #[derive(Debug)]
 struct Flight {
+    tag: u64,
     entities: Vec<Entity>,
     view_projection: Mat4,
 }
@@ -24,12 +65,16 @@ struct Flight {
 /// The editor view's picks and outline, kept from frame to frame.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Picker3D {
-    /// The pick asked for and not drawn yet: another was in flight.
-    queued: Option<PickRequest3D>,
+    /// The picks asked for and not drawn yet, oldest first: one is drawn
+    /// at a time.
+    queued: VecDeque<PickRequest3D>,
     /// What the pick in flight was drawn with.
     flight: Option<Flight>,
-    /// Answered, not yet taken by a layout.
-    answer: Option<Picked3D>,
+    /// Answered, not yet taken by a layout; oldest first.
+    answers: Vec<Picked3D>,
+    /// The view the last picks were drawn through: the ray of a pick
+    /// answered as nothing before it could be drawn.
+    last_view: Option<Mat4>,
     /// The ids of the pick's instances; kept for its storage.
     ids: Vec<u32>,
     /// The outlined instances and their ids; kept for their storage.
@@ -38,20 +83,40 @@ pub(in crate::app) struct Picker3D {
 }
 
 impl Picker3D {
+    /// Queues the picks the editor view asked for, to be drawn one at a
+    /// time with the views to come. Past [`MAX_QUEUED_PICKS`] waiting,
+    /// the oldest is answered as nothing (said).
+    pub fn ask(&mut self, picks: impl IntoIterator<Item = PickRequest3D>) {
+        self.queued.extend(picks);
+        while self.queued.len() > MAX_QUEUED_PICKS {
+            let Some(oldest) = self.queued.pop_front() else {
+                break;
+            };
+            log::warn!(
+                "more than {MAX_QUEUED_PICKS} 3D picks waiting; the oldest (tag {}) lands on \
+                 nothing",
+                oldest.tag
+            );
+            let view_projection = self.last_view.unwrap_or(Mat4::IDENTITY);
+            self.answers.push(nothing(
+                oldest.tag,
+                view_projection,
+                share_ndc(oldest.pointer),
+            ));
+        }
+    }
+
     /// After the editor view's picture is drawn into `output` through
     /// `view` from `draws` over `instances` (each drawing the entity
     /// beside it in `entities`): the outline of `selection` over it, and
-    /// the pick `asked` — or the one queued — when no pick is in flight.
-    #[allow(clippy::too_many_arguments)]
+    /// the oldest pick waiting when none is in flight.
     pub fn after_view(
         &mut self,
         renderer: &mut Renderer,
         output: &RenderTarget,
-        view: &View3D,
-        time: f32,
+        (view, time): (&View3D, f32),
         (instances, entities): (&[Instance3D], &[Entity]),
         draws: &[MeshDraw3D<'_>],
-        asked: Option<PickRequest3D>,
         selection: &Selection3D,
     ) {
         let outline_draws = outlined(
@@ -73,205 +138,105 @@ impl Picker3D {
             },
             &selection.outline,
         );
-        if asked.is_some() {
-            self.queued = asked;
-        }
-        let Some(request) = self.queued else {
-            return;
-        };
-        if renderer.pick_3d_busy() {
-            return;
-        }
         let size = UVec2::new(output.width(), output.height());
-        let pointer = request.pointer * size.as_vec2();
-        let Some(window) = PickWindow::new(pointer, size) else {
-            // Off the view by the time it was drawn: nothing there.
-            self.queued = None;
-            self.answer = Some(nothing(request.tag, view, pointer, size));
+        self.send(renderer, size, (view, time), (instances, entities), draws);
+    }
+
+    /// Draws the oldest pick waiting, through `view` at `size` pixels, when
+    /// `gpu` has none in flight. One off the view by now is answered as
+    /// nothing, and the next tried.
+    fn send(
+        &mut self,
+        gpu: &mut dyn PickGpu,
+        size: UVec2,
+        (view, time): (&View3D, f32),
+        (instances, entities): (&[Instance3D], &[Entity]),
+        draws: &[MeshDraw3D<'_>],
+    ) {
+        let view_projection = view.view_projection();
+        self.last_view = Some(view_projection);
+        if self.flight.is_some() || gpu.busy() {
             return;
-        };
-        self.ids.clear();
-        self.ids.extend(1..=instances.len() as u32);
-        let scene = IdScene3D {
-            view: *view,
-            instances,
-            ids: &self.ids,
-            draws,
-            time,
-        };
-        if renderer.pick_3d(&scene, window, request.tag) {
-            self.queued = None;
-            self.flight = Some(Flight {
-                entities: entities.to_vec(),
-                view_projection: view.view_projection(),
-            });
         }
-    }
-
-    /// The pick in flight, once it is back, answered against `world`.
-    /// Never waits.
-    pub fn collect(&mut self, renderer: &mut Renderer, world: &World) {
-        let Some(back) = renderer.picked_3d() else {
-            return;
-        };
-        let Some(flight) = self.flight.take() else {
-            return;
-        };
-        // Lost: the flight is cleared so the next pick is drawn.
-        let Ok(pixels) = back else {
-            return;
-        };
-        self.answer = Some(answer(
-            &pixels,
-            &flight.entities,
-            flight.view_projection,
-            world,
-        ));
-    }
-
-    /// The last answer, taken.
-    pub fn take(&mut self) -> Option<Picked3D> {
-        self.answer.take()
-    }
-}
-
-/// `pixels` answered: the drawn pixel nearest the pointer, its entity —
-/// `None` when that entity is no longer alive in `world` (despawned
-/// between the pass and the readback) or its id names none of `entities`
-/// — and the world point at its depth through `view_projection`.
-fn answer(
-    pixels: &PickPixels,
-    entities: &[Entity],
-    view_projection: Mat4,
-    world: &World,
-) -> Picked3D {
-    let pointer = pixels.window.pixel.as_vec2();
-    let (ray_origin, ray_direction) = ray(view_projection, pixels.window.ndc_of(pointer));
-    let empty = Picked3D {
-        tag: pixels.tag,
-        entity: None,
-        point: None,
-        ray_origin,
-        ray_direction,
-    };
-    let Some((pixel, texel)) = pixels.nearest() else {
-        return empty;
-    };
-    let entity = (texel.id as usize)
-        .checked_sub(1)
-        .and_then(|at| entities.get(at))
-        .copied()
-        .filter(|&e| world.is_alive(e));
-    let Some(entity) = entity else {
-        return empty;
-    };
-    Picked3D {
-        entity: Some(entity),
-        point: unproject(view_projection, pixels.window.ndc_of(pixel), texel.depth),
-        ..empty
-    }
-}
-
-/// The answer of a pick that could not be drawn: nothing, and the ray.
-fn nothing(tag: u64, view: &View3D, pointer: Vec2, size: UVec2) -> Picked3D {
-    let size = size.as_vec2().max(Vec2::ONE);
-    let ndc = Vec2::new(
-        2.0 * pointer.x / size.x - 1.0,
-        1.0 - 2.0 * pointer.y / size.y,
-    );
-    let (ray_origin, ray_direction) = ray(view.view_projection(), ndc);
-    Picked3D {
-        tag,
-        entity: None,
-        point: None,
-        ray_origin,
-        ray_direction,
-    }
-}
-
-/// The ray through `ndc`: from the near plane (depth 1, reversed Z) toward
-/// depth ½ — on both projections a point further along. A view with no
-/// inverse gives the origin looking down −Z.
-fn ray(view_projection: Mat4, ndc: Vec2) -> (Vec3, Vec3) {
-    let near = unproject(view_projection, ndc, 1.0);
-    let further = unproject(view_projection, ndc, 0.5);
-    match (near, further) {
-        (Some(near), Some(further)) => match (further - near).try_normalize() {
-            Some(direction) => (near, direction),
-            None => (near, Vec3::NEG_Z),
-        },
-        _ => (Vec3::ZERO, Vec3::NEG_Z),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use fanalor_render::glam::Affine3A;
-    use fanalor_render::render3d::{PickTexel, PICK_NONE};
-
-    use super::*;
-
-    fn pixels_with(id: u32, depth: f32) -> PickPixels {
-        let side = fanalor_render::render3d::pick::PICK_SIDE as usize;
-        let mut texels = vec![
-            PickTexel {
-                id: PICK_NONE,
-                depth: 0.0
+        while let Some(&request) = self.queued.front() {
+            let pointer = request.pointer * size.as_vec2();
+            let Some(window) = PickWindow::new(pointer, size) else {
+                // Off the view by the time it was drawn: nothing there.
+                self.queued.pop_front();
+                self.answers.push(nothing(
+                    request.tag,
+                    view_projection,
+                    share_ndc(request.pointer),
+                ));
+                continue;
             };
-            side * side
-        ];
-        texels[side * side / 2] = PickTexel { id, depth };
-        PickPixels {
-            window: PickWindow::new(Vec2::new(32.0, 32.0), UVec2::splat(64)).expect("inside"),
-            tag: 5,
-            texels,
+            self.ids.clear();
+            self.ids.extend(1..=instances.len() as u32);
+            let scene = IdScene3D {
+                view: *view,
+                instances,
+                ids: &self.ids,
+                draws,
+                time,
+            };
+            if gpu.pick(&scene, window, request.tag) {
+                self.queued.pop_front();
+                self.flight = Some(Flight {
+                    tag: request.tag,
+                    entities: entities.to_vec(),
+                    view_projection,
+                });
+            }
+            return;
         }
     }
 
-    #[test]
-    fn a_despawn_between_the_pass_and_the_readback_is_ignored() {
-        let mut world = World::new();
-        let a = world.spawn();
-        let b = world.spawn();
-        let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 1.0, 0.1, None);
-        let vp = view.view_projection();
-        let hit = answer(&pixels_with(2, 0.05), &[a, b], vp, &world);
-        assert_eq!(hit.entity, Some(b));
-        assert_eq!(hit.tag, 5);
-        // The centre pixel at depth 0.05 under a 0.1 m near plane: 2 m out.
-        let point = hit.point.expect("a point");
-        assert!((point.z + 2.0).abs() < 1.0e-3, "{point:?}");
-        assert!((hit.ray_direction - Vec3::NEG_Z).length() < 0.02);
-        world.despawn(b);
-        let gone = answer(&pixels_with(2, 0.05), &[a, b], vp, &world);
-        assert_eq!(gone.entity, None, "despawned: nothing picked");
-        assert_eq!(gone.point, None);
-        // A slot reused by a new entity is not the old one.
-        let c = world.spawn();
-        let reused = answer(&pixels_with(2, 0.05), &[a, b], vp, &world);
-        assert_eq!(reused.entity, None, "{c:?} is not {b:?}");
-        // An id past the list, and nothing drawn.
-        assert_eq!(answer(&pixels_with(9, 0.5), &[a], vp, &world).entity, None);
-        assert_eq!(
-            answer(&pixels_with(PICK_NONE, 0.0), &[a], vp, &world).entity,
-            None
-        );
+    /// The pick in flight, once it is back, answered against `world`; a
+    /// lost one answered as nothing, along its ray — the flight is cleared
+    /// either way, so the next pick is drawn. Never waits.
+    pub fn collect(&mut self, gpu: &mut dyn PickGpu, world: &World) {
+        let Some(back) = gpu.picked() else {
+            return;
+        };
+        let flight = self.flight.take();
+        let picked = match (back, flight) {
+            (Ok(pixels), Some(flight)) if flight.tag == pixels.tag => {
+                answer(&pixels, &flight.entities, flight.view_projection, world)
+            }
+            (Ok(pixels), flight) => {
+                log::warn!(
+                    "a 3D pick (tag {}) came back that was not the one in flight ({:?}); \
+                     it lands on nothing",
+                    pixels.tag,
+                    flight.as_ref().map(|f| f.tag)
+                );
+                let view_projection = self.view_of(flight);
+                nothing(pixels.tag, view_projection, pixels.window.pointer_ndc())
+            }
+            (Err(lost), flight) => {
+                let view_projection = self.view_of(flight);
+                nothing(lost.tag, view_projection, lost.window.pointer_ndc())
+            }
+        };
+        self.answers.push(picked);
     }
 
-    #[test]
-    fn the_ray_runs_from_the_near_plane_through_the_pointer() {
-        let eye = Affine3A::from_translation(Vec3::new(0.0, 5.0, 0.0));
-        for view in [
-            View3D::perspective(eye, 1.0, 1.0, 0.1, None),
-            View3D::orthographic(eye, 2.0, 1.0, 0.0, 100.0),
-        ] {
-            let (origin, direction) = ray(view.view_projection(), Vec2::ZERO);
-            assert!((origin - Vec3::new(0.0, 5.0, origin.z)).length() < 1.0e-4);
-            assert!(
-                origin.z <= 0.0 && origin.z > -0.11,
-                "on the near plane: {origin:?}"
-            );
-            assert!((direction - Vec3::NEG_Z).length() < 1.0e-4);
-        }
+    /// The answers come back since the last call, oldest first, taken.
+    pub fn take(&mut self) -> Vec<Picked3D> {
+        std::mem::take(&mut self.answers)
     }
+
+    /// The view `flight` was drawn through, else the last one drawn.
+    fn view_of(&self, flight: Option<Flight>) -> Mat4 {
+        flight
+            .map(|f| f.view_projection)
+            .or(self.last_view)
+            .unwrap_or(Mat4::IDENTITY)
+    }
+}
+
+/// A pointer as a share of the view (0 to 1 from its top left) in
+/// normalised device coordinates.
+fn share_ndc(share: Vec2) -> Vec2 {
+    Vec2::new(2.0 * share.x - 1.0, 1.0 - 2.0 * share.y)
 }
