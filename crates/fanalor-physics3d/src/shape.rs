@@ -23,7 +23,8 @@ pub enum ShapeError {
     Degenerate,
     /// A convex hull of points that enclose no volume.
     FlatHull,
-    /// A mesh that names a file, which nothing reads yet.
+    /// A mesh that names a file: a model's primitive, which the physics
+    /// does not read as a collider yet.
     MeshFile(String),
     /// A mesh whose triangles parry would not take.
     BadMesh(String),
@@ -40,7 +41,7 @@ impl std::fmt::Display for ShapeError {
             ),
             Self::MeshFile(path) => write!(
                 f,
-                "mesh {path} cannot load: no mesh file format is read yet"
+                "mesh {path} cannot be a collider: a model's mesh is not read by the physics yet"
             ),
             Self::BadMesh(why) => write!(f, "its mesh is not a usable triangle mesh: {why}"),
         }

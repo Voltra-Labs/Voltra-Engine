@@ -12871,8 +12871,8 @@ is, which pairs are looked at, how impulses are found and remembered — is
   caps is a ball; a hull of fewer than four points or of no volume is
   refused (`ShapeError::FlatHull`), as are non-finite and sub-0.1 mm
   sizes. A mesh collider reads a built-in mesh's triangles from
-  `Meshes`; a file mesh is refused, said once — no mesh file format is
-  read yet (glTF is 143). Meshes are built with `FIX_INTERNAL_EDGES`, which is
+  `Meshes`; a file mesh is refused, said once — glTF is read since 143,
+  but a model primitive's triangles are not taken as a collider yet. Meshes are built with `FIX_INTERNAL_EDGES`, which is
   what keeps a hull sliding across two triangles' shared edge from
   catching on it.
 - **The step** (`step.rs`), from `PhysicsWorld3D::step_once`: place every
@@ -13006,7 +13006,9 @@ is, which pairs are looked at, how impulses are found and remembered — is
   2D's and what the slope test pins.
 - **Not yet**: sleeping, collision layers, sensors and contact events
   (149); compound colliders on a body's children and static colliders
-  under a level root (149); mesh colliders from files (after glTF, 143); ray and shape
+  under a level root (149); mesh colliders from files (glTF is read since 143: what is left is
+  taking a model primitive's triangles from `Meshes`, rebuilt when the
+  model loads or is re-imported); ray and shape
   queries, continuous collision, the character body (152); joints
   (153); rewind for lag compensation; gyroscopic torque (a long thin body
   spinning about an unstable axis does not tumble); rolling resistance
