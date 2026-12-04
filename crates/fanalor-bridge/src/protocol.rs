@@ -166,7 +166,8 @@ pub enum Command {
     /// What a gizmo drag of `entity` with `tool` — `move`, `rotate` or
     /// `scale` — from `from` to `to`, world units, does: snapped as the
     /// viewport's would be, one undo entry. Two numbers a point drag a 2D
-    /// entity, three a 3D one, by the handle `axis` names.
+    /// entity, three a 3D one, by the handle `axis` names. A turn goes the
+    /// shorter way from `from` to `to`: under half a turn a drag.
     Drag {
         /// The entity to drag.
         entity: String,

@@ -95,3 +95,13 @@ fn the_camera_inset_is_camera_inset_on_the_wire() {
         serde_json::from_str(r#"{"id":5,"command":{"op":"camera_inset"}}"#).expect("reads");
     assert_eq!(request.command, Command::CameraInset);
 }
+
+#[test]
+fn a_drag_point_of_another_length_is_refused_by_name() {
+    let error = serde_json::from_str::<DragPoint>("[1, 2, 3, 4]").expect_err("four numbers");
+    assert!(error.to_string().contains("not 4 numbers"), "{error}");
+    assert_eq!(
+        serde_json::from_str::<DragPoint>("[1, 2]").expect("two"),
+        DragPoint::D2([1.0, 2.0])
+    );
+}
