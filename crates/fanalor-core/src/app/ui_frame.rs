@@ -114,6 +114,9 @@ pub struct UiFrame<'a> {
     /// The editor view's picks: what [`take_picked_3d`](Self::take_picked_3d)
     /// answers.
     pub(super) picker: &'a mut super::draw::world3d::Picker3D,
+    /// The camera picture drawn beside the editor view: what
+    /// [`view_3d_inset`](Self::view_3d_inset) shows.
+    pub(super) inset: &'a super::draw::world3d::Inset3D,
     /// The 3D meshes, once a 3D frame made them: what
     /// [`mesh_bounds`](Self::mesh_bounds) reads.
     pub(super) meshes: Option<&'a fanalor_assets::Meshes>,
@@ -262,6 +265,30 @@ impl<'a> UiFrame<'a> {
     /// which ask it answers; every ask is answered once.
     pub fn take_picked_3d(&mut self) -> Vec<super::draw::Picked3D> {
         self.picker.take()
+    }
+
+    /// The camera picture the 3D view asked for
+    /// ([`EditorView3D::inset`](super::draw::EditorView3D::inset)), as last
+    /// drawn: its id for egui, its size in pixels and the camera it shows.
+    /// `None` until the frame after it is first asked for, and while the
+    /// camera asked for has no `Camera3D`.
+    pub fn view_3d_inset(&self) -> Option<(TextureId, (u32, u32), fanalor_ecs::Entity)> {
+        self.inset.shown()
+    }
+
+    /// The camera picture as last drawn, read back to the CPU — what
+    /// [`view_3d_inset`](Self::view_3d_inset) shows; `None` when it shows
+    /// nothing.
+    pub fn capture_view_3d_inset(&self) -> Option<crate::Screenshot> {
+        let target = self.inset.target()?;
+        let (width, height) = (target.width(), target.height());
+        let rgba =
+            fanalor_render::read_rgba8(self.device, self.queue, target.texture(), width, height);
+        Some(crate::Screenshot {
+            width,
+            height,
+            rgba,
+        })
     }
 
     /// The bounds of the mesh `path` names about its origin, as the 3D

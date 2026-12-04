@@ -82,6 +82,7 @@ impl Viewport3D {
             },
             picks: Vec::new(),
             selection: Selection3D::empty(outline()),
+            inset: None,
         }
     }
 

@@ -29,6 +29,28 @@ pub struct EditorView3D {
     pub picks: Vec<PickRequest3D>,
     /// What to outline, and how.
     pub selection: Selection3D,
+    /// A camera whose picture to draw beside the view, for the editor to
+    /// show in an inset ([`UiFrame::view_3d_inset`](crate::UiFrame::view_3d_inset));
+    /// `None` draws none.
+    pub inset: Option<CameraInset3D>,
+}
+
+/// A camera's picture the 3D view asks for beside its own: the selected
+/// [`Camera3D`](fanalor_scene::Camera3D)'s, as the game would draw it
+/// (Unity's camera preview).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CameraInset3D {
+    /// The camera's entity. One with no `Camera3D` — despawned, or the
+    /// component removed — draws nothing.
+    pub camera: Entity,
+    /// The picture's size, pixels: kept within 1 and
+    /// [`MAX_INSET`](CameraInset3D::MAX_INSET) a side.
+    pub size: (u32, u32),
+}
+
+impl CameraInset3D {
+    /// The largest inset drawn, pixels a side.
+    pub const MAX_INSET: u32 = 1024;
 }
 
 /// A pick the editor asks of its 3D view: the ID pass drawn round

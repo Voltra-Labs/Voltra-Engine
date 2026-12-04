@@ -22,7 +22,7 @@ pub mod window;
 pub use app::draw::render_settings::{
     parse_render_settings, RenderSettings, DEFAULT_RENDER_SETTINGS,
 };
-pub use app::draw::{EditorView3D, PickRequest3D, Picked3D, Selection3D};
+pub use app::draw::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub use app::headless::{Headless, HeadlessError, Screenshot, ScreenshotError};
 pub use app::{
     parse_bus_layout, parse_sorting_layers, App, LoadStats, Net, SceneChangeStatus, SceneLoad,

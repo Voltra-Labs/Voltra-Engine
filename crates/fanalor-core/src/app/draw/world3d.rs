@@ -19,6 +19,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
 mod editor_view;
+mod inset;
 mod lights;
 mod outline;
 mod picking;
@@ -29,7 +30,8 @@ mod surfaces;
 
 use clear::clear;
 pub(in crate::app) use clear::Picture3D;
-pub use editor_view::{EditorView3D, PickRequest3D, Picked3D, Selection3D};
+pub use editor_view::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
+pub(in crate::app) use inset::Inset3D;
 pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub(in crate::app) use shot::{shader_seconds, Sources3D};
@@ -69,6 +71,8 @@ pub(in crate::app) struct World3D {
     pub editor_view: Option<EditorView3D>,
     /// The editor view's picks and selection outline.
     pub picker: Picker3D,
+    /// The camera picture the editor view asked for beside it.
+    pub inset: Inset3D,
 }
 
 impl World3D {
