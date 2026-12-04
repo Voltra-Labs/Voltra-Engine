@@ -24,6 +24,7 @@ mod lighting;
 mod mesh;
 mod mesh_data;
 mod pass;
+pub mod pick;
 mod scene;
 mod shadow;
 mod sky;
@@ -49,6 +50,10 @@ pub use lighting::{
 pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
 pub use pass::Pass3D;
+pub use pick::{
+    unproject, IdScene3D, Outline3D, OutlinePass3D, PickPass3D, PickPixels, PickTexel, PickWindow,
+    PICK_FORMAT, PICK_NONE,
+};
 pub use scene::{Look3D, MeshDraw3D, Overlay3D, Scene3D};
 pub use shadow::{
     cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D,

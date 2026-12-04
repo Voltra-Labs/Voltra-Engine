@@ -28,8 +28,8 @@ impl AlphaClass {
     }
 }
 
-/// Which pass a surface pipeline draws for. The main colour pass and the
-/// shadow map's; picking (146) is its later variant.
+/// Which pass a surface pipeline draws for: the main colour pass, the
+/// shadow map's, and the editor's ID pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SurfacePass {
     /// The camera's colour and depth.
@@ -39,6 +39,12 @@ pub enum SurfacePass {
     /// front of the cascade flattened onto it (`vs_shadow`), an opaque
     /// surface with no fragment stage, a masked one cut out (`fs_cutout`).
     Shadow,
+    /// The editor's ID pass (stage 146): each fragment's instance id and
+    /// depth into [`PICK_FORMAT`](crate::render3d::PICK_FORMAT), depth
+    /// tested and written whatever the alpha class — an opaque surface
+    /// whole (`fs_id`), a masked or blended one where it shows
+    /// (`fs_id_cutout`) — so a click picks what is seen.
+    Id,
 }
 
 /// What a surface pipeline's vertex stage reads. A mesh's own vertices

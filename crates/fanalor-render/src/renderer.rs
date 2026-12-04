@@ -24,6 +24,7 @@ mod gpu_timing;
 mod layer;
 mod light_layers;
 mod normals;
+mod pick3d;
 mod post_chain;
 mod shadow3d;
 mod sky3d;
@@ -80,6 +81,9 @@ pub struct Renderer {
     /// The 3D pass and its targets, made with the first 3D frame: a 2D
     /// game never builds them.
     state3d: world3d::State3D,
+    /// The editor's ID passes — its picks and the selection outline —
+    /// made with the first: a game never builds them.
+    pick3d: pick3d::Pick3D,
     /// The composite's pipeline, blending pictures premultiplied; made
     /// with the first frame of several cameras.
     composite: std::sync::OnceLock<crate::pipeline::SpritePipeline>,
@@ -205,6 +209,7 @@ impl Renderer {
             skin,
             frame_target: None,
             state3d: world3d::State3D::default(),
+            pick3d: pick3d::Pick3D::default(),
             composite: std::sync::OnceLock::new(),
             viewport_binding,
             camera,

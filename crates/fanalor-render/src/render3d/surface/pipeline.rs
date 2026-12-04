@@ -3,6 +3,7 @@
 use super::key::{AlphaClass, SurfaceKey, SurfacePass, SurfaceVertex};
 use crate::render3d::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 use crate::render3d::instance::Instance3D;
+use crate::render3d::pick::{pick_id_layout, PICK_FORMAT};
 use crate::render3d::shadow::{SHADOW_DEPTH_COMPARE, SHADOW_FORMAT};
 use crate::render3d::vertex::Vertex3D;
 use crate::render3d::winding::Winding;
@@ -33,8 +34,10 @@ pub(super) fn build(
     key: SurfaceKey,
 ) -> wgpu::RenderPipeline {
     let SurfaceVertex::Plain = key.vertex;
-    if key.pass == SurfacePass::Shadow {
-        return build_shadow(device, layout, module, key);
+    match key.pass {
+        SurfacePass::Main => {}
+        SurfacePass::Shadow => return build_shadow(device, layout, module, key),
+        SurfacePass::Id => return build_id(device, layout, module, key),
     }
     let coverage = samples > 1;
     let (entry, blend, write) = match key.alpha {
@@ -137,6 +140,61 @@ fn build_shadow(
             format: SHADOW_FORMAT,
             depth_write_enabled: Some(true),
             depth_compare: Some(SHADOW_DEPTH_COMPARE),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// The ID pass's pipeline for `key`: the instance's id and the fragment's
+/// depth into [`PICK_FORMAT`], depth tested and written as the main pass
+/// is (reversed Z), one sample, the ids from a third vertex buffer
+/// ([`pick_id_layout`]). An opaque surface writes wherever it covers
+/// (`fs_id`); a masked or blended one runs `surface()` and writes only
+/// where it shows (`fs_id_cutout`). Culled as the main pass culls, so a
+/// one-sided surface is picked from the side it is seen from.
+fn build_id(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    module: &wgpu::ShaderModule,
+    key: SurfaceKey,
+) -> wgpu::RenderPipeline {
+    let entry = match key.alpha {
+        AlphaClass::Opaque => "fs_id",
+        AlphaClass::Mask | AlphaClass::Blend => "fs_id_cutout",
+    };
+    let label = format!("surface-3d-{key:?}");
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(&label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_id"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(Vertex3D::layout()),
+                Some(Instance3D::layout()),
+                Some(pick_id_layout()),
+            ],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(entry),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: PICK_FORMAT,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: primitive(key),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(DEPTH_COMPARE),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),

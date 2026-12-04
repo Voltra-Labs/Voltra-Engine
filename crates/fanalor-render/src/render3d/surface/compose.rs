@@ -105,16 +105,37 @@ fn fs_cutout(vertex: VertexOut, @builtin(front_facing) front: bool) {
         discard;
     }
 }
+
+// The editor's ID pass: an opaque surface's id and depth, whole.
+@fragment
+fn fs_id(vertex: IdVertexOut) -> @location(0) vec2<u32> {
+    return id_texel(vertex);
+}
+
+// The ID pass of a masked or blended surface: only where it shows — a
+// mask above its cutoff, a blend above `ID_ALPHA_FLOOR` — so a click
+// through a leaf's cut-out or a glass's clear part picks what is behind.
+@fragment
+fn fs_id_cutout(vertex: IdVertexOut, @builtin(front_facing) front: bool) -> @location(0) vec2<u32> {
+    let in = surface_input(id_vertex(vertex), front);
+    let s = surface(in);
+    if s.alpha < max(surface_cutoff(), ID_ALPHA_FLOOR) {
+        discard;
+    }
+    return id_texel(vertex);
+}
 "#;
 
 /// The fragment entry points every composed surface shader has, by pass:
-/// the main pass's four and the depth-only cut-out.
-pub const SURFACE_ENTRIES: [&str; 5] = [
+/// the main pass's four, the depth-only cut-out and the ID pass's two.
+pub const SURFACE_ENTRIES: [&str; 7] = [
     "fs_opaque",
     "fs_mask",
     "fs_mask_coverage",
     "fs_blend",
     "fs_cutout",
+    "fs_id",
+    "fs_id_cutout",
 ];
 
 /// The whole WGSL for a surface material whose own source is `source`,
