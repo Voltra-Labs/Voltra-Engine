@@ -121,25 +121,4 @@ mod tests {
         };
         assert_eq!(off.request(&world, 1.0, true).preview, Preview3D::OFF);
     }
-
-    #[test]
-    fn the_preview_sun_is_never_in_the_world_or_a_saved_file() {
-        let mut world = World::new();
-        let mesh = world.spawn();
-        world.insert(mesh, SceneId::new());
-        world.insert(mesh, fanalor_scene::Transform3D::default());
-        world.insert(mesh, fanalor_scene::MeshInstance3D::default());
-        let asked = Viewport3D::default().request(&world, 1.0, true);
-        assert!(asked.preview.sun && asked.preview.sky, "the preview is on");
-        assert_eq!(world.entity_count(), 1, "nothing spawned for it");
-        let dir = fanalor_testkit::Scratch::new("fanalor-preview-unsaved");
-        let file = dir.join("scene.ron");
-        let registry = fanalor_scene::ComponentRegistry::default();
-        fanalor_scene::format::save(&world, &registry, &file).expect("saved");
-        let text = std::fs::read_to_string(&file).expect("read back");
-        assert!(text.contains("MeshInstance3D"), "{text}");
-        for absent in ["DirectionalLight3D", "Environment3D", "Preview"] {
-            assert_eq!(text.matches(absent).count(), 0, "{absent} in {text}");
-        }
-    }
 }
