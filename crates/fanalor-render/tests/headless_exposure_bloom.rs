@@ -63,7 +63,6 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
             },
             ..PostSettings::NEUTRAL
         },
-        ..Look3D::NEUTRAL
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &look, Layer::EMPTY);
