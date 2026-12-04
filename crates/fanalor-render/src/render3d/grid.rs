@@ -57,6 +57,15 @@ impl GridUniform {
         } else {
             Vec2::ZERO
         };
+        // The lines are found from a major crossing near the centre, so a
+        // fragment's distance to them is a small number however far out
+        // the grid is.
+        let major = positive(grid.spacing) * grid.major_every.max(1) as f32;
+        let origin = if major > 0.0 && (center / major).is_finite() {
+            (center / major).floor() * major
+        } else {
+            Vec2::ZERO
+        };
         let color = grid
             .color
             .map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
@@ -67,7 +76,7 @@ impl GridUniform {
                 extent * Grid3D::FADE_FROM,
                 extent,
             ],
-            center: [center.x, center.y, 0.0, 0.0],
+            center: [center.x, center.y, origin.x, origin.y],
             color: [color[0], color[1], color[2], color[3].min(1.0)],
         }
     }
@@ -220,7 +229,15 @@ mod tests {
         let uniform = GridUniform::new(&grid);
         assert!(uniform.draws());
         assert_eq!(uniform.params, [1.0, 10.0, 40.0, 80.0]);
-        assert_eq!(uniform.center, [2.0, -3.0, 0.0, 0.0]);
+        // The origin: the major crossing at or below the centre.
+        assert_eq!(uniform.center, [2.0, -3.0, 0.0, -10.0]);
+        let far = GridUniform::new(&Grid3D {
+            center: Vec2::new(1.0e6 + 3.5, -2.0e6 - 12.0),
+            ..grid
+        });
+        assert_eq!(far.center[2..], [1.0e6, -2.0e6 - 20.0]);
+        let offset = Vec2::new(far.center[0] - far.center[2], far.center[1] - far.center[3]);
+        assert!(offset.cmpge(Vec2::ZERO).all() && offset.cmplt(Vec2::splat(10.0)).all());
         for broken in [
             Grid3D {
                 spacing: f32::NAN,
