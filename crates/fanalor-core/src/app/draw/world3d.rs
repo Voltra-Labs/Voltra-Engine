@@ -22,6 +22,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
 mod lights;
+mod models;
 mod previews;
 mod shadows;
 mod surfaces;
@@ -36,6 +37,8 @@ use surfaces::Surfaces;
 pub(in crate::app) struct World3D {
     /// Every mesh by handle; made with the first 3D frame.
     meshes: Option<Meshes>,
+    /// The glTF models mesh instances name parts of: see `models.rs`.
+    models: models::SceneModels,
     /// Last shot's draw list, rebuilt in place for each.
     list: DrawList3D,
     /// Threads to cull a long list across; made with the first long one.

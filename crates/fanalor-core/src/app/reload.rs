@@ -109,6 +109,19 @@ impl App {
             if atlases.reload(&path) {
                 continue;
             }
+            // A model, or a buffer one reads: its parts swap in under
+            // their handles.
+            if let Some(materials) = self.materials.as_mut() {
+                if self.world3d.reload_model(
+                    &path,
+                    materials,
+                    textures,
+                    device,
+                    renderer.context().queue(),
+                ) {
+                    continue;
+                }
+            }
             if !textures.reload(device, renderer.context().queue(), &path) {
                 continue;
             }
