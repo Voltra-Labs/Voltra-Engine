@@ -70,6 +70,13 @@ impl Paint {
         self.tool = tool;
     }
 
+    /// Ends a stroke in progress without its release: the cells it has
+    /// painted so far stay (each frame's are already in the history), a
+    /// rectangle not yet released is not drawn.
+    pub fn cancel_stroke(&mut self) {
+        self.stroke = None;
+    }
+
     /// The selection, if it is a layer and a paint tool is armed: the layer a
     /// viewport drag paints.
     pub fn target(&self, world: &World, selected: Option<Entity>) -> Option<Entity> {

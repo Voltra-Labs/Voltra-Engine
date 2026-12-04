@@ -66,8 +66,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // of the 2D tools below — picking, placing and gizmos in 3D are
             // stages 146 and 147.
             if editor.views.dimension() == crate::view3d::dimension::Dimension::D3 {
-                editor.gizmo.cancel_drag();
-                editor.marquee.cancel();
+                crate::prefab_mode::drop_held_tools(editor);
                 crate::view3d::show(editor, ui, frame, &scene);
                 return;
             }
