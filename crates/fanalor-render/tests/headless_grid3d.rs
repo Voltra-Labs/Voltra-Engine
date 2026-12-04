@@ -100,10 +100,7 @@ fn the_grid_s_lines_fall_where_its_spacing_says_and_hide_behind_a_cube() {
         None,
         Overlay3D::NONE,
     );
-    assert!(
-        empty.iter().all(|&p| !bright(p)),
-        "no grid, nothing drawn"
-    );
+    assert!(empty.iter().all(|&p| !bright(p)), "no grid, nothing drawn");
 
     let grid = shot(
         &mut gpu,

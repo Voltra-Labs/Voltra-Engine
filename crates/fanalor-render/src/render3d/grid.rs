@@ -57,7 +57,9 @@ impl GridUniform {
         } else {
             Vec2::ZERO
         };
-        let color = grid.color.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
+        let color = grid
+            .color
+            .map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
         Self {
             params: [
                 positive(grid.spacing),
