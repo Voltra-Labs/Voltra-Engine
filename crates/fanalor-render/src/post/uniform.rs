@@ -12,8 +12,10 @@ pub(super) struct PostUniform {
     /// x: bloom intensity, y: the tone curve's number, z: 1 for a 3D
     /// picture in straight alpha; w unused.
     bloom: [f32; 4],
-    /// A 3D picture's exposure: x the fixed EV100, y 1 to read the adapted
-    /// one instead; zw unused.
+    /// A 3D picture's exposure: x the fixed exposure's scale,
+    /// `2^(15 − EV100)` made here — exactly 1.0 at EV100 15, so simple
+    /// units multiply every pixel by 1 and change none — y 1 to read the
+    /// adapted EV100 instead; zw unused.
     exposure: [f32; 4],
 }
 
@@ -27,12 +29,12 @@ impl PostUniform {
         self
     }
 
-    /// Exposed as `exposure` says: its fixed EV100 (15 when not finite),
-    /// or the adapted one when it has a target.
+    /// Exposed as `exposure` says: its fixed EV100's scale
+    /// ([`Exposure3D::scale`](crate::render3d::Exposure3D::scale)), or the
+    /// adapted one when it has a target.
     pub(super) fn with_exposure(mut self, exposure: &super::Exposed<'_>) -> Self {
-        let ev = exposure.ev100;
         self.exposure = [
-            if ev.is_finite() { ev } else { 15.0 },
+            crate::render3d::Exposure3D::scale(exposure.ev100),
             f32::from(u8::from(exposure.adapted.is_some())),
             0.0,
             0.0,
@@ -61,7 +63,7 @@ impl PostUniform {
                 0.0,
                 0.0,
             ],
-            exposure: [15.0, 0.0, 0.0, 0.0],
+            exposure: [1.0, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -88,11 +90,22 @@ mod tests {
         assert_eq!(u.tint_exposure, [0.0, 1.0, 2.0, 1.0]);
         assert_eq!(u.grade, [0.0, 1.0, 1.0, 1.0]);
         assert_eq!(u.bloom[0], 0.0);
-        assert_eq!(u.exposure, [15.0, 0.0, 0.0, 0.0], "EV100 15 unless told");
-        let bad = super::super::Exposed {
-            ev100: f32::NAN,
-            adapted: None,
+        assert_eq!(u.exposure, [1.0, 0.0, 0.0, 0.0], "EV100 15 unless told");
+        let at = |ev100: f32| {
+            u.with_exposure(&super::super::Exposed {
+                ev100,
+                adapted: None,
+            })
+            .exposure[0]
         };
-        assert_eq!(u.with_exposure(&bad).exposure[0], 15.0);
+        // Bit for bit 1.0: a pixel times it is the pixel.
+        assert_eq!(at(15.0).to_bits(), 1.0f32.to_bits());
+        assert_eq!(
+            at(super::super::Exposed::SIMPLE.ev100).to_bits(),
+            1.0f32.to_bits()
+        );
+        assert_eq!(at(f32::NAN), 1.0);
+        assert_eq!(at(17.0), 0.25);
+        assert_eq!(at(1e30), 2f32.powi(-25), "held at EV100 40");
     }
 }

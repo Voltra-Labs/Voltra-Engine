@@ -88,14 +88,16 @@ fn tone(colour: vec3<f32>, curve: f32) -> vec3<f32> {
 @group(0) @binding(4)
 var exposure_map: texture_2d<f32>;
 
-// What the stored light is multiplied by: 2^(15 − EV100), the EV100 fixed
-// or adapted (`render3d::Exposure3D::scale`). One that is not a finite
-// number exposes at 15.
+// What the stored light is multiplied by: a fixed exposure's
+// 2^(15 − EV100) as the CPU made it — exactly 1.0 at 15, so simple units
+// change no pixel (`render3d::Exposure3D::scale`) — or the adapted EV100's,
+// held in −20..40 as there. One that is not a finite number exposes at 15.
 fn exposure_scale() -> f32 {
     let adapted = textureLoad(exposure_map, vec2<i32>(0, 0), 0);
-    let ev = select(params.exposure.x, adapted.r + adapted.g, params.exposure.y > 0.5 && adapted.a > 0.5);
+    let ev = adapted.r + adapted.g;
     let ok = (bitcast<u32>(ev) & 0x7f800000u) != 0x7f800000u;
-    return exp2(15.0 - select(15.0, ev, ok));
+    let read = params.exposure.y > 0.5 && adapted.a > 0.5;
+    return select(params.exposure.x, exp2(15.0 - clamp(select(15.0, ev, ok), -20.0, 40.0)), read);
 }
 
 // Both samples come before any choice: WebGPU allows `textureSample` in
