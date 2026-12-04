@@ -183,3 +183,6 @@ impl Gizmo {
         );
     }
 }
+
+#[cfg(test)]
+mod tests;
