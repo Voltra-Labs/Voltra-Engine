@@ -2,6 +2,9 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::post::Exposed;
+use crate::render3d::Exposure3D;
+
 /// How much glow, from what.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BloomSettings {
@@ -44,17 +47,28 @@ pub(super) struct BloomUniform {
 }
 
 impl BloomUniform {
-    pub(super) fn new(settings: &BloomSettings) -> Self {
+    /// `settings` made safe. The threshold and knee are in light as
+    /// `exposure` exposes it: the shader multiplies them by `w`, a fixed
+    /// exposure's `1 / scale` (exactly 1 at EV100 15), or when `w` is 0
+    /// by the adapted exposure's.
+    pub(super) fn new(settings: &BloomSettings, exposure: &Exposed<'_>) -> Self {
         let finite = |v: f32, fallback: f32| if v.is_finite() { v } else { fallback };
         let threshold = finite(settings.threshold, 0.8).max(0.0);
         let softness = finite(settings.softness, 0.5).clamp(0.0, 1.0);
+        // A knee of zero would divide by zero in the shader's ease.
+        let knee = (threshold * softness).max(1e-4);
+        // Held in −20..40, the scale is 2⁻²⁵..2³⁵: the knee times its
+        // inverse stays a positive normal float either way.
+        let by = match exposure.adapted {
+            Some(_) => 0.0,
+            None => 1.0 / Exposure3D::scale(exposure.ev100),
+        };
         Self {
             params: [
                 threshold,
-                // A knee of zero would divide by zero in the shader's ease.
-                (threshold * softness).max(1e-4),
+                knee,
                 finite(settings.radius, 1.0).clamp(0.25, 4.0),
-                0.0,
+                by,
             ],
         }
     }
@@ -72,14 +86,53 @@ mod tests {
             ..BloomSettings::OFF
         }
         .is_on());
-        let u = BloomUniform::new(&BloomSettings {
-            intensity: 1.0,
-            threshold: -1.0,
-            softness: 0.0,
-            radius: f32::INFINITY,
-        });
+        let u = BloomUniform::new(
+            &BloomSettings {
+                intensity: 1.0,
+                threshold: -1.0,
+                softness: 0.0,
+                radius: f32::INFINITY,
+            },
+            &Exposed::SIMPLE,
+        );
         assert_eq!(u.params[0], 0.0);
         assert!(u.params[1] > 0.0, "the knee never divides by zero");
         assert_eq!(u.params[2], 1.0);
+        assert_eq!(u.params[3], 1.0, "as stored");
+    }
+
+    #[test]
+    fn the_threshold_is_in_light_as_exposed() {
+        let on = BloomSettings {
+            intensity: 1.0,
+            threshold: 0.8,
+            softness: 0.5,
+            radius: 1.0,
+        };
+        let at = |ev100: f32| {
+            BloomUniform::new(
+                &on,
+                &Exposed {
+                    ev100,
+                    adapted: None,
+                },
+            )
+            .params
+        };
+        // EV100 15: as written, times exactly 1.
+        assert_eq!(at(15.0)[0].to_bits(), 0.8f32.to_bits());
+        assert_eq!(at(15.0)[1].to_bits(), 0.4f32.to_bits());
+        assert_eq!(at(15.0)[3].to_bits(), 1.0f32.to_bits());
+        // Two EV darker exposed: four times the stored light to bloom.
+        assert_eq!(at(17.0)[3], 4.0);
+        // Nonsense exposures stay finite and positive, the knee too.
+        for ev100 in [1e30, -1e30, f32::NAN] {
+            let p = at(ev100);
+            let knee = p[1] * p[3];
+            assert!(
+                knee.is_finite() && knee > f32::MIN_POSITIVE,
+                "{ev100}: {p:?}"
+            );
+        }
     }
 }

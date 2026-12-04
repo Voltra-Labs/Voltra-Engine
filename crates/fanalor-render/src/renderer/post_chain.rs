@@ -66,9 +66,16 @@ pub(super) fn record_post(
             chain.layers,
         )
         .unwrap_or(drawn);
-    let glow = chain
-        .bloom
-        .add(&mut graph, device, queue, scene, width, height, &post.bloom);
+    let glow = chain.bloom.add(
+        &mut graph,
+        device,
+        queue,
+        scene,
+        width,
+        height,
+        &post.bloom,
+        &exposure,
+    );
     let reads: Vec<Slot> = std::iter::once(scene).chain(glow).collect();
     let aspect = aspect_of(width, height);
     graph.add_pass("grade", &reads, &[frame], move |encoder, views| {

@@ -9,6 +9,7 @@
 use wgpu::util::DeviceExt;
 
 use crate::graph::{RenderGraph, Slot, TextureDesc};
+use crate::post::Exposed;
 use crate::shader;
 
 mod settings;
@@ -45,6 +46,8 @@ pub struct BloomPass {
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     sampler: wgpu::Sampler,
+    /// Bound in an adapted exposure's place when the exposure is fixed.
+    no_exposure: wgpu::TextureView,
 }
 
 impl BloomPass {
@@ -77,6 +80,17 @@ impl BloomPass {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
+                    },
+                    count: None,
+                },
+                // An adapted exposure, read with `textureLoad`.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
                     },
                     count: None,
                 },
@@ -127,7 +141,7 @@ impl BloomPass {
         let upsample = pipeline("fs_upsample", Some(additive));
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("bloom-uniform"),
-            contents: bytemuck::bytes_of(&BloomUniform::new(&BloomSettings::OFF)),
+            contents: bytemuck::bytes_of(&BloomUniform::new(&BloomSettings::OFF, &Exposed::SIMPLE)),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -138,6 +152,22 @@ impl BloomPass {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let no_exposure = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("bloom-no-exposure"),
+                size: wgpu::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: crate::render3d::EXPOSURE_FORMAT,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&wgpu::TextureViewDescriptor::default());
         Self {
             prefilter,
             downsample,
@@ -145,11 +175,14 @@ impl BloomPass {
             layout,
             uniform,
             sampler,
+            no_exposure,
         }
     }
 
     /// Adds the chain over `source` — the drawn scene, read linear, at
     /// `width` × `height` — to `graph`, returning the slot holding the glow.
+    /// The threshold is in light as `exposure` exposes it
+    /// ([`Exposed::SIMPLE`] for a 2D scene: as stored).
     ///
     /// `None` when bloom is off or the frame is too small for one level; the
     /// caller then adds nothing.
@@ -163,6 +196,7 @@ impl BloomPass {
         width: u32,
         height: u32,
         settings: &BloomSettings,
+        exposure: &Exposed<'a>,
     ) -> Option<Slot> {
         if !settings.is_on() {
             return None;
@@ -174,8 +208,9 @@ impl BloomPass {
         queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::bytes_of(&BloomUniform::new(settings)),
+            bytemuck::bytes_of(&BloomUniform::new(settings, exposure)),
         );
+        let adapted = exposure.adapted.unwrap_or(&self.no_exposure);
         let slots: Vec<Slot> = sizes
             .iter()
             .map(|&(width, height)| {
@@ -202,6 +237,7 @@ impl BloomPass {
                     pipeline,
                     views.get(from),
                     views.get(to),
+                    adapted,
                     true,
                 );
             });
@@ -216,6 +252,7 @@ impl BloomPass {
                     &self.upsample,
                     views.get(from),
                     views.get(to),
+                    adapted,
                     false,
                 );
             });
@@ -230,6 +267,7 @@ impl BloomPass {
         pipeline: &wgpu::RenderPipeline,
         source: &wgpu::TextureView,
         target: &wgpu::TextureView,
+        exposure: &wgpu::TextureView,
         clear: bool,
     ) {
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -247,6 +285,10 @@ impl BloomPass {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: self.uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(exposure),
                 },
             ],
         });

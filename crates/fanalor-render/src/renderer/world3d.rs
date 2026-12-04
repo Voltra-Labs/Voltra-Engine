@@ -178,12 +178,9 @@ impl Renderer {
             look.eye,
         );
         let exposure = Self::exposed(&self.exposure3d, &look.exposure, look.eye);
-        // Bloom's threshold is in light as exposed: under a fixed exposure
-        // it is moved by the scale; an adapted one is Not yet.
-        let mut post = look.post;
-        if exposure.adapted.is_none() {
-            post.bloom.threshold /= crate::render3d::Exposure3D::scale(exposure.ev100);
-        }
+        // Bloom's threshold is in light as exposed: the bloom pass moves
+        // it by the fixed or adapted exposure.
+        let post = look.post;
         let unlit = Lighting::default();
         record_post(
             &self.ctx,

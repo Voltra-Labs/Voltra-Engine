@@ -63,7 +63,16 @@ fn frame(post: PostSettings) -> Option<(Vec<Rgba>, usize)> {
     let mut graph = RenderGraph::new();
     let source = graph.import(scene.view());
     let target = graph.import_output(output.view());
-    let glow = bloom.add(&mut graph, &device, &queue, source, SIZE, SIZE, &post.bloom);
+    let glow = bloom.add(
+        &mut graph,
+        &device,
+        &queue,
+        source,
+        SIZE,
+        SIZE,
+        &post.bloom,
+        &fanalor_render::post::Exposed::SIMPLE,
+    );
     let reads: Vec<Slot> = std::iter::once(source).chain(glow).collect();
     let (device_ref, queue_ref) = (&device, &queue);
     graph.add_pass("grade", &reads, &[target], move |encoder, views| {
