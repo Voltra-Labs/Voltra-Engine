@@ -214,6 +214,29 @@ jobs:
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
 
+  # Stage 148's gate (docs/ARCHITECTURE.md, "3D bodies step through parry's
+  # manifolds and our TGS Soft"), in release on the runner: a ten-box
+  # stack's top within 1 cm and 1° over 10 s, and a thousand-body pile
+  # under 4 ms median a step. Its own job, so no other build shares the
+  # runner's cores while it is timed. The log carries both numbers.
+  physics3d-gate:
+    name: 3D physics gate (release)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: physics3d-gate
+      - name: ALSA and udev headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - name: The stack and the pile
+        env:
+          RUST_LOG: info
+        run: |
+          nproc
+          cargo test --release -p fanalor-physics3d --test gate -- --include-ignored --nocapture --test-threads=1
+
   # The benchmark suite (crates/fanalor-bench, docs/ARCHITECTURE.md stage
   # 107), run on the base and on this commit in the same job, on the same
   # runner, three rounds interleaved so a slow minute of the machine falls
