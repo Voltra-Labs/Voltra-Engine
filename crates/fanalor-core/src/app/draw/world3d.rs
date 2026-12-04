@@ -64,6 +64,13 @@ pub(in crate::app) struct World3D {
 }
 
 impl World3D {
+    /// Every mesh by handle, made the first time anything asks: the 3D
+    /// physics reads a mesh collider's triangles from the same store the
+    /// frame draws them from, headless included.
+    pub fn meshes(&mut self) -> &Meshes {
+        self.meshes.get_or_insert_with(Meshes::new)
+    }
+
     /// Reads `default.render.ron` under `root` the first time a frame has a
     /// 3D camera, and hands the renderer its MSAA (the shadow resolution is
     /// read by each shot).

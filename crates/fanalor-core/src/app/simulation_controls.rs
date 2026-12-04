@@ -43,4 +43,14 @@ impl App {
     pub fn physics_mut(&mut self) -> &mut PhysicsWorld2D {
         &mut self.physics_world
     }
+
+    /// The 3D simulation: what its last step found touching, its tuning.
+    pub fn physics_3d(&self) -> &fanalor_physics3d::PhysicsWorld3D {
+        &self.physics_world_3d
+    }
+
+    /// The 3D simulation, to tune or to reset.
+    pub fn physics_3d_mut(&mut self) -> &mut fanalor_physics3d::PhysicsWorld3D {
+        &mut self.physics_world_3d
+    }
 }

@@ -58,7 +58,8 @@ use fanalor_assets::{AssetPath, AssetWatcher, Atlases, Clips, Fonts, Textures};
 use fanalor_audio::Audio;
 use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::PhysicsWorld2D;
-use fanalor_render::glam::Vec2;
+use fanalor_physics3d::PhysicsWorld3D;
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_render::{LineBatch, RenderTarget, Renderer};
 use fanalor_scene::{ComponentRegistry, Prefabs};
 use winit::event_loop::EventLoop;
@@ -227,6 +228,12 @@ pub struct App {
     /// Negative y is down, matching the scene's axes. A game that wants
     /// top-down movement sets this to zero rather than reaching for a flag.
     pub gravity: Vec2,
+    /// The 3D simulation: its tuning, each collider's geometry and the
+    /// impulses warm starting reads. It steps in the same fixed tick as the
+    /// 2D one, after it, and only while the world holds a 3D body.
+    physics_world_3d: PhysicsWorld3D,
+    /// The 3D world's gravity, in metres per second squared; y is up.
+    pub gravity_3d: Vec3,
     /// Overlay segments, emptied and rebuilt by the UI every frame.
     lines: LineBatch,
     /// Tilemap chunks kept from one frame's sprite batch to the next.
@@ -276,6 +283,9 @@ pub struct App {
 /// whether physics is working.
 const DEFAULT_GRAVITY: Vec2 = Vec2::new(0.0, -9.81);
 
+/// Earth's gravity in the 3D world: y is up there too, and a unit is a metre.
+const DEFAULT_GRAVITY_3D: Vec3 = Vec3::new(0.0, -9.81, 0.0);
+
 impl App {
     /// An app opening a window as `config` describes, saving under a
     /// directory named after its title until told otherwise.
@@ -289,6 +299,7 @@ impl App {
             // non-zero field without hand-writing the whole impl for a struct
             // that is otherwise all `None`.
             gravity: DEFAULT_GRAVITY,
+            gravity_3d: DEFAULT_GRAVITY_3D,
             ..Default::default()
         }
     }
