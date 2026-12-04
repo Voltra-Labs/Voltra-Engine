@@ -29,19 +29,21 @@ pub fn classify(raw: &str) -> Result<Uri, String> {
     if let Some(data) = strip_prefix_ignore_case(raw, "data:") {
         return decode_data(data);
     }
-    if let Some(scheme) = scheme(raw) {
+    if raw.is_empty() {
+        return Err("the URI is empty".to_owned());
+    }
+    // Judged as decoded, so `%2Fetc` or `C%3A` cannot slip past as a
+    // relative path and be decoded into an absolute one afterwards.
+    let decoded = percent_decode(raw)?.replace('\\', "/");
+    if let Some(scheme) = scheme(&decoded) {
         return Err(format!(
             "the `{scheme}:` scheme is not followed; only `data:` URIs and paths beside the file are"
         ));
     }
-    if raw.starts_with('/') || raw.starts_with('\\') {
+    if decoded.starts_with('/') {
         return Err("an absolute path is not followed; name a file beside the model".to_owned());
     }
-    if raw.is_empty() {
-        return Err("the URI is empty".to_owned());
-    }
-    let decoded = percent_decode(raw)?;
-    Ok(Uri::Relative(decoded.replace('\\', "/")))
+    Ok(Uri::Relative(decoded))
 }
 
 /// The URI cut to a length fit for a message: a `data:` URI can be
@@ -82,8 +84,13 @@ fn decode_data(data: &str) -> Result<Uri, String> {
     if !parts.any(|p| p.trim().eq_ignore_ascii_case("base64")) {
         return Err("a `data:` URI must be base64".to_owned());
     }
+    // Line breaks and spaces some exporters wrap base64 in are not data.
+    let payload: Vec<u8> = payload
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
     let bytes = base64::engine::general_purpose::STANDARD
-        .decode(payload.trim())
+        .decode(payload)
         .map_err(|e| format!("its base64 does not decode: {e}"))?;
     Ok(Uri::Data {
         bytes,
@@ -98,8 +105,11 @@ fn percent_decode(raw: &str) -> Result<String, String> {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' {
+            // Two hex digits exactly: `from_str_radix` alone would take
+            // `%+f` as 15.
             let hex = raw
                 .get(i + 1..i + 3)
+                .filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))
                 .and_then(|h| u8::from_str_radix(h, 16).ok())
                 .ok_or_else(|| format!("`%` at byte {i} is not followed by two hex digits"))?;
             out.push(hex);
@@ -146,11 +156,26 @@ mod tests {
             ("data:;base64,@@@", "does not decode"),
             ("a%2", "two hex digits"),
             ("a%ff.bin", "not UTF-8"),
+            ("a%+f.bin", "two hex digits"),
+            ("%2Fetc/passwd", "absolute"),
+            ("%5Cetc/passwd", "absolute"),
+            ("C%3A/Windows/a.bin", "`C:` scheme"),
             ("", "empty"),
         ] {
             let e = classify(uri).expect_err(uri);
             assert!(e.contains(says), "{uri}: {e}");
         }
+    }
+
+    #[test]
+    fn whitespace_inside_base64_is_skipped() {
+        assert_eq!(
+            classify("data:;base64,AA\r\n EC").expect("data"),
+            Uri::Data {
+                bytes: vec![0, 1, 2],
+                mime_type: None,
+            }
+        );
     }
 
     #[test]

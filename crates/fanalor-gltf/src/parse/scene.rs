@@ -75,11 +75,15 @@ pub(super) fn read_nodes(
         .default_scene()
         .or_else(|| document.scenes().next());
     let roots = match scene {
-        Some(scene) => scene
-            .nodes()
-            .map(|n| n.index())
-            .filter(|&n| parent[n].is_none())
-            .collect(),
+        // Each once, in the scene's order, however often it is listed.
+        Some(scene) => {
+            let mut listed = vec![false; count];
+            scene
+                .nodes()
+                .map(|n| n.index())
+                .filter(|&n| parent[n].is_none() && !std::mem::replace(&mut listed[n], true))
+                .collect()
+        }
         None => parentless,
     };
     Ok((nodes, roots))

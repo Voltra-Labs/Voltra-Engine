@@ -26,6 +26,10 @@ pub(crate) enum Ignored {
     MixedUvTransforms,
     /// A node whose matrix has no rotation to recover (a zero scale).
     DegenerateRotation,
+    /// A `TEXCOORD_0` that is not a finite number.
+    NonFiniteUvs,
+    /// A material factor outside its range, or not a finite number.
+    OutOfRangeFactors,
 }
 
 impl Ignored {
@@ -51,6 +55,11 @@ impl Ignored {
             }
             Self::DegenerateRotation => {
                 "nodes whose matrix has a zero scale have no rotation to recover: identity is used"
+            }
+            Self::NonFiniteUvs => "TEXCOORD_0 values that are not finite numbers are read as 0",
+            Self::OutOfRangeFactors => {
+                "material factors outside their range are clamped into it, and ones that are \
+                 not finite numbers read as their default"
             }
         }
     }

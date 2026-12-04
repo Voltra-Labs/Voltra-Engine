@@ -8,7 +8,7 @@ use fanalor_gltf::{
 use fanalor_testkit::gltf::{primitive, GltfBuilder};
 use fanalor_testkit::png_bytes;
 
-fn no_files(uri: &str) -> Result<Vec<u8>, String> {
+fn no_files(uri: &str, _allowed: usize) -> Result<Vec<u8>, String> {
     panic!("nothing should be fetched, but {uri} was")
 }
 
@@ -179,7 +179,9 @@ fn an_accessor_reaching_past_its_buffer_view_is_refused() {
 }
 
 #[test]
-fn sizes_over_the_caps_are_refused_before_they_are_read() {
+fn sizes_over_the_caps_are_refused() {
+    // The accessor's count is refused before it is read; the file's size
+    // before it is parsed; the buffers' declared total before any fetch.
     let mut builder = GltfBuilder::new();
     let mesh = triangle(&mut builder);
     builder.add_node_json(format!(r#"{{"mesh":{mesh}}}"#));
@@ -233,7 +235,7 @@ fn a_scheme_is_refused_before_anything_is_fetched_and_a_fetch_refusal_is_the_rea
     let mut builder = GltfBuilder::new();
     triangle(&mut builder);
     let mut asked = Vec::new();
-    let mut fetch = |uri: &str| {
+    let mut fetch = |uri: &str, _allowed: usize| {
         asked.push(uri.to_owned());
         Err::<Vec<u8>, _>("it escapes the asset root".to_owned())
     };
@@ -260,13 +262,17 @@ fn an_external_buffer_is_fetched_and_a_short_one_refused() {
     builder.add_node_json(format!(r#"{{"mesh":{mesh}}}"#));
     let bin = builder.bin().to_vec();
     let gltf = builder.to_gltf_with_buffer_uri("crate%20data.bin");
-    let model = parse(gltf.as_bytes(), &Limits::DEFAULT, &mut |uri| {
+    let model = parse(gltf.as_bytes(), &Limits::DEFAULT, &mut |uri, allowed| {
         assert_eq!(uri, "crate data.bin");
+        assert_eq!(allowed, Limits::DEFAULT.buffer_bytes, "nothing read yet");
         Ok(bin.clone())
     })
     .expect("read");
     assert_eq!(model.meshes[0].primitives[0].positions.len(), 3);
-    let e = parse(gltf.as_bytes(), &Limits::DEFAULT, &mut |_| Ok(vec![0; 4])).expect_err("short");
+    let e = parse(gltf.as_bytes(), &Limits::DEFAULT, &mut |_, _| {
+        Ok(vec![0; 4])
+    })
+    .expect_err("short");
     assert!(
         matches!(e, GltfError::BufferTooShort { actual: 4, .. }),
         "{e}"

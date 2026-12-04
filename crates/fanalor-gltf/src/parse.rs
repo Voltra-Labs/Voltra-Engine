@@ -8,6 +8,7 @@ mod scene;
 
 use gltf::{Document, Gltf};
 
+use crate::budget::Budget;
 use crate::error::GltfError;
 use crate::limits::Limits;
 use crate::model::Model;
@@ -22,24 +23,28 @@ pub const READ_EXTENSIONS: &[&str] = &[
     "KHR_materials_emissive_strength",
 ];
 
+/// What [`parse`] asks for an external buffer's bytes: its URI, percent-
+/// decoded and relative to the file, and the most bytes it may hold. See
+/// [`parse`] for what it must refuse.
+pub type Fetch<'a> = dyn FnMut(&str, usize) -> Result<Vec<u8>, String> + 'a;
+
 /// Reads a `.gltf` (JSON) or `.glb` (binary) file whole.
 ///
 /// `fetch` is asked for the bytes of each external buffer by its URI —
-/// percent-decoded and relative to the file — and decides what that URI
-/// may name: the asset layer confines it to the asset root and reads it
-/// through its one funnel, natively and on the web. `data:` URIs are
-/// decoded here and never reach it; any other scheme is refused before it
-/// is asked. An `Err` from it refuses the file with that reason. It
-/// should refuse a file over [`Limits::buffer_bytes`] before reading it.
+/// percent-decoded and relative to the file — and the most bytes that
+/// file may hold: what is left of [`Limits::buffer_bytes`]. It decides
+/// what that URI may name: the asset layer confines it to the asset root
+/// and reads it through its one funnel, natively and on the web. It must
+/// refuse a file longer than the bytes it is allowed *before* reading it;
+/// what it hands back is charged against the cap all the same, and a URI
+/// named by several buffers is fetched once. `data:` URIs are decoded
+/// here and never reach it; any other scheme is refused before it is
+/// asked. An `Err` from it refuses the file with that reason.
 ///
 /// Images are not fetched: an image beside the file comes back as its
 /// relative path ([`ImageSource::Relative`](crate::ImageSource)), so the
 /// caller loads it as any texture and two models naming one PNG share it.
-pub fn parse(
-    bytes: &[u8],
-    limits: &Limits,
-    fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>,
-) -> Result<Model, GltfError> {
+pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Model, GltfError> {
     if bytes.len() > limits.file_bytes {
         return Err(GltfError::OverCap {
             what: "the file".to_owned(),
@@ -49,17 +54,19 @@ pub fn parse(
         });
     }
     check_glb_header(bytes)?;
+    check_json_length(bytes, limits)?;
     let gltf = Gltf::from_slice_without_validation(bytes).map_err(malformed)?;
     refuse_required_extensions(&gltf)?;
     let Gltf { document, blob } = gltf;
     let document = Document::from_json(document.into_json()).map_err(malformed)?;
     check_counts(&document, limits)?;
 
-    let buffers = buffers::read(&document, blob, limits, fetch)?;
+    let mut budget = Budget::new(limits);
+    let buffers = buffers::read(&document, blob, limits, &mut budget, fetch)?;
     let mut warnings = Warnings::default();
-    let meshes = mesh::read_all(&document, &buffers, limits, &mut warnings)?;
+    let meshes = mesh::read_all(&document, &buffers, limits, &mut budget, &mut warnings)?;
     let materials = material::read_all(&document, &mut warnings);
-    let images = image::read_all(&document, &buffers)?;
+    let images = image::read_all(&document, &buffers, &mut budget)?;
     let (nodes, roots) = scene::read_nodes(&document, &mut warnings)?;
     let cameras = scene::read_cameras(&document);
     let lights = scene::read_lights(&document);
@@ -106,6 +113,36 @@ fn check_glb_header(bytes: &[u8]) -> Result<(), GltfError> {
     Ok(())
 }
 
+/// The JSON's length, capped before `serde` reads it: the whole file for
+/// a `.gltf`, the first chunk's declared length for a `.glb` (checked to
+/// lie inside the file; `gltf` refuses a first chunk that is not JSON).
+fn check_json_length(bytes: &[u8], limits: &Limits) -> Result<(), GltfError> {
+    let length = if bytes.starts_with(b"glTF") {
+        let Some(chunk) = bytes.get(12..16) else {
+            return Err(GltfError::Malformed("the GLB has no JSON chunk".to_owned()));
+        };
+        let length = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as usize;
+        if length > bytes.len() - 20.min(bytes.len()) {
+            return Err(GltfError::Malformed(format!(
+                "the GLB's JSON chunk declares {length} bytes; the file holds {}",
+                bytes.len()
+            )));
+        }
+        length
+    } else {
+        bytes.len()
+    };
+    if length > limits.json_bytes {
+        return Err(GltfError::OverCap {
+            what: "the JSON".to_owned(),
+            size: length as u64,
+            cap: limits.json_bytes as u64,
+            unit: "bytes",
+        });
+    }
+    Ok(())
+}
+
 /// Refuses a file requiring an extension not in [`READ_EXTENSIONS`],
 /// naming each — and what it is commonly called, so "requires Draco"
 /// reads as an export setting to untick.
@@ -139,15 +176,35 @@ fn common_name(extension: &str) -> Option<&'static str> {
 /// The counts a file states, capped before anything is read for them.
 fn check_counts(document: &Document, limits: &Limits) -> Result<(), GltfError> {
     let primitives: usize = document.meshes().map(|m| m.primitives().len()).sum();
+    let lights = document.lights().map_or(0, Iterator::count);
     for (what, size, cap) in [
         ("the primitive count", primitives, limits.primitives),
+        ("the mesh count", document.meshes().len(), limits.meshes),
+        (
+            "the accessor count",
+            document.accessors().len(),
+            limits.accessors,
+        ),
+        (
+            "the buffer view count",
+            document.views().len(),
+            limits.buffer_views,
+        ),
+        ("the buffer count", document.buffers().len(), limits.buffers),
         ("the node count", document.nodes().len(), limits.nodes),
         ("the image count", document.images().len(), limits.images),
+        (
+            "the texture count",
+            document.textures().len(),
+            limits.textures,
+        ),
         (
             "the material count",
             document.materials().len(),
             limits.materials,
         ),
+        ("the camera count", document.cameras().len(), limits.cameras),
+        ("the light count", lights, limits.lights),
     ] {
         if size > cap {
             return Err(GltfError::OverCap {

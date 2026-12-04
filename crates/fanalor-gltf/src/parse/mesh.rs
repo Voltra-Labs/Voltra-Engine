@@ -5,6 +5,7 @@ use gltf::mesh::{Mode, Semantic};
 use gltf::Document;
 
 use crate::accessor::{read_floats, read_indices};
+use crate::budget::Budget;
 use crate::error::GltfError;
 use crate::limits::Limits;
 use crate::model::{Mesh, Primitive};
@@ -15,6 +16,7 @@ pub(super) fn read_all(
     document: &Document,
     buffers: &[Vec<u8>],
     limits: &Limits,
+    budget: &mut Budget,
     warnings: &mut Warnings,
 ) -> Result<Vec<Mesh>, GltfError> {
     document
@@ -22,9 +24,13 @@ pub(super) fn read_all(
         .map(|mesh| {
             let mut primitives = Vec::with_capacity(mesh.primitives().len());
             for primitive in mesh.primitives() {
-                if let Some(read) =
-                    read_primitive(&primitive, mesh.index(), buffers, limits, warnings)?
-                {
+                let reader = Reader {
+                    buffers,
+                    limits,
+                    budget: &mut *budget,
+                    warnings: &mut *warnings,
+                };
+                if let Some(read) = read_primitive(&primitive, mesh.index(), reader)? {
                     primitives.push(read);
                 }
             }
@@ -36,15 +42,34 @@ pub(super) fn read_all(
         .collect()
 }
 
+/// What reading a primitive draws on: the buffers, the caps, the running
+/// totals, and the warnings.
+struct Reader<'a> {
+    buffers: &'a [Vec<u8>],
+    limits: &'a Limits,
+    budget: &'a mut Budget,
+    warnings: &'a mut Warnings,
+}
+
 /// One primitive, or `None` when it is not triangles or has no vertices
 /// (left out, warned about).
+///
+/// Every count is charged against the running totals before what it asks
+/// for is allocated: the vertices `POSITION` names (every other attribute
+/// must match it, checked from the JSON before it is read), the indices
+/// read or made, a strip's or fan's list, and the vertices unwelding for
+/// flat normals makes.
 fn read_primitive(
     primitive: &gltf::Primitive<'_>,
     mesh: usize,
-    buffers: &[Vec<u8>],
-    limits: &Limits,
-    warnings: &mut Warnings,
+    reader: Reader<'_>,
 ) -> Result<Option<Primitive>, GltfError> {
+    let Reader {
+        buffers,
+        limits,
+        budget,
+        warnings,
+    } = reader;
     let index = primitive.index();
     let refuse = |reason: String| GltfError::Primitive {
         mesh,
@@ -74,6 +99,7 @@ fn read_primitive(
     let positions = primitive
         .get(&Semantic::Positions)
         .ok_or_else(|| refuse("it has no POSITION".to_owned()))?;
+    budget.vertices.take(positions.count())?;
     let mut positions = read_floats::<3>(&positions, buffers, limits)?;
     let count = positions.len();
     if count == 0 {
@@ -86,41 +112,47 @@ fn read_primitive(
     {
         return Err(refuse(format!("position {at} is not a finite number")));
     }
-    let attribute = |semantic: Semantic| primitive.get(&semantic);
-    let same_length = |name: &str, len: usize| {
-        if len == count {
-            Ok(())
-        } else {
-            Err(refuse(format!(
-                "{name} has {len} elements; POSITION has {count}"
-            )))
-        }
+    // Each attribute's count against POSITION's, from the JSON, before a
+    // byte of it is read: an attribute is never larger than the vertices
+    // already charged.
+    let attribute = |semantic: Semantic, name: &str| match primitive.get(&semantic) {
+        Some(a) if a.count() != count => Err(refuse(format!(
+            "{name} has {} elements; POSITION has {count}",
+            a.count()
+        ))),
+        found => Ok(found),
     };
-    let normals = match attribute(Semantic::Normals) {
+    let normals = match attribute(Semantic::Normals, "NORMAL")? {
         Some(a) => Some(read_floats::<3>(&a, buffers, limits)?),
         None => None,
     };
-    let uvs = match attribute(Semantic::TexCoords(0)) {
-        Some(a) => Some(read_floats::<2>(&a, buffers, limits)?),
+    let uvs = match attribute(Semantic::TexCoords(0), "TEXCOORD_0")? {
+        Some(a) => {
+            let mut uvs = read_floats::<2>(&a, buffers, limits)?;
+            for uv in &mut uvs {
+                if !(uv[0].is_finite() && uv[1].is_finite()) {
+                    *uv = [0.0; 2];
+                    warnings.note(Ignored::NonFiniteUvs);
+                }
+            }
+            Some(uvs)
+        }
         None => None,
     };
-    let tangents = match attribute(Semantic::Tangents) {
+    let tangents = match attribute(Semantic::Tangents, "TANGENT")? {
         Some(a) => Some(read_floats::<4>(&a, buffers, limits)?),
         None => None,
     };
-    if let Some(n) = &normals {
-        same_length("NORMAL", n.len())?;
-    }
-    if let Some(uv) = &uvs {
-        same_length("TEXCOORD_0", uv.len())?;
-    }
-    if let Some(t) = &tangents {
-        same_length("TANGENT", t.len())?;
-    }
 
     let listed = match primitive.indices() {
-        Some(accessor) => read_indices(&accessor, buffers, limits)?,
-        None => (0..count as u32).collect(),
+        Some(accessor) => {
+            budget.indices.take(accessor.count())?;
+            read_indices(&accessor, buffers, limits)?
+        }
+        None => {
+            budget.indices.take(count)?;
+            (0..count as u32).collect()
+        }
     };
     if let Some(&bad) = listed.iter().find(|&&i| i as usize >= count) {
         return Err(GltfError::IndexOutOfRange {
@@ -131,8 +163,17 @@ fn read_primitive(
         });
     }
     let mut indices = match mode {
-        Mode::TriangleStrip => strip_to_list(&listed),
-        Mode::TriangleFan => fan_to_list(&listed),
+        Mode::TriangleStrip | Mode::TriangleFan => {
+            // Three indices a triangle, where the strip or fan shared them.
+            budget
+                .indices
+                .take(listed.len().saturating_sub(2).saturating_mul(3))?;
+            if mode == Mode::TriangleStrip {
+                strip_to_list(&listed)
+            } else {
+                fan_to_list(&listed)
+            }
+        }
         _ => listed,
     };
     if indices.is_empty() || indices.len() % 3 != 0 {
@@ -158,6 +199,7 @@ fn read_primitive(
         // No normals: flat ones, which unwelds the vertices, so any
         // tangents the file gave no longer line up and are made again.
         None => {
+            budget.vertices.take(indices.len())?;
             let normals = flat_normals(&mut positions, &mut uvs, &mut indices);
             let tangents = generate(&positions, &normals, &uvs, &indices);
             (normals, tangents)

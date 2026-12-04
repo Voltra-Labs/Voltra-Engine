@@ -54,6 +54,9 @@ base64 = "0.23.1"
 # URIs, buffers, images and accessors stay ours. Only `fanalor-gltf` names it.
 gltf = { version = "1.4.1", default-features = false, features = [
     "names",
+    # A normal or occlusion texture's KHR_texture_transform: `gltf` has no
+    # typed accessor for those two, only the raw extension map.
+    "extensions",
     "KHR_lights_punctual",
     "KHR_materials_unlit",
     "KHR_texture_transform",

@@ -114,8 +114,15 @@ impl Geometry for Triangles<'_> {
 
     fn set_tangent(&mut self, tangent_space: Option<TangentSpace>, face: usize, vert: usize) {
         let vertex = self.vertex(face, vert);
-        if let Some(space) = tangent_space {
-            self.tangents[vertex] = Some(space.tangent_encoded());
+        // A zero or non-finite tangent (degenerate UVs) is no tangent: the
+        // vertex keeps any other face's, or gets one perpendicular to its
+        // normal, rather than a NaN in the shader.
+        if let Some(tangent) = tangent_space.map(|space| space.tangent_encoded()) {
+            let [x, y, z, w] = tangent;
+            let usable = tangent.iter().all(|c| c.is_finite()) && x * x + y * y + z * z > 1e-12;
+            if usable {
+                self.tangents[vertex] = Some([x, y, z, w]);
+            }
         }
     }
 }

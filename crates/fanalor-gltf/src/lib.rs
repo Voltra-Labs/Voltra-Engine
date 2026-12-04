@@ -16,6 +16,7 @@
 #![warn(missing_docs)]
 
 mod accessor;
+mod budget;
 pub mod error;
 pub mod limits;
 pub mod model;
@@ -30,4 +31,4 @@ pub use model::{
     AlphaMode, Camera, Image, ImageSource, Light, LightKind, Material, Mesh, Model, Node,
     Primitive, Projection, TextureRef, UvTransform,
 };
-pub use parse::{parse, READ_EXTENSIONS};
+pub use parse::{parse, Fetch, READ_EXTENSIONS};

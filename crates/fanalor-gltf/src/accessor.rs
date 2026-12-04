@@ -74,6 +74,9 @@ pub(crate) fn read_indices(
 /// is in `bytes`.
 struct Layout<'b> {
     /// Its buffer view's bytes; `None` when it has no view (all zeros).
+    /// `gltf`'s validation refuses a view-less accessor that is not
+    /// sparse, and sparse is refused here, so this stays a fallback: the
+    /// count is charged by the caller before either is read.
     bytes: Option<&'b [u8]>,
     offset: usize,
     stride: usize,
