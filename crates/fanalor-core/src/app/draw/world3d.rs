@@ -77,31 +77,6 @@ impl World3D {
         renderer.set_msaa(settings.msaa);
     }
 
-    /// Draws the material previews the layout asked for: see
-    /// [`SurfacePreviews::draw`].
-    pub fn draw_previews(
-        &mut self,
-        renderer: &mut Renderer,
-        egui: &mut crate::ui::EguiLayer,
-        textures: &mut Textures,
-    ) {
-        let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        let device = renderer.context().device().clone();
-        let mut freed = Vec::new();
-        self.previews.draw(
-            renderer,
-            textures,
-            meshes,
-            &mut |target: &RenderTarget| {
-                egui.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
-            },
-            &mut |id| freed.push(id),
-        );
-        for id in freed {
-            egui.free_view(id);
-        }
-    }
-
     /// Loads every mesh's surface material and the images it names: see
     /// [`fanalor_scene::mesh_instance3d::resolve_world`].
     pub fn resolve_surfaces(
