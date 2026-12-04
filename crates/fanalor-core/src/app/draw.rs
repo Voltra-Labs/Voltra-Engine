@@ -17,7 +17,7 @@ pub(super) mod shots;
 pub(super) mod world;
 pub(super) mod world3d;
 
-pub use world3d::EditorView3D;
+pub use world3d::{EditorView3D, PickRequest3D, Picked3D, Selection3D};
 
 use parts::{clock_seconds, lighting, mesh_draws, prepare_text, ui_batch, ui_scale};
 
@@ -79,6 +79,8 @@ impl App {
         // Before the layout that reads it, so a texture loaded by last frame's
         // layout is drawable by this one.
         self.thumbnails.sync(egui, &device, textures);
+        // The editor's 3D pick, if it has come back, for this layout.
+        self.world3d.picker.collect(renderer, &self.world);
 
         let scale = window.scale_factor() as f32;
         // The game's whole frame, both dimensions, when the game view asked
@@ -219,6 +221,7 @@ impl App {
             gpu_particles,
             game_frame: &mut self.world3d.game_view,
             editor_view: &mut self.world3d.editor_view,
+            picker: &mut self.world3d.picker,
             previews: &mut self.world3d.previews,
         };
         {

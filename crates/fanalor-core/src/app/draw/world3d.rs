@@ -20,6 +20,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 mod clear;
 mod editor_view;
 mod lights;
+mod picking;
 mod previews;
 mod shadows;
 mod shot;
@@ -27,7 +28,8 @@ mod surfaces;
 
 use clear::clear;
 pub(in crate::app) use clear::Picture3D;
-pub use editor_view::EditorView3D;
+pub use editor_view::{EditorView3D, PickRequest3D, Picked3D, Selection3D};
+pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub(in crate::app) use shot::{shader_seconds, Sources3D};
 use surfaces::Surfaces;
@@ -64,6 +66,8 @@ pub(in crate::app) struct World3D {
     pub game_view: bool,
     /// The editor's 3D view, if the last layout asked for it.
     pub editor_view: Option<EditorView3D>,
+    /// The editor view's picks and selection outline.
+    pub picker: Picker3D,
 }
 
 impl World3D {

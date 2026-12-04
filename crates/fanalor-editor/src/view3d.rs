@@ -21,7 +21,7 @@ pub mod navigate;
 pub mod user_state;
 
 use fanalor_core::egui::{Response, Ui};
-use fanalor_core::{EditorView3D, UiFrame};
+use fanalor_core::{EditorView3D, Selection3D, UiFrame};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 use fanalor_render::render3d::Overlay3D;
@@ -68,6 +68,8 @@ impl Viewport3D {
                 grid: grid.then(|| grid::grid_for(&self.camera, step)),
                 cascade_tint: self.cascade_tint,
             },
+            pick: None,
+            selection: Selection3D::default(),
         }
     }
 }

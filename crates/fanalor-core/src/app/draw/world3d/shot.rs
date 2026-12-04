@@ -16,9 +16,11 @@ use fanalor_scene::{CameraClear, MeshInstance3D};
 use super::{clear, shadows, EditorView3D, Picture3D, World3D};
 
 /// What a shot is drawn through: a camera entity's view, or the editor's.
-struct Eye3D {
+struct Eye3D<'a> {
     /// The camera entity, `None` for the editor's view.
     camera: Option<Entity>,
+    /// The editor's view, whose pick and outline follow its picture.
+    editor: Option<&'a EditorView3D>,
     view: View3D,
     clear: CameraClear,
     look: Look3D,
@@ -63,6 +65,7 @@ impl World3D {
         }
         let eye = Eye3D {
             camera: Some(camera),
+            editor: None,
             view,
             clear: shot.camera.clear,
             look: shot.camera.look(),
@@ -77,7 +80,8 @@ impl World3D {
     /// aspect, lit by its preview where it has one, with its overlay, the
     /// world's background behind, through the scene's active 3D camera's
     /// curve and grade (the default's with none), so the view looks as the
-    /// game will.
+    /// game will. The selection's outline over it, and the pick it asks
+    /// for drawn after it from the same draw list.
     pub fn draw_view(
         &mut self,
         renderer: &mut Renderer,
@@ -92,6 +96,7 @@ impl World3D {
             .map_or_else(Look3D::default, |camera| camera.look());
         let eye = Eye3D {
             camera: None,
+            editor: Some(asked),
             view: asked.projection.view(asked.placement, aspect),
             clear: CameraClear::Background,
             look,
@@ -114,7 +119,7 @@ impl World3D {
         &mut self,
         renderer: &mut Renderer,
         sources: Sources3D<'_>,
-        eye: &Eye3D,
+        eye: &Eye3D<'_>,
         output: Option<&RenderTarget>,
         picture: Picture3D,
         ui: Layer<'_>,
@@ -200,6 +205,18 @@ impl World3D {
             (Some(target), Picture3D::Texture) => renderer.render_3d_texture(target, &scene, &look),
             (Some(target), _) => renderer.render_3d_into(target, &scene, &look, ui),
             (None, _) => renderer.render_3d(&scene, &look, ui),
+        }
+        if let (Some(asked), Some(target)) = (eye.editor, output) {
+            self.picker.after_view(
+                renderer,
+                target,
+                &view,
+                sources.time,
+                (&self.list.instances, &self.list.entities),
+                &draws,
+                asked.pick,
+                &asked.selection,
+            );
         }
     }
 }

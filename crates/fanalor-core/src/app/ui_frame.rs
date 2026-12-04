@@ -111,6 +111,9 @@ pub struct UiFrame<'a> {
     /// Set by [`show_view_3d`](Self::show_view_3d): the next frame draws
     /// the viewport through the editor's 3D camera.
     pub(super) editor_view: &'a mut Option<super::draw::EditorView3D>,
+    /// The editor view's picks: what [`take_picked_3d`](Self::take_picked_3d)
+    /// answers.
+    pub(super) picker: &'a mut super::draw::world3d::Picker3D,
     /// Loaded textures as egui knows them, for a panel that draws one.
     pub(super) thumbnails: &'a HashMap<Handle<Texture>, TextureId>,
     /// The scene as this frame drew it, graded: what `capture_viewport`
@@ -247,6 +250,14 @@ impl<'a> UiFrame<'a> {
     /// ([`show_game_frame`](Self::show_game_frame)) wins over it.
     pub fn show_view_3d(&mut self, view: super::draw::EditorView3D) {
         *self.editor_view = Some(view);
+    }
+
+    /// The answer to the last pick the 3D view asked for
+    /// ([`EditorView3D::pick`](super::draw::EditorView3D::pick)), taken —
+    /// once it has come back from the GPU, a frame or more after it was
+    /// asked; `None` until then. Its tag says which ask it answers.
+    pub fn take_picked_3d(&mut self) -> Option<super::draw::Picked3D> {
+        self.picker.take()
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.
