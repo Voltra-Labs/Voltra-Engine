@@ -10,6 +10,7 @@ use super::pipeline::build;
 use super::shader::SurfaceShader;
 use crate::gpu_check::GpuCheck;
 
+mod id;
 mod shadow;
 
 /// The surface pipelines of one pass — the main pass into one colour

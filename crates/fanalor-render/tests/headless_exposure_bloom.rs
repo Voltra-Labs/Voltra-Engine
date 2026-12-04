@@ -49,6 +49,7 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
         time: 0.0,
         casters: ShadowCasters3D::NONE,
         environment: None,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
     };
     let look = Look3D {
         tonemap: Tonemap::None,

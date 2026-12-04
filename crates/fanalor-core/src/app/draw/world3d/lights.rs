@@ -9,19 +9,29 @@ use fanalor_scene::lighting3d::{self, Gathered3D};
 use super::World3D;
 
 impl World3D {
-    /// What lights `camera`'s view of `world` through `view`, saying once
-    /// what is left out: a light or an environment that cannot draw, a
-    /// shadow that cannot or a second sun that would cast one, lights past
-    /// the caps, environments past the one used.
-    pub(super) fn lighting(&mut self, world: &World, camera: Entity, view: &View3D) -> Gathered3D {
-        let gathered = lighting3d::gather(world, camera, view);
+    /// What lights `camera`'s view of `world` through `view` — `None` for
+    /// the editor's view — saying once what is left out: a light or an
+    /// environment that cannot draw, a shadow that cannot or a second sun
+    /// that would cast one, lights past the caps, environments past the
+    /// one used.
+    pub(super) fn lighting(
+        &mut self,
+        world: &World,
+        camera: Option<Entity>,
+        view: &View3D,
+    ) -> Gathered3D {
+        let gathered = lighting3d::gather_for(world, camera, view);
+        let seen_by = camera.map_or_else(
+            || "the editor's 3D view".to_owned(),
+            |c| format!("the camera on {c:?}"),
+        );
         for &(entity, problem) in &gathered.broken {
-            if self.light_warned.insert((entity, problem)) {
+            if self.light_warned.insert((Some(entity), problem)) {
                 log::warn!("the 3D light on {entity:?}: {problem}");
             }
         }
         for &(entity, problem) in &gathered.shadow_problems {
-            if self.light_warned.insert((entity, problem)) {
+            if self.light_warned.insert((Some(entity), problem)) {
                 log::warn!("the DirectionalLight3D on {entity:?}: {problem}");
             }
         }
@@ -29,7 +39,7 @@ impl World3D {
             .shadow
             .and_then(|(light, _)| gathered.directional.get(light).copied());
         for &entity in &gathered.unshadowed {
-            if self.light_warned.insert((entity, "unshadowed")) {
+            if self.light_warned.insert((Some(entity), "unshadowed")) {
                 log::warn!(
                     "the DirectionalLight3D on {entity:?} has shadows, but one sun a view casts \
                      them — the one on {caster:?}, the lowest entity index: it is drawn \
@@ -40,19 +50,20 @@ impl World3D {
         if gathered.dropped_directional > 0 && self.light_warned.insert((camera, "directional")) {
             log::warn!(
                 "{} DirectionalLight3D more than the {MAX_DIRECTIONAL} a view is lit by: the \
-                 dimmest are left out of the view of the camera on {camera:?}",
+                 dimmest are left out of the view of {seen_by}",
                 gathered.dropped_directional
             );
         }
         if gathered.dropped_punctual > 0 && self.light_warned.insert((camera, "punctual")) {
             log::warn!(
                 "{} point and spot lights in view more than the {MAX_PUNCTUAL} a view holds: \
-                 those mattering least to the camera on {camera:?} are left out",
+                 those mattering least to {seen_by} are left out",
                 gathered.dropped_punctual
             );
         }
         if let Some(used) = gathered.environment {
-            if gathered.unused_environments > 0 && self.light_warned.insert((used, "environments"))
+            if gathered.unused_environments > 0
+                && self.light_warned.insert((Some(used), "environments"))
             {
                 log::warn!(
                     "{} more world Environment3D: the one on {used:?} is used, the lowest entity \
@@ -64,7 +75,7 @@ impl World3D {
                 .get::<fanalor_scene::Environment3D>(used)
                 .and_then(|env| env.problem());
             if let Some(problem) = problem {
-                if self.light_warned.insert((used, problem)) {
+                if self.light_warned.insert((Some(used), problem)) {
                     log::warn!("the Environment3D on {used:?}: {problem}");
                 }
             }
@@ -107,11 +118,11 @@ mod tests {
         }
         let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 1.0, 0.1, None);
         let mut frame = World3D::default();
-        let first = frame.lighting(&world, camera, &view);
+        let first = frame.lighting(&world, Some(camera), &view);
         assert_eq!(first.dropped_directional, 2);
-        assert!(frame.light_warned.contains(&(camera, "directional")));
+        assert!(frame.light_warned.contains(&(Some(camera), "directional")));
         let said = frame.light_warned.len();
-        frame.lighting(&world, camera, &view);
+        frame.lighting(&world, Some(camera), &view);
         assert_eq!(frame.light_warned.len(), said, "said once");
         for _ in 0..MAX_PUNCTUAL + 3 {
             let lamp = world.spawn();
@@ -122,11 +133,11 @@ mod tests {
             );
             world.insert(lamp, PointLight3D::default());
         }
-        let crowded_view = frame.lighting(&world, camera, &view);
+        let crowded_view = frame.lighting(&world, Some(camera), &view);
         assert_eq!(crowded_view.dropped_punctual, 3);
-        assert!(frame.light_warned.contains(&(camera, "punctual")));
+        assert!(frame.light_warned.contains(&(Some(camera), "punctual")));
         let said = frame.light_warned.len();
-        frame.lighting(&world, camera, &view);
+        frame.lighting(&world, Some(camera), &view);
         assert_eq!(frame.light_warned.len(), said, "said once");
         let crowded = Crowded3D {
             instances: 3,
@@ -166,17 +177,17 @@ mod tests {
         }
         let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 1.0, 0.1, None);
         let mut frame = World3D::default();
-        let gathered = frame.lighting(&world, camera, &view);
+        let gathered = frame.lighting(&world, Some(camera), &view);
         assert_eq!(gathered.shadow.map(|(light, _)| light), Some(0));
-        assert!(frame.light_warned.contains(&(suns[1], "unshadowed")));
-        assert!(frame.light_warned.contains(&(suns[2], "unshadowed")));
+        assert!(frame.light_warned.contains(&(Some(suns[1]), "unshadowed")));
+        assert!(frame.light_warned.contains(&(Some(suns[2]), "unshadowed")));
         assert!(frame
             .light_warned
             .iter()
-            .any(|(e, why)| *e == suns[2] && why.contains("bias")));
-        assert!(!frame.light_warned.iter().any(|(e, _)| *e == suns[0]));
+            .any(|(e, why)| *e == Some(suns[2]) && why.contains("bias")));
+        assert!(!frame.light_warned.iter().any(|(e, _)| *e == Some(suns[0])));
         let said = frame.light_warned.len();
-        frame.lighting(&world, camera, &view);
+        frame.lighting(&world, Some(camera), &view);
         assert_eq!(frame.light_warned.len(), said, "said once");
     }
 }

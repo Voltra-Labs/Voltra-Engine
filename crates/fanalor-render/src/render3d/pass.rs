@@ -3,6 +3,7 @@
 
 use super::depth::DEPTH_CLEAR;
 use super::frame_group::frame_group;
+use super::grid::{GridPipeline, GridUniform};
 use super::hdr::Hdr3D;
 use super::instance_buffer::upload_instances;
 use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D, Sky3D};
@@ -15,14 +16,14 @@ use super::targets::Targets3D;
 
 mod draws;
 
-use draws::{draw_meshes, key};
+use draws::{draw_meshes, key, Between};
 
 /// Records a [`Scene3D`]: its shadow's cascades first ([`ShadowPass3D`]),
 /// then clears colour and depth, uploads the view, the lights and the
 /// instances, then one instanced draw per [`MeshDraw3D`], each through its
 /// material's pipeline variant — the sky, when there is one, after the
-/// opaque and masked and before the blended — lit by the scene's
-/// environment map when it has one.
+/// opaque and masked and before the blended, and the editor's grid after
+/// it — lit by the scene's environment map when it has one.
 ///
 /// Owns what persists between frames — the surface pipelines, the sky's,
 /// the shadow pass and its map, the frame's uniforms and the instance
@@ -51,6 +52,8 @@ pub struct Pass3D {
     shadow: ShadowPass3D,
     /// Made the first time a scene has a sky.
     sky: Option<SkyPipeline>,
+    /// Made the first time a scene has a grid.
+    grid: Option<GridPipeline>,
     instances: Option<wgpu::Buffer>,
 }
 
@@ -83,6 +86,7 @@ impl Pass3D {
             layouts: layouts.clone(),
             shadow: ShadowPass3D::new(device, layouts),
             sky: None,
+            grid: None,
             instances: None,
         }
     }
@@ -184,7 +188,9 @@ impl Pass3D {
                 ..scene.lighting.clone()
             })
         };
-        let lights = lights.with_sky_cube(last_level);
+        let lights = lights
+            .with_sky_cube(last_level)
+            .with_cascade_tint(scene.overlay.cascade_tint);
         queue.write_buffer(&self.lights_buffer, 0, bytemuck::bytes_of(&lights));
         let drawn_sky = scene.lighting.sky.filter(|_| !unmapped);
         if drawn_sky.is_some() && self.sky.is_none() {
@@ -195,6 +201,18 @@ impl Pass3D {
                 hdr.format,
                 hdr.samples,
             ));
+        }
+        let grid = scene
+            .overlay
+            .grid
+            .map(|grid| GridUniform::new(&grid))
+            .filter(GridUniform::draws);
+        if let Some(uniform) = &grid {
+            let hdr = self.hdr();
+            let pipeline = self.grid.get_or_insert_with(|| {
+                GridPipeline::new(device, &self.layouts.frame, hdr.format, hdr.samples)
+            });
+            pipeline.write(queue, uniform);
         }
         let instances = upload_instances(
             "instances-3d",
@@ -245,6 +263,10 @@ impl Pass3D {
         let sky = drawn_sky
             .and(self.sky.as_ref())
             .map(|pipeline| (pipeline, panorama));
-        draw_meshes(&mut pass, &self.bank, scene, instances, sky);
+        let between = Between {
+            sky,
+            grid: grid.and(self.grid.as_ref()),
+        };
+        draw_meshes(&mut pass, &self.bank, scene, instances, &between);
     }
 }

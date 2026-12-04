@@ -132,6 +132,14 @@ impl LightsUniform3D {
         self.sky.params[3] = if lit && level.is_some() { 1.0 } else { 0.0 };
         self
     }
+
+    /// Itself with every lit surface tinted by the shadow cascade it reads
+    /// when `tint`: the editor's cascade debug view
+    /// ([`Overlay3D::cascade_tint`](crate::render3d::Overlay3D::cascade_tint)).
+    pub fn with_cascade_tint(mut self, tint: bool) -> Self {
+        self.shadow = self.shadow.tinted(tint);
+        self
+    }
 }
 
 #[cfg(test)]

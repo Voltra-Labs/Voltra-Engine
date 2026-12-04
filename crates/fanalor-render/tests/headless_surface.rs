@@ -195,6 +195,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
         time: 0.0,
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment: None,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

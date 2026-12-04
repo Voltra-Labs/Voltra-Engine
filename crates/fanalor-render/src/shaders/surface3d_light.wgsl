@@ -161,7 +161,9 @@ fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
     let ambient = (diffuse_color * (vec3<f32>(1.0) - reflected) * diffuse_light
         + reflected * specular_light) * occlusion;
 
-    let lit = min(direct + ambient + max(s.emissive, vec3<f32>(0.0)), vec3<f32>(MAX_LIGHT));
+    // Times white unless the editor's cascade debug view is on.
+    let lit = min(direct + ambient + max(s.emissive, vec3<f32>(0.0)), vec3<f32>(MAX_LIGHT))
+        * cascade_tint(in.world);
     return select(lit, unlit_surface(s), standard.flags.y > 0.5);
 }
 

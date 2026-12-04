@@ -14,10 +14,10 @@ use fanalor_scene::sprite::sheets::Sheets;
 use crate::selection::Selection;
 
 /// The primary's outline: the selection's own orange.
-const PRIMARY: [f32; 4] = [1.0, 0.6, 0.15, 1.0];
+pub const PRIMARY: [f32; 4] = [1.0, 0.6, 0.15, 1.0];
 
 /// The others': the same orange, dimmer.
-const OTHER: [f32; 4] = [1.0, 0.6, 0.15, 0.55];
+pub const OTHER: [f32; 4] = [1.0, 0.6, 0.15, 0.55];
 
 /// Outline thickness, in pixels. Matches the other overlays.
 const WIDTH: f32 = 1.5;

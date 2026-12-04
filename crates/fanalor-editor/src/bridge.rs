@@ -6,15 +6,19 @@
 //! arrived is applied and answered: an edit only while editing, as one undo
 //! entry under an "AI: …" label, so a person's Ctrl+Z takes it back like
 //! their own; play, step and stop through the toolbar's own paths; a
-//! screenshot from the viewport as this frame drew it.
+//! screenshot from the viewport as this frame drew it; the 3D view's camera
+//! placed as a person would fly it.
 
 mod atlas;
+mod comforts;
+mod drag3d;
 mod edits;
 mod prefab_mode;
 mod read;
 mod search;
 mod tiles;
 mod unsaved;
+mod view3d;
 
 use base64::Engine;
 use fanalor_bridge::{Command, Pending};
@@ -53,73 +57,12 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // The documents a prefab is open over, the scene first; empty
             // outside prefab mode.
             "prefab_trail": editor.prefab_mode.trail().collect::<Vec<_>>(),
+            // Which view the viewport shows: "2D" or "3D".
+            "view": editor.views.dimension().label(),
         })),
         Command::Read => read::entities(frame.world, &editor.registry),
-        Command::Snap {
-            enabled,
-            step,
-            angle,
-            scale,
-        } => {
-            let snap = &mut editor.snap;
-            if let Some(v) = enabled {
-                snap.enabled = *v;
-            }
-            for (field, value) in [
-                (&mut snap.step, step),
-                (&mut snap.angle, angle),
-                (&mut snap.scale, scale),
-            ] {
-                if let Some(v) = value.filter(|v| v.is_finite() && *v > 0.0) {
-                    *field = v;
-                }
-            }
-            Ok(json!({
-                "enabled": snap.enabled,
-                "step": snap.step,
-                "angle": snap.angle,
-                "scale": snap.scale,
-            }))
-        }
-        Command::Console {
-            level,
-            filter,
-            last,
-        } => {
-            editor.console.read();
-            let level = match level.as_deref() {
-                Some(name) => crate::console::level_named(name)
-                    .ok_or_else(|| format!("{name:?} is no log level"))?,
-                None => log::Level::Info,
-            };
-            let lines: Vec<Value> = editor
-                .console
-                .shown(level, filter.as_deref().unwrap_or(""))
-                .map(|line| {
-                    json!({
-                        "level": line.level.to_string(),
-                        "target": line.target,
-                        "message": line.message,
-                    })
-                })
-                .collect();
-            let skip = lines.len().saturating_sub(last.unwrap_or(usize::MAX));
-            Ok(json!({ "lines": lines[skip..] }))
-        }
-        Command::Settings { file, text } => {
-            let which = crate::project_settings::SettingsFile::named(file)
-                .ok_or_else(|| format!("{file:?} is not input, layers, buses or build"))?;
-            let assets = frame.textures.root().to_path_buf();
-            match text {
-                Some(text) => {
-                    let path = crate::project_settings::write(which, &assets, text)?;
-                    Ok(json!({ "saved": path.display().to_string() }))
-                }
-                None => {
-                    let text = crate::project_settings::read(which, &assets)?;
-                    Ok(json!({ "path": which.path(&assets).display().to_string(), "text": text }))
-                }
-            }
+        Command::Snap { .. } | Command::Console { .. } | Command::Settings { .. } => {
+            comforts::apply(editor, frame, command)
         }
         Command::Spawn { .. }
         | Command::Drag { .. }
@@ -298,14 +241,28 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             crate::netplay::configure(editor, settings)?;
             Ok(crate::netplay::status(editor, frame))
         }
-        Command::Screenshot => {
-            let shot = frame.capture_viewport();
-            let png = shot.png_bytes().map_err(|e| e.to_string())?;
-            Ok(json!({
-                "width": shot.width,
-                "height": shot.height,
-                "png_base64": base64::engine::general_purpose::STANDARD.encode(png),
-            }))
+        Command::ViewCamera3D {
+            position,
+            target,
+            projection,
+        } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
+        Command::Screenshot => picture(&frame.capture_viewport()),
+        Command::CameraInset => {
+            let shot = frame.capture_view_3d_inset().ok_or_else(|| {
+                "no camera inset: select a Camera3D in the 3D view, and let a frame draw it"
+                    .to_owned()
+            })?;
+            picture(&shot)
         }
     }
+}
+
+/// `shot` as the bridge answers a picture: its size and its PNG in base64.
+fn picture(shot: &fanalor_core::Screenshot) -> Result<Value, String> {
+    let png = shot.png_bytes().map_err(|e| e.to_string())?;
+    Ok(json!({
+        "width": shot.width,
+        "height": shot.height,
+        "png_base64": base64::engine::general_purpose::STANDARD.encode(png),
+    }))
 }

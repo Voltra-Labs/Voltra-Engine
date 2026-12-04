@@ -19,9 +19,13 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
 mod from_sky;
+mod editor_view;
+mod inset;
 mod lights;
 mod model_previews;
 mod models;
+mod outline;
+mod picking;
 mod previews;
 mod readout;
 mod shadows;
@@ -33,6 +37,9 @@ mod surfaces;
 
 pub(in crate::app) use clear::Picture3D;
 pub(in crate::app) use model_previews::ModelPreviews;
+pub use editor_view::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
+pub(in crate::app) use inset::Inset3D;
+pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub use readout::ExposureReadout;
 use skies::Skies;
@@ -43,7 +50,7 @@ use surfaces::Surfaces;
 #[derive(Debug, Default)]
 pub(in crate::app) struct World3D {
     /// Every mesh by handle; made with the first 3D frame.
-    meshes: Option<Meshes>,
+    pub meshes: Option<Meshes>,
     /// The glTF models mesh instances name parts of: see `models.rs`.
     models: models::SceneModels,
     /// Last shot's draw list, rebuilt in place for each.
@@ -63,7 +70,7 @@ pub(in crate::app) struct World3D {
     skies: Skies,
     /// What has been said about the lights, once each: a light that cannot
     /// light, lights past the caps, environments past the one used.
-    light_warned: HashSet<(Entity, &'static str)>,
+    light_warned: HashSet<(Option<Entity>, &'static str)>,
     /// Whether meshes reached by more lights than one is lit by were said.
     crowded_warned: bool,
     /// Materials drawn on spheres for the editor.
@@ -83,6 +90,12 @@ pub(in crate::app) struct World3D {
     /// The screen camera last drawn: its entity and its exposure, for a
     /// readout.
     pub last_exposed: Option<(Entity, fanalor_render::render3d::Exposure3D)>,
+    /// The editor's 3D view, if the last layout asked for it.
+    pub editor_view: Option<EditorView3D>,
+    /// The editor view's picks and selection outline.
+    pub picker: Picker3D,
+    /// The camera picture the editor view asked for beside it.
+    pub inset: Inset3D,
 }
 
 impl World3D {

@@ -1,17 +1,16 @@
 //! The instances of a pass's draws, on the GPU: one vertex buffer, grown
 //! when they do not fit.
 
-use super::instance::Instance3D;
-
-/// Writes `instances` into `buffer` (made as `label`), growing it to the
-/// next power of two when they do not fit; the buffer, or `None` for no
-/// instances.
-pub(super) fn upload_instances<'b>(
+/// Writes `instances` — [`Instance3D`](super::Instance3D)s, or the ID
+/// pass's ids beside them — into `buffer` (made as `label`), growing it to
+/// the next power of two when they do not fit; the buffer, or `None` for
+/// no instances.
+pub(super) fn upload_instances<'b, T: bytemuck::Pod>(
     label: &str,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     buffer: &'b mut Option<wgpu::Buffer>,
-    instances: &[Instance3D],
+    instances: &[T],
 ) -> Option<&'b wgpu::Buffer> {
     if instances.is_empty() {
         return None;

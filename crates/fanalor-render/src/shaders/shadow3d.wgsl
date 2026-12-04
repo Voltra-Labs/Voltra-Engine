@@ -71,3 +71,27 @@ fn sun_shadow(world: vec3<f32>, normal: vec3<f32>, receives: bool) -> f32 {
     let shadowed = receives && s.params.x < lights.counts.x && cascade < count && inside;
     return select(1.0, mix(lit, 1.0, fade), shadowed);
 }
+
+// The editor's cascade debug view: what a lit surface at `world` is
+// multiplied by — red, green, blue, yellow for the first to the fourth
+// cascade — or white with the view off, no shadowed light, or past the
+// last cascade. `params.z` turns it on (`ShadowGpu::tinted`).
+fn cascade_tint(world: vec3<f32>) -> vec3<f32> {
+    let s = lights.shadow;
+    let count = min(s.params.y, 4u);
+    let depth = dot(world - frame.eye.xyz, frame.forward.xyz);
+    var cascade = count;
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        if cascade == count && i < count && depth < s.splits[i] {
+            cascade = i;
+        }
+    }
+    var tints = array<vec3<f32>, 4>(
+        vec3<f32>(1.0, 0.25, 0.25),
+        vec3<f32>(0.25, 1.0, 0.25),
+        vec3<f32>(0.3, 0.45, 1.0),
+        vec3<f32>(1.0, 1.0, 0.25),
+    );
+    let on = s.params.z != 0u && s.params.x < lights.counts.x && cascade < count;
+    return select(vec3<f32>(1.0), tints[min(cascade, 3u)], on);
+}

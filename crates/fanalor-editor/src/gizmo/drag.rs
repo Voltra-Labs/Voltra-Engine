@@ -25,14 +25,14 @@ use crate::tool::Tool;
 /// World units, and small: the handles are drawn 60 pixels out, so a real grab
 /// is never this close to the origin at any sane zoom. It guards the divisions
 /// and the `atan2` against a cursor sitting exactly on the pivot.
-const MIN_OFFSET: f32 = 1e-4;
+pub(super) const MIN_OFFSET: f32 = 1e-4;
 
 /// How near zero a scale component may get.
 ///
 /// Signed, so a flip through zero still flips. A scale that reaches exactly
 /// zero is a one-way door — every later factor multiplies it and stays zero —
 /// and the gizmo would have no way back out of a state it created.
-const MIN_SCALE: f32 = 1e-3;
+pub(super) const MIN_SCALE: f32 = 1e-3;
 
 /// The entity being transformed, and everything the drag started from.
 #[derive(Debug, Clone, Copy)]
@@ -165,12 +165,12 @@ fn angle(offset: Vec2) -> Option<f32> {
 /// Applied to the difference between two frames, never to the total: it is what
 /// turns "the cursor jumped from +179° to −179°" into two degrees clockwise
 /// instead of a 358-degree spin back the other way.
-fn wrap(radians: f32) -> f32 {
+pub(super) fn wrap(radians: f32) -> f32 {
     (radians + PI).rem_euclid(TAU) - PI
 }
 
 /// `now / then`, or `1.0` where `then` is too small to divide by.
-fn ratio(now: f32, then: f32) -> f32 {
+pub(super) fn ratio(now: f32, then: f32) -> f32 {
     if then.abs() <= MIN_OFFSET {
         return 1.0;
     }
@@ -186,7 +186,7 @@ fn ratio(now: f32, then: f32) -> f32 {
 }
 
 /// `value` pushed out of the dead zone around zero, keeping its sign.
-fn clear_of_zero(value: f32) -> f32 {
+pub(super) fn clear_of_zero(value: f32) -> f32 {
     if value.abs() >= MIN_SCALE {
         return value;
     }

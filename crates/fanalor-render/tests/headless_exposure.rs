@@ -64,6 +64,7 @@ fn frame(
         time: 0.0,
         casters: ShadowCasters3D::NONE,
         environment: None,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
     };
     let look = Look3D {
         tonemap: Tonemap::None,

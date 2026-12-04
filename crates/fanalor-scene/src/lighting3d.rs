@@ -12,10 +12,12 @@
 
 mod lights;
 mod pick;
+mod preview;
 #[cfg(test)]
 mod tests;
 
 pub use pick::{pick, LightReach3D, Picked3D};
+pub use preview::{Preview3D, PREVIEW_AMBIENT, PREVIEW_SUN_DIRECTION, PREVIEW_SUN_ENERGY};
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::render3d::{Lighting3D, ShadowCascades3D, ShadowSettings3D, View3D};
@@ -101,8 +103,15 @@ impl Gathered3D {
 /// shadow (`shadow`, fitted by [`Gathered3D::fit_shadow`]); the others are
 /// listed in `unshadowed`.
 pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
+    gather_for(world, Some(camera), view)
+}
+
+/// [`gather`] for a view that may be no camera's — the editor's 3D view,
+/// `None` — which has no environment of its own and sees the world's.
+pub fn gather_for(world: &World, camera: Option<Entity>, view: &View3D) -> Gathered3D {
     let lights = lights::gather(world, view);
-    let own = world.get::<Environment3D>(camera).map(|env| (camera, env));
+    let own =
+        camera.and_then(|camera| world.get::<Environment3D>(camera).map(|env| (camera, env)));
     let mut shared: Vec<(Entity, &Environment3D)> = world
         .query::<Environment3D>()
         .filter(|(e, _)| world.get::<Camera3D>(*e).is_none())

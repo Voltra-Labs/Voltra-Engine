@@ -55,7 +55,8 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[DirectionalLight3D::NAME]);
-        claim = claim.or(directional_light3d::show(ui, light, units));
+        let fields = mixed::Fields::of(multi, DirectionalLight3D::NAME);
+        claim = claim.or(directional_light3d::show(ui, light, units, fields));
     }
     if let Some(light) = gate(
         frame.world.get_mut::<PointLight3D>(entity),
@@ -64,7 +65,8 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[PointLight3D::NAME]);
-        claim = claim.or(point_light3d::show(ui, light, units));
+        let fields = mixed::Fields::of(multi, PointLight3D::NAME);
+        claim = claim.or(point_light3d::show(ui, light, units, fields));
     }
     if let Some(light) = gate(
         frame.world.get_mut::<SpotLight3D>(entity),
@@ -73,7 +75,8 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[SpotLight3D::NAME]);
-        claim = claim.or(spot_light3d::show(ui, light, units));
+        let fields = mixed::Fields::of(multi, SpotLight3D::NAME);
+        claim = claim.or(spot_light3d::show(ui, light, units, fields));
     }
     if let Some(environment) = gate(
         frame.world.get_mut::<Environment3D>(entity),

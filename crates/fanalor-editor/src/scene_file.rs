@@ -53,6 +53,8 @@ pub(crate) fn new_scene(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         frame.world.despawn(entity);
     }
     replaced(editor, None);
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.opened(None, frame.world, &assets);
     log::info!("new scene");
 }
 
@@ -97,6 +99,8 @@ pub(crate) fn open(
     // no lookup is wasted on an entity about to disappear.
     frame.resolve_scene_assets();
     replaced(editor, Some(path.clone()));
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.opened(Some(path), frame.world, &assets);
     log::info!("opened {}", path.as_str());
     // Said, not done: the file stays as it is, and the scene is not dirty,
     // until the author saves (or runs `cargo xtask migrate`).
@@ -161,6 +165,8 @@ pub(crate) fn save_as(
     // Anything that spawns it next — a drop, a tick, prefab mode's way back
     // — gets what was just written, not what the watcher has yet to see.
     frame.prefabs.reload(&path);
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.remember(&path, &assets);
     editor.document.saved(path, &editor.history);
     Ok(())
 }

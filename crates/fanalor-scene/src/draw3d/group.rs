@@ -79,14 +79,16 @@ fn order(a: &Key, b: &Key) -> Ordering {
 /// ordered by their nearest instance so the depth test rejects early; then
 /// the blended, back to front, a draw per run of one pipeline, material and
 /// mesh — what blends over must be drawn after what it blends over. Each
-/// instance's world box and light layers go into `reach`, beside it, for
-/// its lights to be chosen by. `keys` and `runs` are scratch, kept for
+/// instance's entity goes into `entities` and its world box and light
+/// layers into `reach`, beside it: what picks it and what its lights are
+/// chosen by. `keys` and `runs` are scratch, kept for
 /// their storage.
 pub(super) fn group(
     candidates: &[Candidate],
     keys: &mut Vec<Key>,
     runs: &mut Vec<Run>,
     instances: &mut Vec<Instance3D>,
+    entities: &mut Vec<fanalor_ecs::Entity>,
     reach: &mut Vec<(Aabb3, u32)>,
     draws: &mut Vec<Draw3D>,
 ) {
@@ -146,6 +148,7 @@ pub(super) fn group(
             let candidate = &candidates[key.4 as usize];
             if let Some(instance) = candidate.instance {
                 instances.push(instance);
+                entities.push(candidate.entity);
                 reach.push((candidate.world_bounds, candidate.light_layers));
             }
         }

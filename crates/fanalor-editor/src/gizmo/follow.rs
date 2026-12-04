@@ -77,6 +77,13 @@ pub fn followers(
         .collect()
 }
 
+/// Whether `primary` hangs under another selected entity, which carries
+/// it: the drag then writes the followers and leaves the primary to come
+/// along, or it would move twice.
+pub fn primary_is_carried(world: &World, primary: Entity, selection: &Selection) -> bool {
+    !selection.tops(world).contains(&primary)
+}
+
 #[cfg(test)]
 mod tests {
     use std::f32::consts::FRAC_PI_2;
@@ -170,5 +177,7 @@ mod tests {
             .map(|(e, _)| e)
             .collect();
         assert_eq!(carried, [parent]);
+        assert!(!primary_is_carried(&world, primary, &selection));
+        assert!(primary_is_carried(&world, child, &selection));
     }
 }

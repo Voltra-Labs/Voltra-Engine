@@ -17,6 +17,7 @@ mod depth;
 mod exposure;
 mod frame_group;
 mod frustum;
+mod grid;
 mod hdr;
 mod instance;
 mod instance_buffer;
@@ -24,6 +25,7 @@ mod lighting;
 mod mesh;
 mod mesh_data;
 mod pass;
+pub mod pick;
 mod scene;
 mod shadow;
 mod sky;
@@ -42,6 +44,7 @@ pub use exposure::{
     EXPOSURE_FORMAT, LUMINANCE_SIZE, PHOTOMETRIC_K,
 };
 pub use frustum::Frustum;
+pub use grid::Grid3D;
 pub use hdr::{Hdr3D, HdrDegraded};
 pub use instance::{Instance3D, InstanceRefused};
 pub use lighting::{
@@ -52,7 +55,11 @@ pub use lighting::{
 pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
 pub use pass::Pass3D;
-pub use scene::{Look3D, MeshDraw3D, Scene3D};
+pub use pick::{
+    unproject, IdScene3D, Outline3D, OutlinePass3D, PickLost, PickPass3D, PickPixels, PickTexel,
+    PickWindow, MASK_FORMAT, PICK_FORMAT, PICK_NONE,
+};
+pub use scene::{Look3D, MeshDraw3D, Overlay3D, Scene3D};
 pub use shadow::{
     cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D,
     ShadowPass3D, ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION,

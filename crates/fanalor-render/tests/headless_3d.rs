@@ -111,6 +111,7 @@ fn the_depth_target_follows_the_colour_target_size() {
                 time: 0.0,
                 casters: fanalor_render::render3d::ShadowCasters3D::NONE,
                 environment: None,
+                overlay: fanalor_render::render3d::Overlay3D::NONE,
             };
             let mut encoder = gpu
                 .device

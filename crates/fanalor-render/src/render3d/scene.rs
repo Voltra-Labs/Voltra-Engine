@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use super::exposure::Exposure3D;
+use super::grid::Grid3D;
 use super::instance::Instance3D;
 use super::lighting::Lighting3D;
 use super::mesh::Mesh3D;
@@ -56,6 +57,29 @@ pub struct Scene3D<'a> {
     /// wrapped at an hour ([`FrameUniform3D::TIME_WRAP`](super::FrameUniform3D::TIME_WRAP)),
     /// so an `f32` keeps a quarter of a millisecond.
     pub time: f32,
+    /// What an editor draws into the frame besides the world:
+    /// [`Overlay3D::NONE`] in a game.
+    pub overlay: Overlay3D,
+}
+
+/// What the editor's 3D view draws into a frame besides the world — none
+/// of it saved, none of it in a game.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Overlay3D {
+    /// The ground grid, drawn after the opaque and the sky and before the
+    /// blended.
+    pub grid: Option<Grid3D>,
+    /// Tints every lit surface by the shadow cascade it reads — red,
+    /// green, blue, yellow, nearest first — to see where each ends.
+    pub cascade_tint: bool,
+}
+
+impl Overlay3D {
+    /// Nothing: what a game draws with.
+    pub const NONE: Self = Self {
+        grid: None,
+        cascade_tint: false,
+    };
 }
 
 /// How a 3D shot's light becomes its picture: the grade, bloom and

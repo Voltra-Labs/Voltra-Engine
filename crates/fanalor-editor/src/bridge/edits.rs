@@ -1,6 +1,6 @@
 //! Edits from the bridge, each one undo entry.
 
-use fanalor_bridge::Command;
+use fanalor_bridge::{Command, DragPoint};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::edit::{self, find};
 use fanalor_scene::format::entity_with_id;
@@ -79,7 +79,7 @@ pub(crate) fn apply(
 
 /// The edit itself: the entity it leaves (if any), and the answer.
 fn run(
-    editor: &Editor,
+    editor: &mut Editor,
     world: &mut World,
     command: &Command,
 ) -> Result<(Option<Entity>, Value), String> {
@@ -152,6 +152,8 @@ fn run(
             tool,
             from,
             to,
+            axis,
+            space,
         } => {
             let target = find(world, entity).map_err(|e| e.to_string())?;
             let tool = match tool.as_str() {
@@ -160,20 +162,41 @@ fn run(
                 "scale" => crate::tool::Tool::Scale,
                 other => return Err(format!("{other:?} is not move, rotate or scale")),
             };
-            if world.get::<fanalor_scene::Transform2D>(target).is_none() {
-                return Err("it has no transform to drag".into());
-            }
-            let start = fanalor_scene::hierarchy::world_transform_2d(world, target);
-            let updated = crate::gizmo::drag_to(
-                target,
-                tool,
-                start,
-                (*from).into(),
-                (*to).into(),
-                &editor.snap,
-            );
-            if !fanalor_scene::hierarchy::set_world_transform_2d(world, target, &updated) {
-                return Err("its transform could not be set".into());
+            match (*from, *to) {
+                (DragPoint::D3(from), DragPoint::D3(to)) => {
+                    if world.get::<fanalor_scene::Transform3D>(target).is_none() {
+                        return Err("it has no 3D transform to drag by 3D points".into());
+                    }
+                    let points = (from.into(), to.into());
+                    let (axis, space) = (axis.as_deref(), space.as_deref());
+                    let tools = super::drag3d::Tools {
+                        view: &editor.view3d,
+                        snap: &editor.snap,
+                        hints: &mut editor.euler_hints,
+                    };
+                    super::drag3d::drag(tools, world, target, tool, points, axis, space)?;
+                }
+                (DragPoint::D2(from), DragPoint::D2(to)) => {
+                    if axis.is_some() || space.is_some() {
+                        return Err("a 2D drag takes no axis or space".into());
+                    }
+                    if world.get::<fanalor_scene::Transform2D>(target).is_none() {
+                        return Err("it has no 2D transform to drag by 2D points".into());
+                    }
+                    let start = fanalor_scene::hierarchy::world_transform_2d(world, target);
+                    let updated = crate::gizmo::drag_to(
+                        target,
+                        tool,
+                        start,
+                        from.into(),
+                        to.into(),
+                        &editor.snap,
+                    );
+                    if !fanalor_scene::hierarchy::set_world_transform_2d(world, target, &updated) {
+                        return Err("its transform could not be set".into());
+                    }
+                }
+                _ => return Err("from and to must both be 2D or both 3D points".into()),
             }
             Ok((Some(target), describe(world, target)?))
         }

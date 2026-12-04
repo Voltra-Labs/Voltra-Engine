@@ -18,13 +18,13 @@ use super::handle::{Axes, AXIS_LENGTH, CENTRE_HALF, RING_RADIUS, TIP_HALF};
 use crate::tool::Tool;
 
 /// x red, y green — the axis convention every editor shares.
-const X_COLOR: [f32; 4] = [0.90, 0.25, 0.25, 1.0];
-const Y_COLOR: [f32; 4] = [0.35, 0.85, 0.35, 1.0];
-const CENTRE_COLOR: [f32; 4] = [0.95, 0.95, 0.95, 1.0];
+pub(crate) const X_COLOR: [f32; 4] = [0.90, 0.25, 0.25, 1.0];
+pub(crate) const Y_COLOR: [f32; 4] = [0.35, 0.85, 0.35, 1.0];
+pub(crate) const CENTRE_COLOR: [f32; 4] = [0.95, 0.95, 0.95, 1.0];
 
 /// The rotation ring. Blue, because a 2D rotation is the one transform whose
 /// axis is not on screen, and blue is where every editor puts that axis.
-const RING_COLOR: [f32; 4] = [0.35, 0.55, 0.95, 1.0];
+pub(crate) const RING_COLOR: [f32; 4] = [0.35, 0.55, 0.95, 1.0];
 
 /// How many straight segments stand in for the ring.
 ///

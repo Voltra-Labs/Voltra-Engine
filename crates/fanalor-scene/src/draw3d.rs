@@ -64,6 +64,9 @@ pub struct Draw3D {
 pub struct DrawList3D {
     /// The instances drawn, in draw order.
     pub instances: Vec<Instance3D>,
+    /// The entity each of `instances` draws, beside it: what the editor's
+    /// ID pass (stage 146) names a picked pixel by.
+    pub entities: Vec<Entity>,
     /// The draws over them, in order.
     pub draws: Vec<Draw3D>,
     /// The shadow casters' instances, a cascade's after another's
@@ -119,6 +122,7 @@ impl DrawList3D {
         jobs: Option<&JobPool>,
     ) {
         self.instances.clear();
+        self.entities.clear();
         self.reach.clear();
         self.draws.clear();
         self.cast_shadows(None);
@@ -147,6 +151,7 @@ impl DrawList3D {
             &mut self.keys,
             &mut self.runs,
             &mut self.instances,
+            &mut self.entities,
             &mut self.reach,
             &mut self.draws,
         );

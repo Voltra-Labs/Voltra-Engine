@@ -170,6 +170,7 @@ impl SurfacePreviews {
                 time: 0.0,
                 casters: fanalor_render::render3d::ShadowCasters3D::NONE,
                 environment: None,
+                overlay: fanalor_render::render3d::Overlay3D::NONE,
             };
             renderer.render_3d_into(&shown.target, &scene, &Look3D::default(), Layer::EMPTY);
             shown.drawn = Some(wanted);

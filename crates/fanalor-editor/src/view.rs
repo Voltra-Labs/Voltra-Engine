@@ -26,7 +26,7 @@ use fanalor_scene::camera;
 /// Which camera the viewport shows the scene through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewMode {
-    /// The editor's own camera, driven by [`crate::camera::ViewportCamera`].
+    /// The editor's own camera, driven by [`crate::camera2d::ViewportCamera2D`].
     #[default]
     Scene,
     /// The scene's active [`Camera2D`], as a running game would frame it.

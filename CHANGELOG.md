@@ -218,6 +218,49 @@ stages land, for the 0.5 entry.
   every lost override; thumbnails two a frame, redrawn per file, their
   models let go; the inspector's draft follows the disk, and a Save of
   import settings is not an undo entry.
+- **The editor's 3D view** (stage 145): a `2D | 3D` switch in the
+  toolbar, remembered per scene in `.fanalor/editor-state.ron` (with
+  `editor.ron`'s `default_view`); a camera that flies, orbits, pans,
+  dollies, frames with F, looks along an axis (numpad or the axis
+  widget) and turns orthographic; a ground grid; a preview sun and sky
+  where the scene has none, never saved; View ▸ Cascade debug view. The
+  bridge gains `view_camera_3d` (MCP `editor_view_camera_3d`) and
+  `status` a `view`. In `fanalor-render`, `Scene3D` gains `overlay`
+  (`Overlay3D::NONE` for none: a grid, the cascade tint); in
+  `fanalor-scene`, `lighting3d::gather_for` takes an optional camera and
+  `Gathered3D::with_preview` adds the preview light; in `fanalor-core`,
+  `UiFrame::show_view_3d` asks for the editor's view (`EditorView3D`).
+- **Picking and placing in the 3D view** (stage 146): a click selects
+  what is drawn under the pointer through a GPU ID pass (Ctrl toggles,
+  Shift adds), lights, cameras and sound sources have clickable icons, a
+  left drag draws a box that takes in what lies wholly inside it, a
+  prefab or a glTF model (an instance, as 144's Instantiate makes) dropped
+  from the browser lands on the surface under the pointer (or the ground), and the selection is outlined. In `fanalor-render`,
+  `SurfacePass` gains `Id`, composed surface shaders `vs_id`, `fs_id` and
+  `fs_id_cutout` (`SURFACE_ENTRIES` is seven), and `Renderer` gains
+  `pick_3d`, `picked_3d` (a `PickLost` when a readback fails) and
+  `outline_3d` (`render3d::pick`; `SurfaceBank::id` takes the target
+  format); in `fanalor-scene`, `DrawList3D` gains `entities`; in
+  `fanalor-assets`, `Meshes::bounds_of`; in `fanalor-core`,
+  `EditorView3D` gains `picks` and `selection` (and is no longer
+  `Copy`), and `UiFrame` `take_picked_3d` (every answer come back) and
+  `mesh_bounds`.
+- **Gizmos in the 3D view** (stage 147): move (an arrow per axis, a
+  square per plane, a screen-plane centre), rotate (a ring per axis, a
+  view ring, a free trackball inside) and scale (an arm per axis, a
+  uniform centre), the same size on screen at any distance; an axis seen
+  end-on fades and cannot be grabbed. Global/Local and Pivot/Centre in
+  the toolbar; snapping as in 2D, Ctrl flipping it; a multi-selection
+  moves as a group, children through their local values, one undo a
+  drag; Escape mid-drag puts everything back (in the 2D view too). Selected cameras show their frustum, lights their range, cone or
+  direction, sound sources their range; a selected `Camera3D` shows its
+  picture in an inset. A turn shows its angles in the inspector as it
+  goes, and the 3D lights' fields show a mixed selection. The bridge's
+  `drag` takes 3D points with an `axis` and a `space`
+  (`fanalor-bridge::DragPoint`), and `camera_inset` answers the inset's
+  picture. In `fanalor-core`, `EditorView3D` gains `inset`
+  (`CameraInset3D`) and `UiFrame` `view_3d_inset` and
+  `capture_view_3d_inset`.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,

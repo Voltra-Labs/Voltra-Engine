@@ -1,16 +1,20 @@
 //! A 3D point light, and the fields it shares with a spot light.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
+use fanalor_scene::format::serial_tree::Step;
 use fanalor_scene::{LightUnits, Photometric, PointLight3D};
 
+use super::mixed::{self, Fields};
 use super::{active, light_energy};
 
 /// The light's colour (linear, picked in sRGB), energy, range and layers;
-/// what it cannot draw with, under them.
+/// what it cannot draw with, under them. A field the selection differs
+/// on shows `—` or a marked label.
 pub(super) fn show(
     ui: &mut Ui,
     light: &mut PointLight3D,
     units: LightUnits,
+    fields: Fields<'_>,
 ) -> Option<&'static str> {
     ui.label(RichText::new(PointLight3D::NAME).strong())
         .on_hover_text(
@@ -26,6 +30,7 @@ pub(super) fn show(
                 (&mut light.color, &mut light.energy, &mut light.range),
                 units,
                 Photometric::PointLumens,
+                fields,
             );
         });
     claim = claim.or(super::light_layers::show(
@@ -43,16 +48,21 @@ pub(super) fn show(
 /// the energy as it is stored in simple `units`; in physical ones its flux
 /// in lumens (`lumens`: all round for a point, a spot's for a spot) and
 /// its intensity in candela, either typed.
+/// Each shows whether `fields` differ on it.
 pub(super) fn shared(
     ui: &mut Ui,
     (color, energy, range): (&mut [f32; 3], &mut f32, &mut f32),
     units: LightUnits,
     lumens: Photometric,
+    fields: Fields<'_>,
 ) -> Option<&'static str> {
     let mut claim = None;
-    ui.label("colour");
+    mixed::label(ui, "colour", fields.field("color"));
     let popup = ui.auto_id_with("popup");
     let response = crate::panels::colour_edit::rgb(ui, color);
+    if fields.field("color") {
+        crate::panels::colour_edit::mark_mixed(ui, &response);
+    }
     if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
         claim = Some("Set light colour");
     }
@@ -64,11 +74,12 @@ pub(super) fn shared(
                 "at 1 m, 1 lights as a sun of 1 does (simple units: the intensity over K = \
                  1.2·2¹⁵ cd)",
             );
-            claim = claim.or(light_energy::field(
+            claim = claim.or(light_energy::light_field(
                 ui,
                 energy,
                 units,
                 Photometric::Candela,
+                fields,
                 "Set light energy",
             ));
             ui.end_row();
@@ -83,21 +94,23 @@ pub(super) fn shared(
                 } else {
                     "lumens, all round: 4π times its candela — a 60 W bulb's 800"
                 });
-            claim = claim.or(light_energy::field(
+            claim = claim.or(light_energy::light_field(
                 ui,
                 energy,
                 units,
                 lumens,
+                fields,
                 "Set light energy",
             ));
             ui.end_row();
             ui.label("intensity")
                 .on_hover_text("candela: the light along any one ray (stored as cd over K)");
-            claim = claim.or(light_energy::field(
+            claim = claim.or(light_energy::light_field(
                 ui,
                 energy,
                 units,
                 Photometric::Candela,
+                fields,
                 "Set light energy",
             ));
             ui.end_row();
@@ -106,15 +119,12 @@ pub(super) fn shared(
 
     ui.label("range")
         .on_hover_text("metres to where it gives nothing; not scaled with the entity");
-    claim = claim.or(active(
-        &ui.add(
-            DragValue::new(range)
-                .speed(0.05)
-                .range(0.0..=f32::MAX)
-                .suffix(" m"),
-        ),
-        "Set light range",
-    ));
+    let drag = DragValue::new(range)
+        .speed(0.05)
+        .range(0.0..=f32::MAX)
+        .suffix(" m");
+    let response = mixed::drag(ui, drag, fields, vec![Step::Field("range")]);
+    claim = claim.or(active(&response, "Set light range"));
     ui.end_row();
     claim
 }

@@ -8,7 +8,7 @@
 //! rewritten and reloaded by selecting a mesh, a component drifting under a
 //! still inspector. These take a copy and assign it only on `changed()`.
 
-use fanalor_core::egui::{Response, Ui};
+use fanalor_core::egui::{self, Response, Ui};
 
 /// An RGBA colour button (linear values, shown in sRGB) over `colour`.
 pub(crate) fn rgba(ui: &mut Ui, colour: &mut [f32; 4]) -> Response {
@@ -28,6 +28,25 @@ pub(crate) fn rgb(ui: &mut Ui, colour: &mut [f32; 3]) -> Response {
         *colour = copy;
     }
     response
+}
+
+/// Marks the swatch `response` drew as standing for colours that differ
+/// across the selection: a dash across it, in the text colour over a
+/// shadow so it reads on any swatch. Only the primary's colour is in the
+/// swatch itself; a pick sets it on all.
+pub(crate) fn mark_mixed(ui: &Ui, response: &Response) {
+    let rect = response.rect.shrink(response.rect.height() * 0.3);
+    let painter = ui.painter_at(response.rect);
+    let y = rect.center().y;
+    let line = [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)];
+    painter.line_segment(
+        line,
+        egui::Stroke::new(4.0, egui::Color32::from_black_alpha(160)),
+    );
+    painter.line_segment(
+        line,
+        egui::Stroke::new(2.0, ui.visuals().strong_text_color()),
+    );
 }
 
 #[cfg(test)]

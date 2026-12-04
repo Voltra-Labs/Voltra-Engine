@@ -169,10 +169,17 @@ surface material, lit by one sun and an ambient* under Decisions; stage
 138 — custom surface materials (the "Custom" and "Every pass runs the
 material" lines of "Materials"), see *A surface material may write its own
 `surface()`, composed around the engine's vertex stage and lighting* under
-Decisions; stage 148 — the first part of "Physics: `parry3d` geometry, our
-dynamics" (bodies, colliders, the step and the solver; the parenting
-rules but compounds), see *3D bodies step through parry's manifolds and
-our TGS Soft* under Decisions. Everything else below is still a plan. Each stage that lands writes
+Decisions; stage 145 — the editor's 3D view, its camera, grid, preview
+sun and sky and the cascade debug view (the first three bullets of "The
+editor in 3D"), see *The editor's 3D view is a pivot, a turn and a
+distance, drawn through no entity* under Decisions; stage 146 — picking,
+the marquee, the drop and the outline in the 3D view (the "Picking"
+bullet of "The editor in 3D", and the ID pass of "Materials"), see *The
+3D view picks through an ID pass, read back a frame later, and boxes on
+the CPU* under Decisions; stage 148 — the first part of "Physics:
+`parry3d` geometry, our dynamics" (bodies, colliders, the step and the
+solver; the parenting rules but compounds), see *3D bodies step through
+parry's manifolds and our TGS Soft* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -347,9 +354,11 @@ is version 1 with the components renamed; nothing else changes.
   shadow quality), saved through the saves storage as rebound controls
   are.
 - **`editor.ron`** beside a game's `build.ron`: the editor's project-level
-  defaults (`default_view: 2D | 3D` for new scenes). Not in `build.ron`,
+  defaults — `(version: 1, default_view: D3)`, `D2 | D3`, for a scene with
+  no remembered view and no 3D content (stage 145). Not in `build.ron`,
   whose `Manifest` is what a *build* is told. The view each scene was last
-  shown in is per-user editor state, not committed.
+  shown in is per-user editor state, not committed:
+  `.fanalor/editor-state.ron` beside `build.ron`, git-ignored.
 
 ### Crate boundaries
 
@@ -513,7 +522,7 @@ bank's shader revision and vertex layout, the four custom textures, and
 the depth-only cut-out entry the shadow and ID passes will bind — see *A
 surface material may write its own `surface()`, composed around the
 engine's vertex stage and lighting*. The shadow and ID passes themselves
-are 140's and 146's.
+are 140's and 146's (both built).
 
 **One `.material.ron` format with a `domain`**, as Godot has one shader
 language with `shader_type canvas_item` and `shader_type spatial`. `domain:
@@ -796,6 +805,17 @@ play mode, on Esc, so a playing game can never trap the editor's cursor.
 
 ### The editor in 3D
 
+**Built** (stage 145): the switch, navigation, the grid and the preview
+sun and sky — the first three bullets — see *The editor's 3D view is a
+pivot, a turn and a distance, drawn through no entity* under Decisions.
+**Built** (stage 146): picking, the marquee, the drop and the selection
+outline — the "Picking" bullet — see *The 3D view picks through an ID
+pass, read back a frame later, and boxes on the CPU*.
+**Built** (stage 147): the gizmos, the overlays and the camera inset —
+see *The 3D gizmo is the 2D one's screen-space handles, laid out in
+points and dragged in world space*. A surface material's live preview
+is not built.
+
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
   holds any `Transform3D`, else in `editor.ron`'s `default_view` (Godot
@@ -818,7 +838,9 @@ play mode, on Esc, so a playing game can never trap the editor's cursor.
   global space, pivot or centre of the selection, grid and angle snapping
   through stage 85's `snap.rs`. One `Gizmo` still serves the three tools.
 - **Picking is an ID pass**: the 3D view's draw list drawn once more into
-  an `R32Uint` target with depth, and the pixels under the cursor read
+  an `Rgba32Uint` target holding the id and the depth's bits (stage 146:
+  WebGL2 copies no depth texture and reads integers back only as four
+  channels), and the pixels under the cursor read
   back — the entity, and with the depth the world point under it (a drop
   lands on the surface). Unity picks the same way. The 2D decision's
   principle — *one definition used twice*, so a click selects what is
@@ -1028,26 +1050,26 @@ Checked against the engines that have already answered this:
 - Bevy ships no controller in `bevy_render`.
 
 Unanimous: **the render layer exposes a camera, the tool decides how it moves.**
-Navigation therefore lives in `fanalor-editor::camera::ViewportCamera`, and
+Navigation therefore lives in `fanalor-editor::camera2d::ViewportCamera2D`, and
 `App::update` touches no camera at all.
 
 Two consequences worth stating:
 
 - **Scroll and keyboard scoping to the viewport are both ours, not egui's.**
-  `ViewportCamera` reads `InputState::smooth_scroll_delta` only when
+  `ViewportCamera2D` reads `InputState::smooth_scroll_delta` only when
   `response.hover_pos()` is `Some`, so a scroll over the hierarchy never
   reaches it regardless of what egui does with the delta elsewhere. A
   `ScrollArea` does additionally zero `smooth_scroll_delta` once it has
   actually scrolled — gated on `scrolling_up || scrolling_down`, so a list
   that fits entirely, or one already at its end, leaves the delta untouched —
   but that is a courtesy to *other* consumers of the delta, not the reason
-  `ViewportCamera` gets this right; using the raw delta instead of the
+  `ViewportCamera2D` gets this right; using the raw delta instead of the
   smoothed one is what let the old code get it wrong, by zooming the scene
   on a scroll over the hierarchy. Keys get no such courtesy at all: `keys_down`
   is populated from the raw `Event::Key` regardless of focus, and
   `count_and_consume_key` only strips matched events out of `self.events`,
   never out of `keys_down`, so `i.key_down(Key::W)` reads true with a text
-  field focused. `ViewportCamera::navigate` therefore gates keys on two
+  field focused. `ViewportCamera2D::navigate` therefore gates keys on two
   things of its own: `response.hovered()` scopes them to the viewport, and
   `Context::egui_wants_keyboard_input` backs off again while a widget holds
   focus.
@@ -2476,7 +2498,7 @@ therefore carries a second, non-sRGB view exactly as `RenderTarget` does, and
 
 ### A game camera is a component, and the viewport picks which camera it shows
 
-The editor camera is not a scene camera. `ViewportCamera` moves the renderer's
+The editor camera is not a scene camera. `ViewportCamera2D` moves the renderer's
 `Camera2D` and belongs to the tool ("The editor owns the editor camera" above);
 what a *shipped game* sees has to be authored, saved with the scene and present
 in a build with no editor in it. Every engine draws this line in the same place:
@@ -10056,9 +10078,9 @@ file". This is what was built.
   2D under 3D; `euler_hint.rs` (180° round trip, a stale hint re-read, 450°
   kept); the replication client's 3D prefab spawned as authored; a tick
   spawning a 3D prefab where it is told.
-- **Not yet**: a 3D view, its camera, picking and gizmos (145–147); the
+- **Not yet**: a 3D view, its camera, picking and gizmos (145–147, built); the
   bridge's `drag` command is 2D only (it refuses an entity with no
-  `Transform2D`); `Transform3D` is not replicated, interpolated, animated
+  `Transform2D`) — 3D since 147; `Transform3D` is not replicated, interpolated, animated
   or interest-managed (134, 156) — all but the wire form are built in 134;
   physics parenting for 3D (148); dropping a
   3D prefab on the 2D view spawns it as authored, warned, rather than at
@@ -11532,15 +11554,14 @@ shadow map has no 2D twin — and changes no 2D type.
   receiver as Bevy does — so neither needs a pipeline per light or
   touches the caster pass — the normal one scaled by the sine, the exact
   slope of a texel's error.
-- **Not yet**: point and spot light shadows; a cascade debug view
-  (tint by cascade) in the 3D view's view menu (145, which does not
-  exist yet); blending between cascades (the seam is a step in
+- **Not yet**: point and spot light shadows; blending between cascades (the seam is a step in
   sharpness); a fade knob (fixed at the last tenth); softer filters
   (Castaño's, PCSS) and a per-light filter quality; transparent
   coloured shadows; shadow resolution on the options screen (the
   options screen exposes no render setting yet — MSAA neither — and
   needs a channel from a tick to the renderer: 140b); a second sun's
-  shadows.
+  shadows. (The cascade debug view is built: stage 145, View ▸ Cascade
+  debug view.)
 
 ### A sky lights by nine harmonics and a cube prefiltered per roughness, made when its panorama loads (stage 141)
 
@@ -12274,6 +12295,536 @@ overrides, revert — runs on it unchanged.
   Save of import settings (not an entry, above); derived ids for every prefab's spawn (models only:
   a `.ron` prefab's entities keep fresh ids); the colliders themselves
   (149); skins and animations (154–155).
+
+### The editor's 3D view is a pivot, a turn and a distance, drawn through no entity (stage 145)
+
+"The editor in 3D", built for its first three bullets: the switch, the
+navigation and the preview light. It mirrors *The editor owns the editor
+camera* (the camera is the tool's, not the world's, and its input is
+scoped to the viewport by us, not egui) and *The editor snaps to a grid*
+(the grid's step, doubled as the view backs off).
+
+- **The switch** (`view3d/dimension.rs`): a `2D | 3D` pair in the
+  toolbar, beside `Scene | Game`, and the View menu's radio. A scene opens
+  in the view it was last shown in, else in 3D when it holds a
+  `Transform3D`, else in `editor.ron`'s `default_view` (`D2 | D3`, the
+  names `AnyShot` and `InterestPoint` already use; 2D with no file).
+  `editor.ron` is read beside `build.ron` the first time a scene opens;
+  the per-scene memory is the user's, in `.fanalor/editor-state.ron`
+  beside `build.ron` (git-ignored — Godot's `.godot/editor/`, Unity's
+  `UserSettings/`), written when the view is switched and when the scene
+  is saved under a new path (`view3d/user_state.rs`: written to a
+  `.tmp` and renamed over, scenes whose file is gone forgotten on read).
+  A file that will not read is said and treated as empty — the user's
+  moved aside to `editor-state.ron.bak` first, so the next write cannot
+  destroy what may be mendable. **Prefab mode** parks the view and the
+  3D camera with the scene and gives them back on the way out; the
+  prefab opens in its own view by the same rule as a scene (remembered,
+  3D content, `default_view`), its camera reset to the origin where its
+  root is, as the 2D camera is. A toggle while editing the prefab is
+  remembered under the prefab's own path, deliberately: it is a file
+  opened like a scene, and its key cannot touch the scene's. The 2D
+  camera is renamed `ViewportCamera2D` (`camera2d.rs`); the toolbar's
+  "N 3D entities not shown" has its twin in the 3D view, which does not
+  count 2D cameras (they frame the 2D world, they are not drawn in it). Play and the game view are untouched: the game view
+  still shows the game's whole frame.
+- **`ViewportCamera3D`** (`view3d/camera.rs`) stores a **pivot, a yaw, a
+  pitch and a distance**; the eye is `pivot − forward · distance`. Orbit
+  turns about the pivot (the distance cannot drift: it is stored once),
+  pan slides the pivot by the pointer's travel at the pivot's depth (the
+  eye with it), dolly scales the distance by 0.85 a notch, fly moves the
+  pivot along the turned axes at the fly speed (×4 with Shift; the wheel
+  scales the speed by 1.25 a notch while the right button is held), look
+  turns about the eye and swings the pivot round. A look-at target would
+  go singular straight down — numpad 7 — and an eye-and-target pair drifts
+  under repeated orbits. Clamps where each number is set: distance
+  0.05 m–50 km, fly speed 0.1–1000 m/s, pitch ±90° (exactly, so top and
+  bottom are reachable), the pivot within 10⁷ m; a non-finite input
+  changes nothing. Orthographic shows what the perspective view shows at
+  the pivot (`size = distance · tan(fov/2)`), its eye 5 km behind the
+  pivot with 10 km of depth, so what is between the eye and the pivot is
+  not clipped. Perspective has a 0.05 m near plane and no far one
+  (reversed Z, stage 135).
+- **Bindings** (`view3d/navigate.rs`): right mouse + WASD/QE flies (Unity,
+  Unreal), middle orbits, Shift + middle pans, the wheel dollies (Godot),
+  Alt + left orbits (Unity), F frames, 1/3/7 look from the front, right
+  and top, Ctrl for the opposite side, 5 toggles orthographic (Blender,
+  Godot) — F, 5 and the digits as bare keys only (Ctrl allowed on the
+  digits), so Ctrl+F or Shift+1 stay free. egui folds the numpad into the digit row (API table), so both
+  rows work. `NavInput::read` scopes as the 2D camera does: drags from the
+  view's own response, the wheel while the pointer is over it, the keys
+  only while it is hovered *and* `egui_wants_keyboard_input` is false.
+  The 2D tools (gizmo, marquee, paint, drop) are not reached in the 3D
+  view; W/E/R are free for 147.
+- **F frames** (`view3d/bounds.rs`) the selection's 3D entities and
+  their descendants — every 3D entity with none selected — as the sphere
+  round their world boxes (built-in meshes' shapes; a mesh file a 1 m
+  cube, an empty a point framed as a 0.25 m sphere), at a distance where
+  the sphere touches the narrower pair of edges: `r / sin(half angle)` in
+  perspective, `r / tan` orthographic.
+- **The axis widget** (`view3d/axis_widget.rs`) is egui over the picture,
+  costing the renderer nothing: the six tips projected by the camera's
+  right and up, drawn back to front, each a button giving its view.
+- **Drawn through no entity.** The viewport asks every frame with
+  `UiFrame::show_view_3d(EditorView3D)` — a placement, a `Projection3D`, a
+  `Preview3D`, an `Overlay3D` — honoured the next frame as
+  `show_game_frame` is; the core draws the 3D world through it into the
+  viewport (`World3D::draw_view`, the same shot path as a camera's with
+  `camera: None`: `lighting3d::gather_for` takes an optional camera, so an
+  environment on a camera is not the view's) through the scene's active
+  3D camera's curve and grade, so the view looks as the game will. The 2D
+  world is not drawn in the 3D view (Godot's 3D editor shows 3D nodes
+  only); the game view composites both.
+- **The grid** (`render3d/grid.rs`, `grid3d.wgsl`) is per pixel, as
+  Blender's and Godot's are: a square on y = 0 drawn in the main pass
+  after the opaque and the sky and before the blended, depth-tested and
+  not written; lines a pixel wide by `fwidth`, minor lines fading where
+  they come closer than about three pixels and majors (every ten) where
+  they do, near the horizon; the X axis red and Z blue, faded over the
+  outer half. The lines are found from a major crossing near the centre
+  (`Grid3D`'s uniform carries it beside the centre), so a fragment's
+  coordinate is small and keeps its precision kilometres out. The editor sets its spacing
+  — the snap step, doubled until the eye is at most 25 spacings up — its
+  centre (under the eye; the pivot when orthographic) and its reach
+  (60 heights, 40 spacings at least). "Show grid" in Edit hides it, as in
+  2D — but unlike 2D's it does not wait for snapping to be on: the 2D
+  grid is a snapping aid over a picture that has its own frame, while
+  the 3D one is the ground the view stands on, without which a view of
+  one mesh has no up, no scale and no horizon — Godot, Unity and Blender
+  all draw theirs whatever snapping does.
+- **The preview sun and sky** (`lighting3d/preview.rs`) are never an
+  entity: `Gathered3D::with_preview` adds a sun (down at some 55°, energy
+  1, every layer, casting the view's shadow with the default cascades) and
+  the daylight gradient with a 0.3 ambient to what was gathered, so no
+  save, snapshot, undo entry or bridge read sees them. `Preview3D::for_world`
+  turns the sun off when the world holds any 3D light and the sky when it
+  holds an `Environment3D` the view would draw — not one on a camera,
+  which `gather_for` with no camera does not give the view either, so a
+  scene whose only environment is its camera's keeps the preview sky
+  rather than losing both (Godot's editor viewport likewise keeps its
+  preview environment beside a `Camera3D.environment` and gives way only
+  to a `WorldEnvironment`). Godot 4 disables its preview sun only for a
+  `DirectionalLight3D`; a lone point light in a black world reads as
+  broken, so any light counts here. The toolbar's ☀ and View ▸ Preview
+  turn both off.
+- **The cascade debug view** (140's **Not yet**): View ▸ Cascade debug
+  view sets `Overlay3D::cascade_tint`, carried in `ShadowGpu`'s spare
+  `params.z`, and the lit shader multiplies each surface by its cascade's
+  colour — red, green, blue, yellow, nearest first — by the same split
+  test `sun_shadow` uses. No uniform grows; nothing changes with it off.
+- **Bridge**: `view_camera_3d { position, target, projection }` shows the
+  3D view and places the camera (each kept when absent; an unknown
+  projection refused), answering the camera; `status` says `view`;
+  `screenshot` reads whatever the viewport drew, so the 3D view's after
+  `view_camera_3d`. MCP: `editor_view_camera_3d`.
+- **What the engines do**: Godot's `Node3DEditorViewport` keeps a cursor
+  (pivot, x/y rotation, distance) and derives the eye, freelook on the
+  right button, numpad views and orthographic on 5, a view gizmo, and a
+  preview sun and environment that switch off with the scene's own; Unity's
+  `SceneView` keeps a pivot, rotation and size, flies on the right button
+  with WASD and the wheel as speed, frames with F and offers an axis gizmo
+  that toggles orthographic; Blender keeps the same three numbers, emulates
+  the numpad on request and draws its grid in a shader. Ours is their
+  common shape — the pivot-turn-distance state, every engine's; Unity's
+  fly chord because it is the one shared by Unity and Unreal; Godot's and
+  Blender's orbit, pan and numpad, because the middle button is free in
+  our 2D view too — and Blender's per-pixel grid, the only kind that stays
+  a pixel wide in perspective.
+- **Tests**: `view3d/camera/tests.rs` — orbit keeps the pivot and its
+  distance to 1e-5 over four orbits up to 10⁴ points, pan moves pivot and
+  eye together (1e-5) by 30 × 2h/600 along right, dolly ×0.85² and back,
+  look keeps the eye (1e-4), fly the speed × 0.5 s, Shift's diagonal ×4,
+  frame fits a 3 m sphere — every sampled point inside ±1 NDC, the narrow
+  axis past 0.99 — at four aspects in both projections, non-finite input
+  refused, clamps at both ends of distance and speed, the pitch within
+  ±90°, the pivot within 10⁷ m after 10⁹-point pans, the six axis views'
+  forward to 1e-6, look-at standing at the position (1e-4),
+  orthographic's edge at NDC 1 as perspective's, the field of view kept
+  within 1°–179°; `navigate.rs` — through `NavInput::read` on a real
+  egui response: with a text field focused egui still reports W down and
+  the view flies 0 m, with none W flies forward, with the pointer off the
+  view neither W nor F reaches it, F and the digits only as bare keys
+  (Ctrl turning the digits round), the wheel dollies or (flying) sets
+  the speed;
+  `grid.rs` — 0.5 m at 1 m up, 4 m at 100 m, a power of two higher, the
+  centre under the eye or on the pivot; `bounds.rs`; `axis_widget.rs` —
+  from the front Z is end-on and drawn last, X right and Y up by the
+  radius; `dimension.rs` — remembered, then 3D content, then
+  `default_view`, across sessions in a scratch project, a broken file
+  empty and moved aside to `.bak`, a gone scene forgotten; `view3d.rs` —
+  the preview off where the scene has a light; `lighting3d/preview.rs` —
+  a camera's environment does not turn the sky off; `toolbar.rs` — the
+  count of what the 3D view leaves out skips 2D cameras;
+  `render3d/grid.rs` (the shader through naga and WebGL2's GLSL; broken
+  numbers draw nothing; the origin a major crossing at or below the
+  centre, the offset under one major cell at 10⁶ m); `headless_grid3d.rs` — the grid's lines on the ground plane
+  where its spacing says, hidden behind a cube; and the cascade tint's
+  first cascade red where it falls; `fanalor-editor/tests/view3d.rs` (Xvfb)
+  — a scene with a 3D entity opens in 3D, `view_camera_3d` stands the eye
+  within 1 mm of where it is asked, the screenshot is the cube (over
+  1.5 % red), its top brighter than its sides by the preview sun, before
+  the preview sky (over 140 a channel in the corner, which the flat
+  background's 90 is not), and in
+  orthographic once the cube has moved across the picture to a new
+  target; Save As writes the cube and no light, environment or preview;
+  a 2D prefab opens in 2D and Back gives the 3D view and its camera back,
+  remembering nothing for the prefab.
+- **Not yet**: picking, placing and the marquee in 3D (146, built); gizmos and
+  snapping in 3D (147, built); the 2D world drawn in the 3D view (a `Camera2D`'s
+  picture as a plane, or both layered); a camera speed shown on screen
+  while it changes; an orbit about the point under the pointer (Blender's
+  "orbit around selection" / "auto depth") — it needs 146's depth
+  readback; smooth transitions between axis views; auto-perspective
+  (Blender's switch to orthographic on an axis view and back on orbit);
+  the grid is on y = 0 only, so in the front and right orthographic
+  views it is seen edge-on, a line (a grid on the view's plane there,
+  as Blender's, is to come); per-scene camera memory (the camera is the
+  session's, the view is per scene); a camera's environment shown in
+  the view while its camera is selected; mesh
+  files' bounds for F (a 1 m cube until stage 143's models give them); a
+  "preview sun" direction the author can turn.
+
+### The 3D view picks through an ID pass, read back a frame later, and boxes on the CPU (stage 146)
+
+"The editor in 3D", its "Picking" bullet. It mirrors *The selection is
+an ordered set, the last picked its primary* (a click selects one, Ctrl
+toggles, Shift adds; a box takes in what lies wholly inside, Shift or
+Ctrl at the release adds; outlines in the selection colour, the
+primary brighter) and *The asset browser is a dock, and a drop is the
+placement*.
+
+- **The ID pass** (`render3d/pick/`): `SurfacePass::Id` is the third
+  variant of the surface pipelines, so every material — standard or
+  custom — picks through its own `surface()`: `vs_id` places the vertex
+  as `vs_main` does and carries the instance's id from a third vertex
+  buffer (location 15, the last of WebGL2's sixteen, leaving 12–14 to
+  skinning); `fs_id` writes an opaque surface's id and depth wherever it
+  covers, `fs_id_cutout` runs `surface()` and writes a masked surface
+  only above its cutoff and a blended one only above an alpha of 0.05 —
+  a click through a leaf's hole or a glass's clear part picks what is
+  behind. Depth tested and written (reversed Z), one sample, culled as
+  the main pass culls. The pick's target is **`Rgba32Uint`: the id in
+  red, the fragment depth's bits in green**, blue and alpha unused —
+  not `R32Uint` plus the depth attachment, because WebGL2 cannot copy a
+  depth texture to a buffer and an `R32Float` colour target needs
+  `EXT_color_buffer_float` there; and not `Rg32Uint`, because GLES 3.0
+  and WebGL2 guarantee `glReadPixels` of an unsigned integer buffer only
+  as `RGBA_INTEGER` / `UNSIGNED_INT`, and wgpu's GL backend reads
+  `Rg32Uint` as `RG_INTEGER` (`wgpu-hal` gles/conv.rs), which a driver
+  may refuse. The outline's mask, sampled and never read back, is
+  `R8Uint`: the fragment output is `vec4<u32>` and a format with fewer
+  channels keeps the first. The pipelines are banked by target format
+  (`SurfaceBank::id(.., format)`, one bank each). The group-0 layout is
+  the shadow frame's (the frame uniform alone).
+- **The pick** (`PickPass3D`) draws the view's own draw list — the
+  frame's `DrawList3D`, its instances, materials and `MeshDraw3D`s —
+  into a **7 × 7 target** through the view's projection **cropped** to
+  the pixels round the pointer (`PickWindow::crop`: x and y scaled by
+  the view's size over 7 about the pointer's pixel, depth untouched), so
+  the target never follows the view's size and a pick at 4K costs what
+  it costs at 720p. It is drawn after the view's picture on the frame
+  the layout asked for it, copied to a buffer, mapped without waiting,
+  and answered when a later frame's poll finds it mapped — one in
+  flight; asks while one flies wait their turn in order. A map that
+  fails, or a poll that errors, gives the pick up as `PickLost`: the
+  pass makes its readback anew (so the old map's callback touches
+  nothing) and the core answers that ask as landing on nothing, along
+  its ray. The answer is the drawn pixel nearest the pointer's — its
+  own first, then the nearest within three pixels, ties to the nearer
+  depth — so a thin or far thing is clickable; its id is the instance's
+  place in the draw list plus one, its entity the list's
+  `entities[id − 1]` (the draw list keeps each instance's entity beside
+  it), refused when that entity is no longer alive (despawned between
+  the pass and the readback; a slot reused since is a new generation);
+  the depth unprojected through the view-projection the pass drew with
+  gives the world point, and the pointer's ray — through the exact
+  pointer, not its pixel's centre — rides along.
+- **The flow** (`fanalor-core` `world3d/picking.rs`): the editor asks
+  through `EditorView3D::picks` (`PickRequest3D`s: the pointer as a
+  share of the view — a resize before the draw still picks under it —
+  and a tag; a click and a drop may come in one frame), reads
+  `UiFrame::take_picked_3d` (every `Picked3D` come back: tag, entity,
+  point, ray) in later layouts, and remembers under each tag what the
+  pick was for (`view3d/picking.rs`: a click and its keys, or a drop and
+  what it places). The core queues every ask, draws them one at a time
+  and answers each once — past 16 waiting, the oldest as nothing, said;
+  the editor stops waiting for an older click when a newer one comes,
+  but never for a drop: every drop lands. The queue and the flight are
+  behind a `PickGpu` seam, tested with a fake GPU.
+- **Icons first** (`view3d/icons.rs`): each 3D light, camera and sound
+  source has a screen-space mark (☀, 💡, 📷, 🔊 in a disc, 11 points),
+  drawn by egui over the picture at a constant size and tested before
+  the ID pass — the nearest the eye on top — so a light inside a wall is
+  still clicked (Unity's and Godot's gizmo icons). They cost the GPU
+  nothing and are not in the ID pass.
+- **The marquee** (`view3d/marquee.rs`) is a screen box drawn by egui;
+  on release every 3D entity with a `SceneId` whose mesh box's eight
+  corners (the mesh store's bounds, `UiFrame::mesh_bounds`; a mesh not
+  read — a mesh file until 143 — its stand-in's: the 1 m cube it is
+  drawn as), placed in the world, all lie inside the box's **sub-frustum**
+  (the view-projection cropped to the box, its planes by Gribb and
+  Hartmann — `Frustum`), or with no mesh whose origin does, is taken,
+  furthest first so the nearest is the primary. The 2D "wholly inside"
+  rule, on the CPU: a box takes in what is inside it whether or not
+  something in front hides it, as in 2D — Godot's `_select_region`
+  likewise builds a frustum from the box and culls instances against it
+  (where it takes what *touches*; ours keeps 2D's "wholly"). Alt + left
+  stays the orbit.
+- **The drop** (`view3d/drop.rs`): what a drop places is decided by the
+  asset's kind (`Dropped3D`): a prefab (a scene file) spawns its copy
+  with the root there (`spawn::prefab`, shared with the 2D drop, generic
+  over the placement); a mesh file (`.glb`, `.gltf`) spawns one entity
+  — `SceneId`, `Name` after the file, `Transform3D`, a `MeshInstance3D`
+  naming it (drawn as the magenta stand-in until 143 reads it). Released
+  over the view it asks a pick; its answer lands it on the surface point
+  picked, else where the ray meets the ground plane y = 0 within 1 km,
+  else at the pivot's distance along the ray — one undo entry, selected,
+  refused outside editing (checked again when the answer comes). Other
+  assets are said and refused: images, sounds and fonts place in the 2D
+  view. A glTF model, dropped as a whole, is the kind 144 adds.
+- **The outline** (`OutlinePass3D`): the selected entities and their 3D
+  descendants — the primary's in the full selection colour, the rest at
+  0.55 alpha, the 2D outline's colours — are drawn through the same ID
+  pipelines into a mask the size of the view (ids 2 and 1) with a depth
+  of its own, then a full-screen pass draws the selection colour on
+  every pixel outside the mask within 2 pixels of it, over the view's
+  graded picture. The colours are the editor's 2D selection constants,
+  handed in (`Selection3D::empty`). Its own depth: a selected mesh behind another is
+  outlined whole, as Unity and Godot outline it. The mask is let go
+  after 120 frames with nothing selected. The lone selection is outlined
+  too: the 3D view has no gizmo to show it until 147.
+- **What the engines do**: Unity's scene view picks by rendering object
+  IDs (`HandleUtility.PickGameObject`, a selection ID pass) and outlines
+  from a selection mask; Godot 4 casts a ray against each node's
+  `AABB` then its triangles on the CPU (`Node3DEditorViewport::_select_ray`)
+  and box-selects through a frustum made from the box; Blender renders
+  a select-ID buffer. Ours is Unity's and Blender's GPU ID pass for the
+  click — the one answer that is right for skinned meshes (155),
+  alpha-masked leaves and billboards (157) without a CPU copy of every
+  vertex and every shader's `surface()`, which Godot's ray cannot see
+  through — and Godot's screen-space icons and frustum box select.
+- **Tests**: `headless_pick3d.rs` — the front of two overlapping cubes is
+  picked, its point on the face within 1 cm, the back cube in the corner
+  the front one misses, nothing in an empty window; a masked quad is
+  picked on its opaque half and the cube behind through its cut half;
+  the outline's pixels are all outside the selected cube and within its
+  2 pixels, more than 40 of them, and everything else untouched; the
+  rest of the selection edged in its own colour round a cube hidden in
+  part behind an unselected one, the edge drawn over the one in front;
+  `pick/window.rs` — the crop puts the window's texels on the target's
+  (1e-4, through a perspective divide), the nearest drawn texel wins and
+  off-view ones never, depth unprojects to the point drawn (1 mm) in
+  both projections; `pick_pass.rs` — texels read out of padded rows;
+  `pick.rs` — the pick's format is four 32-bit unsigned channels, what
+  GLES's `RGBA_INTEGER` / `UNSIGNED_INT` readback guarantees, the mask
+  renders and samples, location 15 under its 16 attributes; `outline.rs` — the
+  edge shader validates and writes as WebGL2's GLSL, widths whole
+  pixels within 1–8; `world3d/picking/answer.rs` — a despawn between the
+  pass and the readback is ignored (and a reused slot), the ray from the
+  near plane through the exact pointer; `world3d/picking/tests.rs` (a
+  fake GPU) — a pick asked while one flies is drawn once it is back, in
+  order; a lost readback frees the flight and answers nothing along the
+  ray; one off the view is answered and the next drawn; past the bound
+  the oldest is answered; `view3d/marquee.rs` — the sub-frustum holds what projects
+  inside the box only (1e-4 at its edge), a box takes what lies wholly
+  inside furthest first and not a mesh it cuts, in an orthographic view
+  by screen place whatever the depth; `view3d/bounds.rs` — a mesh's
+  read bounds win over its stand-in's; `view3d/icons.rs` — icons where
+  they project (1e-3 points), none behind the eye or for an entity that
+  is not the scene's, the nearest on top, ordered by distance in an
+  orthographic view too; `view3d/drop.rs` — a drop lands within 1 cm of
+  a surface point from the f32 depth the ID pass stores, up to 70 m out,
+  else the ground or ahead; the kind decides what is placed; a mesh file
+  lands as one entity drawing it; `view3d/picking.rs` — only the latest
+  click is answered, once, and a click never replaces a drop;
+  `meshes.rs` — a built-in's bounds by path, none for a file not read; `view3d.rs` — the outline holds the
+  primary and the rest with what hangs under them, not a 2D entity;
+  `draw3d/tests.rs` — each instance's entity beside it.
+- **Not yet**: mesh files' real bounds (read through the mesh store,
+  which reads none until 143: their stand-in's 1 m cube meanwhile);
+  dropping a glTF model as a whole (144 adds the `Dropped3D` kind; a
+  `.glb` drops as a mesh file until then); the ID pipelines are banked
+  per target format, so a material both picked and outlined compiles
+  two; the skinned and billboard cases of the ID pass (155,
+  157); a bridge command to click or box-select in the 3D view (the
+  hierarchy and `select` cover a tool's needs); an orbit about the
+  point under the pointer (145's Not yet, now possible with the pick's
+  depth); a click-cycle through what overlaps under the pointer
+  (Blender's repeated click, Unity's Alt-click); a drop preview showing
+  where the prefab will land while dragging (a pick per hovered frame);
+  the WebGL2 readback through a browser — the editor is native only, so
+  the format and the shaders are checked against WebGL2's rules but no
+  web harness runs a pick.
+
+### The 3D gizmo is the 2D one's screen-space handles, laid out in points and dragged in world space (stage 147)
+
+"The editor in 3D", its "Gizmos" bullet, and the inset of its last
+bullet. It carries *the gizmo is hit-tested in screen space* (2D) into
+3D: one `Gizmo` still serves the three tools; the 3D half lives in
+`gizmo/*3d.rs` beside the 2D half, and the view calls `update_3d` /
+`draw_3d` as the 2D view calls `update` / `draw`.
+
+**What the others do.** Unity: arrows, plane squares on the quadrant
+facing the camera, rings with a view ring and a free trackball, a
+uniform-scale centre cube; a constant screen size; an axis seen end-on
+fades out; Pivot/Center and Local/Global toolbar toggles; Ctrl inverts
+the snap setting; a multi-selection moves as a group about the pivot.
+Godot: the same set (it draws the far half of a ring too), "local space"
+on a toggle, and the centre as the mean of the selection's origins.
+Blender: modal G/R/S with typed axes, constraint by plane, and a
+trackball rotate; its gizmos are an add-on to the modal tools. We take
+Unity's layout and toggles (they fit the 2D gizmo already built), Godot's
+mean-of-origins centre (no bounds needed), Blender's trackball maths
+(turn about `delta × forward` by the drag's length over the ring's
+radius). Blender's modal keys are not built: the 2D editor has none to
+share them with.
+
+- **Laid out in points, then projected** (`layout3d.rs`). Every size is
+  the 2D gizmo's (`AXIS_LENGTH`, `RING_RADIUS`, `GRAB_MARGIN` …), turned
+  into metres at the gizmo's depth by `Screen3D::metres_per_point`
+  (perspective: `2·depth / (P[1][1]·height)`; orthographic: the view's
+  height over the window's), and projected back: the layout is the same
+  pixel size at 0.5 m and 500 m. The hit test runs on the projected
+  points with the 2D grab margin, nearest handle first, so a click
+  grabs what is drawn under it.
+- **End-on fades and refuses.** An arm's projected length as a share of
+  its full length fades it from 0.35 to 0.15 and makes it grabbable only
+  from 0.25 (its tip would sit on the centre). A plane square fades by
+  how face-on its plane is (`|n·toward_eye|`: whole from 0.3, grabbable
+  from 0.2, gone under 0.1) and sits on the quadrant facing the camera,
+  as Unity's do. A ring's far half (behind the centre, seen from the
+  eye) is drawn faint and never grabbed: Godot draws it, Unity hides it;
+  faint is both.
+- **The move tool**: three arms, three plane squares, a screen-plane
+  centre. **Rotate**: three rings (64 segments), a view ring at 1.25×
+  the radius, and the inside a free trackball. **Scale**: three arms
+  with square tips, a uniform centre.
+- **Dragged in world space** (`drag3d.rs`, `constraint3d.rs`). A grab
+  keeps the press's ray, the gizmo frame (origin, rotation) and the
+  start transforms; each frame the pointer's ray meets the handle's
+  constraint — a line, a plane (the ray's hit), the view plane — and
+  the change is measured from the grab point. A line is met on the
+  plane holding it that most faces the view, then brought onto it
+  (Godot's and Unity's): the nearest point of the arm and the ray leaps
+  behind the camera once the ray passes the arm's vanishing point,
+  where the plane is met behind the eye — no point, and the last holds. A rotation is the angle between grab and current about the
+  ring's axis, accumulated through `wrap` as the 2D rotate does, so a
+  drag past 180° keeps turning; a ring seen edge-on (`|ray·axis| < 0.2`,
+  where the plane hit runs off to infinity) falls back to the pointer's
+  travel along the ring's tangent over its radius. A scale is the ratio
+  of distances along the arm; the uniform centre is
+  `1 + (Δ·right + Δ·up) / AXIS_LENGTH` in points (Unity's).
+- **A `Change3D` applied about the gizmo origin to every entity it
+  carries** (`change3d.rs`, `held3d.rs`): the selection's tops — a child
+  of a selected parent is carried by its parent, and so is a primary
+  under a selected parent: it places the gizmo and is not moved twice —
+  each from its start transforms. **Written in the parent's space**
+  (`Change3D::local`): a move adds the delta through the parent's
+  inverse to the local translation; a turn swings the translation the
+  same way and turns the local rotation by `parent⁻¹ · turn · parent`;
+  only a stretch goes through the world matrix. A world transform
+  round-tripped through an unevenly scaled parent comes back sheared,
+  and `Transform3D::from_matrix` throws the shear away as a new
+  rotation and scale — a zero move under a (1, 3, 1) parent rescaled
+  the child. Unity and Godot write local values the same way. The
+  primary despawned (or its write refused) mid-drag ends the drag; a
+  carried non-primary despawned is skipped. One `history.claim` per
+  drag: one undo entry for N entities. **Escape** writes every carried
+  entity's start transform back and claims nothing that frame, so the
+  history sees no change; the other ends of a drag — the view switched
+  to 2D, prefab mode, the world replaced — keep what was done, as a
+  release does (restoring into a world that may not be the one dragged
+  in is worse). The release frame's pointer is written before the drag
+  ends. Play mode drags as the 2D view does (the play world, no undo).
+- **Local/Global, Pivot/Centre** (`handle3d.rs`; toolbar). Move and
+  rotate follow the switch: global axes, or the primary's rotation.
+  Scale is always along the primary's own axes (a world-axis scale of a
+  rotated entity is a shear a `Transform3D` cannot hold — Unity and
+  Godot both do this). Pivot puts the gizmo on the primary's origin,
+  Centre at the mean of the carried origins.
+- **Snapping through `snap.rs`**, Ctrl flipping it, as in 2D
+  (`Snap::increment`: the grid step, the angle in radians, the scale
+  step). A global move lands on the absolute grid on the axes it moves
+  (the others are left alone, off grid or not); the centre's move then
+  drops what the grid put into or out of the screen, so it stays on the
+  view plane (exactly on the grid on the axes across a view along one);
+  a local move goes in whole steps along the local axes, there being no
+  local grid. A turn snaps the turned angle; a scale snaps the
+  primary's own (local) scale, what the inspector shows, and never
+  reaches zero; the uniform centre never scales through zero to a
+  mirror.
+- **The Euler hint is shared** with the inspector (`euler_hint.rs`):
+  each frame of a turn replaces the drag's own last hint (so the angles
+  typed before it survive the hint list's eight places for an undo) by
+  `nearest_degrees`, the YXZ spelling — of the two, `(x, y, z)` and `(180−x, y+180, z+180)`,
+  each angle shifted by whole turns — closest to the hint before, so a
+  ring dragged 400° reads 400° in the inspector, not 40°.
+- **Overlays** for the selected (`view3d/overlays.rs`, `lines3d.rs`):
+  a camera's frustum (to 25 m, the up triangle on top), a point light's
+  and an audio source's range as three great circles, a spot's outer and
+  faint inner cones, a sun's five parallel arrows. Lines are clipped at
+  the projection's near plane in clip space before the divide (`z ≤ w`
+  under reversed Z, so orthographic, whose `w` is 1, too), so a frustum
+  the camera stands in does not shoot across the view. Drawn with the egui
+  painter, as the gizmo is: no depth test, the 2D overlay's rule.
+- **The camera inset** (`fanalor-core` `world3d/inset.rs`,
+  `view3d/inset.rs`): the view asks, through `EditorView3D::inset`, for
+  the selected `Camera3D`'s picture at a quarter of the view; core draws
+  that camera's shot — as the game would — into a `RenderTarget` it
+  registers with egui, resizes when asked, and frees the first frame it
+  is not asked for. The view draws it bottom right, only while it names
+  the camera asked for (a picture of the last camera is not shown under
+  the new one's name).
+- **The bridge `drag` in 3D**: `from` and `to` take three numbers for a
+  3D entity, `axis` names the handle (`x`/`y`/`z`, `xy`/`yz`/`xz`,
+  `view`) and `space` the switch; the points are laid onto the handle's
+  line or plane and go through the same `Drag3D` and snapping as the
+  pointer; a turn goes the shorter way from `from` to `to` (under half a
+  turn a call), and a point of another length is refused by name.
+  `camera_inset` answers the inset's picture as PNG.
+- **Inspector multi-edit** of 3D components (stage 125's mixed state):
+  `Transform3D`'s rows, the lights' colour, energy, range and cone
+  angles show "—" when the selection differs (a colour swatch a dash
+  across it), and a drag of one sets that field on all.
+- **Tests**: `layout3d.rs` (the arms and rings at 0.5 m and 500 m the
+  same size ±1 px; an arm and a plane end-on fade and are not grabbed;
+  a face-on ring's radius; each handle grabs where drawn; a ring's far
+  half is not grabbed; nothing behind the eye); `drag3d/tests.rs` (a
+  move along an arm and a plane lands where the ray maths says, 1e-4; a
+  ring about the local vs the global axis; a 270° drag; an edge-on ring;
+  the view ring; the trackball; axis and uniform scale; snapping of each
+  tool, Ctrl's flip); `held3d.rs` (a group move with a parented child
+  written through its local values; a turn about the centre; a despawn
+  mid-drag ends it; `tests/parents.rs`: a move and a turn under a
+  (1, 3, 1) parent keep the child's scale, a turn under a turned parent
+  is about the world axis, a primary under a selected parent moves once,
+  20 frames of turn leave a typed 180° for the undo, a restore; and
+  `tests/undo.rs`: a two-entity drag is one history entry an undo takes
+  back, an escaped drag none); `constraint3d.rs` (a ray past the
+  vanishing point meets nothing); `update3d/tests.rs` (driven by egui
+  events: a despawn mid-drag ends the drag, Escape puts it back, the
+  release frame's pointer is written); `euler_hint.rs`;
+  `view3d/overlays.rs`, `lines3d.rs` (orthographic near-plane cut),
+  `inset.rs`; `bridge/drag3d.rs`; `multi_edit/tests/three_d.rs`; the
+  ignored `tests/gizmo3d.rs` (a bridge drag along an arm and a plane,
+  snapped, one undo each; a selected camera's inset shows the cube, a
+  quarter of the view, and is let go on deselection).
+- **Not yet**: the bridge's `drag` drags the entity it names alone, not
+  the selection; uniform scale in the view is additive (Unity's), not a
+  ratio of distances (Godot's); Centre is the mean of the origins, not
+  the selection's bounds' centre; Local rotate of a multi-selection turns
+  all about the primary's axis, not each about its own; no MCP tool for
+  `drag` or `camera_inset` (the MCP server's editor tools file is at its
+  size limit — split first); Blender's modal G/R/S keys and typed
+  values; a surface material's live lit preview in the inspector (the
+  last bullet's second half); vertex or surface snapping (Unity's V,
+  Godot's snap to floor); the gizmo occluded by nothing (drawn over
+  everything, as the 2D one is); the 2D gizmo still writes a parented
+  entity through its world transform, so under an unevenly scaled 2D
+  parent a turn can shear into a new scale (the 3D fix, ported, is a
+  change to `follow.rs` and the primary's write); an Escape restores in
+  the 2D view too, but switching views or prefab mode mid-drag keeps the
+  drag's values in both.
 
 ### 3D bodies step through parry's manifolds and our TGS Soft (stage 148)
 
@@ -13313,6 +13864,9 @@ Verified against the crate source, not from memory:
 | WebGPU errors | wgpu 30's WebGPU backend converts a browser error with `dyn_ref::<GpuValidationError>()`, which fails for Chrome's `GPUValidationError`s, and panics ("Unexpected error", `backend/webgpu.rs`, `Error::from_js`) — from a popped scope and from `on_uncaptured_error` alike. Read them through `Device::as_webgpu()` (the `GPUDevice`) with `js_sys::Reflect`: `pushErrorScope`, `popErrorScope`, `onuncapturederror`, each error's `message` |
 | Uncaptured errors | Without `Device::on_uncaptured_error(Arc<dyn Fn(Error) + Send + Sync>)` an uncaptured error panics (`default_error_handler`); a lost device is not one — `set_device_lost_callback` hears it |
 | Unset overrides | A WGSL `override` without a default and without a value in `PipelineCompilationOptions::constants` fails `create_render_pipeline` (a panic through the default handler); `naga::Module::overrides` lists them |
+| Async readback | `Buffer::map_async(MapMode::Read, .., callback)` takes a range (`..` for all) and a `FnOnce(Result<(), BufferAsyncError>)`; call it after the `submit` that wrote the buffer, then `device.poll(PollType::Poll)` each frame — it never blocks — until the callback has run; `Buffer::get_mapped_range(..)` answers a `Result`. `CommandEncoder::map_buffer_on_submit` also exists in 30 (the 3D pick, stage 146) |
+| Integer targets | `Rgba32Uint`, `Rg32Uint`, `R32Uint` and `R8Uint` are colour-renderable in the guaranteed format features (GLES 3.0 core: no MSAA, no blending); a fragment output may have more channels than its target (`check_texture_format`: the format's type must be a subtype of the output's), so one `vec4<u32>` output writes `Rgba32Uint` and `R8Uint` alike; a full-screen pass reads one as `texture_2d<u32>` (`TextureSampleType::Uint`) with `textureLoad` — no sampler. An integer varying needs `@interpolate(flat, either)` for WebGL2 (the ID pass, stage 146) |
+| Integer readback on GL | `copy_texture_to_buffer` on the GL backend is `glReadPixels` with the format's own format/type (`wgpu-hal` gles/conv.rs, gles/queue.rs): `Rg32Uint` as `RG_INTEGER`, `Rgba32Uint` as `RGBA_INTEGER` / `UNSIGNED_INT`. GLES 3.0 §4.3.2 and WebGL2 guarantee only `RGBA_INTEGER` / `UNSIGNED_INT` for an unsigned integer buffer (the second, implementation-chosen pair may differ), so a target read back on WebGL2 is `Rgba32Uint` — the WebGPU guaranteed-features table (`COPY_SRC`) does not say this (stage 146) |
 | GLSL ES 300 | `naga::back::glsl::Writer::new(out, &module, &info, &Options { version: Version::Embedded { version: 300, is_webgl: true }, writer_flags, binding_map, .. }, &PipelineOptions { shader_stage, entry_point, multiview: None }, BoundsCheckPolicies::default())` then `write()` — what wgpu's GL backend runs (`wgpu-hal/src/gles/device.rs`); it refuses `textureNumLevels` (`Features(TEXTURE_LEVELS)`) and `pack4x8unorm`. `glsl-out` is a naga feature wgpu turns on only with its GL backend |
 | A readback that does not wait (stage 142) | `buffer.map_async(MapMode::Read, .., callback)` then, each later frame, `device.poll(PollType::Poll)` — non-blocking; the callback runs inside a poll on wgpu-core and from the event loop on WebGPU — and `buffer.get_mapped_range(..)`, a `Result<BufferView, MapRangeError>`, dropped before `unmap()`. A one-row `copy_texture_to_buffer` may leave `bytes_per_row` and `rows_per_image` `None` (8 bytes for one `Rgba16Float` texel) |
 | `textureLoad` on a filterable binding | A `texture_2d<f32>` bound as `TextureSampleType::Float { filterable: true }` may be read by `textureLoad(t, coords, level)` with no sampler: the 1 × 1 exposure targets are read so by the tone curve and the adaptation, in non-uniform control flow too (only `textureSample` needs uniformity) |
@@ -13363,6 +13917,9 @@ Same problem, same rule: read the source, not a tutorial.
 | Conditional panel | A `Panel` drawn on some frames and not others shifts the automatic ids inside every root-level panel drawn after it, and egui logs `Widget rect … changed id between passes` on each frame it comes or goes. Put an occasional row inside a panel that is always drawn (prefab mode's row is in the toolbar's) |
 | Colour spaces | `color_edit_button_rgb(&mut [f32; 3])` and `color_edit_button_rgba_unmultiplied(&mut [f32; 4])` take **linear** colour and show it in sRGB; `color_edit_button_srgb` takes sRGB bytes (`ui.rs`). A material's linear colours go through the first two |
 | Ellipse | `egui::Shape::ellipse_stroke(center, radius: Vec2, stroke)` (epaint 0.35) draws an axis-aligned ellipse; the Network window's interest radius uses it, its map scaling each axis on its own |
+| Numpad | egui has no numpad keys: egui-winit maps `KeyCode::Numpad1` and `Digit1` both to `Key::Num1` (`egui-winit` `key_from_key_code`, `Key::from_name`). The 3D view's numpad views are therefore the digit keys of either row — Blender's "emulate numpad", always on (stage 145) |
+| Held buttons and drags | `Response::dragged_by(PointerButton::Middle \| Secondary)` and `drag_delta()` work for any button on an image sensed `click_and_drag`; a button held *still* is `InputState::pointer.button_down(button)`, which a drag test misses (the 3D view's fly chord, stage 145) |
+| Where a drag began | `Response::drag_started_by(button)` fires a few points after the press (egui's drag threshold); the press itself is `InputState::pointer.press_origin()`, which the 3D gizmo hit-tests so the handle under the press is the one grabbed. `Response::is_pointer_button_down_on()` holds while the press that began on the widget is held, even dragged outside it, and is false once it is let go, wherever the pointer is: the 3D drag ends there (stage 147) |
 
 ### `cpal` 0.18 and `symphonia` 0.6 API notes
 

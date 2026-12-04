@@ -18,6 +18,7 @@ use crate::paint::PaintTool;
 use crate::play::PlayState;
 use crate::tool::Tool;
 use crate::view::ViewMode;
+use crate::view3d::dimension::Dimension;
 
 /// Square transport buttons, in points.
 ///
@@ -29,6 +30,8 @@ const BUTTON: f32 = 28.0;
 /// How many buttons the transport row holds. Three, not four: the first is Play or Pause
 /// depending on the state, as every transport control is.
 const BUTTONS: f32 = 3.0;
+
+mod handles;
 
 pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     egui::Panel::top("transport").show(ui, |ui| {
@@ -92,7 +95,14 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // tools or the transport.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 views(editor, ui, frame);
-                not_shown_3d(ui, frame);
+                ui.separator();
+                dimensions(editor, ui, frame);
+                let three = editor.views.dimension() == Dimension::D3;
+                if three {
+                    preview(editor, ui);
+                    handles::show(editor, ui);
+                }
+                not_shown(ui, frame, three);
             });
         });
         // A second row in prefab mode: where the author is, and the way
@@ -157,33 +167,105 @@ fn views(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     }
 }
 
-/// Says so when the scene holds 3D entities: the 2D view neither draws nor
-/// picks them, and a scene that looks empty should not be taken for one.
-fn not_shown_3d(ui: &mut Ui, frame: &UiFrame<'_>) {
-    // One with both transforms (a file that broke the rule) is drawn by its
-    // 2D one, so it is not counted as hidden.
-    let count = frame
-        .world
-        .query::<fanalor_scene::Transform3D>()
-        .filter(|(entity, _)| {
-            frame
-                .world
-                .get::<fanalor_scene::Transform2D>(*entity)
-                .is_none()
-        })
-        .count();
+/// The 2D/3D switch, the view on screen pressed: which world the
+/// viewport's scene view shows, remembered for the scene. Reversed for the
+/// right-to-left layout, as [`views`] is.
+fn dimensions(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
+    for dimension in Dimension::ALL.into_iter().rev() {
+        let on = editor.views.dimension() == dimension;
+        let button = egui::Button::selectable(on, dimension.label());
+        if ui.add(button).on_hover_text(dimension.hint()).clicked() {
+            let assets = frame.textures.root().to_path_buf();
+            editor.views.set(dimension, editor.document.path(), &assets);
+        }
+    }
+}
+
+/// The 3D view's preview sun and sky, pressed while on.
+fn preview(editor: &mut Editor, ui: &mut Ui) {
+    let button = egui::Button::selectable(editor.view3d.preview, crate::icons::SUN)
+        .min_size(egui::Vec2::splat(BUTTON));
+    let hint = "Preview sun and sky — light a scene that has no light or environment of its \
+                own, in the editor only; never saved. Each turns off by itself when the scene \
+                brings its own";
+    if ui.add(button).on_hover_text(hint).clicked() {
+        editor.view3d.preview = !editor.view3d.preview;
+    }
+}
+
+/// Says so when the scene holds entities of the dimension the view does
+/// not show — the 2D view neither draws nor picks 3D ones, the 3D view 2D
+/// ones — so a scene that looks empty is not taken for one.
+fn not_shown(ui: &mut Ui, frame: &UiFrame<'_>, three: bool) {
+    let count = hidden(frame.world, three);
     if count == 0 {
         return;
     }
     let noun = if count == 1 { "entity" } else { "entities" };
-    ui.label(egui::RichText::new(format!("{count} 3D {noun} not shown")).weak())
-        .on_hover_text(
-            "the scene view is 2D: it draws and picks 2D entities only. Edit 3D ones \
-             in the hierarchy and the inspector; a 3D view is to come",
-        );
+    let (other, hint) = if three {
+        (
+            "2D",
+            "the 3D view draws 3D entities only: switch to 2D to see the 2D ones, or the \
+             Game view for the game's whole frame",
+        )
+    } else {
+        (
+            "3D",
+            "the 2D view draws and picks 2D entities only: switch to 3D to see the 3D ones",
+        )
+    };
+    ui.label(egui::RichText::new(format!("{count} {other} {noun} not shown")).weak())
+        .on_hover_text(hint);
+}
+
+/// How many entities of the other dimension the view — 3D when `three` —
+/// leaves out. One with both transforms (a file that broke the rule) is
+/// drawn by its 2D one, so it is counted as 2D. A 2D camera is not counted
+/// from the 3D view: it frames the 2D world rather than being drawn in it,
+/// and every scene made in 2D has one.
+fn hidden(world: &fanalor_ecs::World, three: bool) -> usize {
+    if three {
+        world
+            .query::<fanalor_scene::Transform2D>()
+            .filter(|(entity, _)| world.get::<fanalor_scene::Camera2D>(*entity).is_none())
+            .count()
+    } else {
+        world
+            .query::<fanalor_scene::Transform3D>()
+            .filter(|(entity, _)| world.get::<fanalor_scene::Transform2D>(*entity).is_none())
+            .count()
+    }
 }
 
 /// One square transport button.
 fn transport(glyph: &str) -> egui::Button<'_> {
     egui::Button::new(glyph).min_size(egui::Vec2::splat(BUTTON))
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_ecs::World;
+    use fanalor_render::glam::{Vec2, Vec3};
+    use fanalor_scene::{Camera2D, Transform2D, Transform3D};
+
+    use super::hidden;
+
+    #[test]
+    fn the_3d_view_counts_the_2d_entities_it_leaves_out_but_not_a_2d_camera() {
+        let mut world = World::new();
+        let camera = world.spawn();
+        world.insert(camera, Transform2D::from_translation(Vec2::ZERO));
+        world.insert(camera, Camera2D::new(8.0));
+        assert_eq!(hidden(&world, true), 0, "a camera is not left out");
+        let sprite = world.spawn();
+        world.insert(sprite, Transform2D::from_translation(Vec2::ONE));
+        assert_eq!(hidden(&world, true), 1);
+        let both = world.spawn();
+        world.insert(both, Transform2D::from_translation(Vec2::ONE));
+        world.insert(both, Transform3D::from_translation(Vec3::ONE));
+        let cube = world.spawn();
+        world.insert(cube, Transform3D::from_translation(Vec3::ONE));
+        assert_eq!(hidden(&world, false), 1, "both transforms count as 2D");
+        assert_eq!(hidden(&world, true), 2);
+    }
 }

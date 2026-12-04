@@ -4,14 +4,17 @@ use fanalor_core::egui::{self, RichText, Ui};
 use fanalor_scene::{DirectionalLight3D, LightUnits, Photometric};
 
 use super::light_energy;
+use super::mixed::{self, Fields};
 
 /// The light's colour (linear, picked in sRGB), its energy — the stored
 /// value in simple `units`, lux in physical ones — its layers and its
-/// shadow; what it cannot draw with, under them.
+/// shadow; what it cannot draw with, under them. A field the selection
+/// differs on shows `—` or a marked label.
 pub(super) fn show(
     ui: &mut Ui,
     light: &mut DirectionalLight3D,
     units: LightUnits,
+    fields: Fields<'_>,
 ) -> Option<&'static str> {
     ui.label(RichText::new(DirectionalLight3D::NAME).strong())
         .on_hover_text(
@@ -21,10 +24,13 @@ pub(super) fn show(
     egui::Grid::new("directional_light3d")
         .num_columns(2)
         .show(ui, |ui| {
-            ui.label("colour");
+            mixed::label(ui, "colour", fields.field("color"));
             // A popup, as every colour field is: see `sprite::show`.
             let popup = ui.auto_id_with("popup");
             let response = crate::panels::colour_edit::rgb(ui, &mut light.color);
+            if fields.field("color") {
+                crate::panels::colour_edit::mark_mixed(ui, &response);
+            }
             if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
                 claim = Some("Set light colour");
             }
@@ -37,11 +43,12 @@ pub(super) fn show(
                     "lux on a surface facing it: 100 000 a clear noon, 400 an office (stored as \
                      lux over K = 1.2·2¹⁵)",
                 ));
-            claim = claim.or(light_energy::field(
+            claim = claim.or(light_energy::light_field(
                 ui,
                 &mut light.energy,
                 units,
                 Photometric::Lux,
+                fields,
                 "Set light energy",
             ));
             ui.end_row();

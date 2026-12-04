@@ -139,6 +139,7 @@ pub fn picture_in(
         time,
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment,
+        overlay: fanalor_render::render3d::Overlay3D::NONE,
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);

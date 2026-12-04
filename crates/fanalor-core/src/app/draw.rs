@@ -17,6 +17,8 @@ pub(super) mod shots;
 pub(super) mod world;
 pub(super) mod world3d;
 
+pub use world3d::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
+
 use parts::{clock_seconds, lighting, mesh_draws, prepare_text, ui_batch, ui_scale};
 
 impl App {
@@ -77,6 +79,8 @@ impl App {
         // Before the layout that reads it, so a texture loaded by last frame's
         // layout is drawable by this one.
         self.thumbnails.sync(egui, &device, textures);
+        // The editor's 3D pick, if it has come back, for this layout.
+        self.world3d.picker.collect(renderer, &self.world);
 
         let scale = window.scale_factor() as f32;
         // The game's whole frame, both dimensions, when the game view asked
@@ -88,6 +92,15 @@ impl App {
             fanalor_scene::camera::frame_shots(&self.world, (graded.width(), graded.height()));
         let game_frame =
             std::mem::take(&mut self.world3d.game_view) && frame.screen().any(|s| s.shot.is_3d());
+        // The editor's 3D view, when last frame's layout asked for it and
+        // the game view did not take the viewport.
+        let mut view_3d = self.world3d.editor_view.take();
+        // Its picks are queued whether or not the view is drawn this frame:
+        // each is answered, if only later.
+        if let Some(view) = view_3d.as_mut() {
+            self.world3d.picker.ask(std::mem::take(&mut view.picks));
+        }
+        let view_3d = view_3d.filter(|_| !game_frame);
         if game_frame {
             prepare_text(&self.world, fonts, textures, &device, &queue, scale);
         }
@@ -127,7 +140,24 @@ impl App {
             frame_draw.textures(&frame);
         }
         renderer.camera = editor_camera;
-        if !game_frame {
+        if let Some(asked) = &view_3d {
+            self.world3d.prepare(renderer, &root);
+            let sources = world3d::Sources3D {
+                world: &self.world,
+                textures,
+                materials: self.materials.as_ref(),
+                time: world3d::shader_seconds(self.elapsed),
+            };
+            self.world3d.draw_view(renderer, sources, asked, graded);
+            let sources = world3d::Sources3D {
+                world: &self.world,
+                textures,
+                materials: self.materials.as_ref(),
+                time: world3d::shader_seconds(self.elapsed),
+            };
+            self.world3d
+                .draw_inset(renderer, egui, sources, asked.inset.as_ref());
+        } else if !game_frame {
             world::WorldDraw {
                 world: &self.world,
                 renderer,
@@ -147,6 +177,10 @@ impl App {
                 scale,
             }
             .into_targets(target, graded);
+        }
+
+        if view_3d.is_none() {
+            self.world3d.inset.release(egui);
         }
 
         let size = window.inner_size();
@@ -210,6 +244,10 @@ impl App {
             gpu_particles,
             game_frame: &mut self.world3d.game_view,
             exposure_3d,
+            editor_view: &mut self.world3d.editor_view,
+            picker: &mut self.world3d.picker,
+            inset: &self.world3d.inset,
+            meshes: self.world3d.meshes.as_ref(),
             previews: &mut self.world3d.previews,
             model_previews: &mut self.world3d.model_previews,
         };

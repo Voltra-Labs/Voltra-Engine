@@ -10,7 +10,7 @@
 //! arrives already scoped: whichever `ScrollArea` consumed it zeroes it out,
 //! so a scroll over the hierarchy cannot also zoom the scene. Keys get no such
 //! help — `keys_down` is populated from the raw key events regardless of which
-//! widget holds focus — so `ViewportCamera::navigate` scopes them itself, by
+//! widget holds focus — so `ViewportCamera2D::navigate` scopes them itself, by
 //! gating on `response.hovered()` and on `Context::egui_wants_keyboard_input`,
 //! so typing into a focused field cannot also pan the camera.
 //!
@@ -27,7 +27,7 @@ use fanalor_render::glam::Vec2;
 use fanalor_render::View2D;
 
 /// Bindings and tunables for navigating the scene viewport.
-pub struct ViewportCamera {
+pub struct ViewportCamera2D {
     /// World units per second under keyboard pan, at `zoom == 1.0`.
     pub key_pan_speed: f32,
     /// Zoom multiplier applied per point of scroll.
@@ -41,7 +41,7 @@ pub struct ViewportCamera {
     pub home_zoom: f32,
 }
 
-impl Default for ViewportCamera {
+impl Default for ViewportCamera2D {
     fn default() -> Self {
         Self {
             key_pan_speed: 1.5,
@@ -53,7 +53,7 @@ impl Default for ViewportCamera {
     }
 }
 
-impl ViewportCamera {
+impl ViewportCamera2D {
     /// Applies one frame of navigation. `response` is the scene image's.
     pub fn navigate(&self, ui: &Ui, response: &Response, camera: &mut View2D) {
         let viewport = Vec2::new(response.rect.width(), response.rect.height());
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn pan_moves_the_camera_opposite_the_drag_x() {
-        let nav = ViewportCamera::default();
+        let nav = ViewportCamera2D::default();
         let vp = viewport();
         let mut camera = View2D::new(Vec2::ZERO, 1.0, vp.x / vp.y);
 
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn pan_moves_the_camera_opposite_the_drag_y() {
-        let nav = ViewportCamera::default();
+        let nav = ViewportCamera2D::default();
         let vp = viewport();
         let mut camera = View2D::new(Vec2::ZERO, 1.0, vp.x / vp.y);
 
@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn pan_covers_half_the_world_distance_at_twice_the_zoom() {
-        let nav = ViewportCamera::default();
+        let nav = ViewportCamera2D::default();
         let vp = viewport();
         let drag = Vec2::new(20.0, 0.0);
 

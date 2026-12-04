@@ -1,6 +1,6 @@
 mod atlas_doc;
 mod bridge;
-mod camera;
+mod camera2d;
 mod clipboard;
 mod console;
 mod delete;
@@ -40,6 +40,7 @@ mod timeline;
 mod tool;
 mod undo;
 mod view;
+mod view3d;
 mod weight_paint;
 
 use editor::Editor;

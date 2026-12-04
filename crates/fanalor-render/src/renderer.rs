@@ -25,6 +25,7 @@ mod gpu_timing;
 mod layer;
 mod light_layers;
 mod normals;
+mod pick3d;
 mod post_chain;
 mod shadow3d;
 mod sky3d;
@@ -84,6 +85,9 @@ pub struct Renderer {
     state3d: state3d::State3D,
     /// Each 3D camera's adapted exposure, made with the first automatic one.
     exposure3d: exposure3d::ExposureState,
+    /// The editor's ID passes — its picks and the selection outline —
+    /// made with the first: a game never builds them.
+    pick3d: pick3d::Pick3D,
     /// The composite's pipeline, blending pictures premultiplied; made
     /// with the first frame of several cameras.
     composite: std::sync::OnceLock<crate::pipeline::SpritePipeline>,
@@ -210,6 +214,7 @@ impl Renderer {
             frame_target: None,
             state3d: state3d::State3D::default(),
             exposure3d: exposure3d::ExposureState::default(),
+            pick3d: pick3d::Pick3D::default(),
             composite: std::sync::OnceLock::new(),
             viewport_binding,
             camera,

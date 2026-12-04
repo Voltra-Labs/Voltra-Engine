@@ -41,7 +41,7 @@ impl Default for Snap {
 
 /// A value rounded to the nearest multiple of `step`, or as it is for a
 /// step that is not a positive number.
-fn round_to(value: f32, step: f32) -> f32 {
+pub(crate) fn round_to(value: f32, step: f32) -> f32 {
     if step.is_finite() && step > 0.0 {
         (value / step).round() * step
     } else {
@@ -86,6 +86,28 @@ impl Snap {
                 }
             }
         }
+    }
+
+    /// What a `tool` drag in the 3D view snaps by, when snapping is on —
+    /// flipped by `invert` (Ctrl held): the grid step in metres, the angle
+    /// in **radians**, or the scale increment; `None` when it does not
+    /// snap, or the setting is not a positive number.
+    ///
+    /// An increment rather than a snapped transform, unlike
+    /// [`apply`](Self::apply): a 3D drag snaps the *angle it turned* about
+    /// its ring's axis — a quaternion's Euler angles rounded one by one
+    /// would turn it about other axes too — and moves only along the axes
+    /// its handle moves.
+    pub fn increment(&self, tool: Tool, invert: bool) -> Option<f32> {
+        if self.enabled == invert {
+            return None;
+        }
+        let value = match tool {
+            Tool::Translate => self.step,
+            Tool::Rotate => self.angle.to_radians(),
+            Tool::Scale => self.scale,
+        };
+        (value.is_finite() && value > 0.0).then_some(value)
     }
 
     /// The grid's lines across what `camera` shows — sparser when zoomed
@@ -163,6 +185,19 @@ mod tests {
         let snapped = on().apply(Tool::Scale, scaled, false);
         assert_eq!(snapped.scale, Vec2::new(1.0, 0.25), "never to nothing");
         assert_eq!(snapped.translation, Vec2::ZERO, "the rest untouched");
+    }
+
+    #[test]
+    fn a_3d_drag_snaps_by_the_increment_its_tool_names() {
+        assert_eq!(on().increment(Tool::Translate, false), Some(0.5));
+        let angle = on().increment(Tool::Rotate, false).expect("snaps");
+        assert!((angle - 15f32.to_radians()).abs() < 1e-7);
+        assert_eq!(on().increment(Tool::Scale, false), Some(0.25));
+        assert_eq!(on().increment(Tool::Translate, true), None, "Ctrl");
+        assert_eq!(Snap::default().increment(Tool::Translate, false), None);
+        assert_eq!(Snap::default().increment(Tool::Translate, true), Some(0.5));
+        let broken = Snap { step: 0.0, ..on() };
+        assert_eq!(broken.increment(Tool::Translate, false), None);
     }
 
     #[test]
