@@ -77,7 +77,9 @@ fn instances_of_a_mesh_are_one_draw_front_to_back() {
     let again = DrawList3D::from_world(&other, &view(None), &mut meshes, None, None);
     assert_eq!(again.instances, list.instances);
     assert_eq!(again.draws, list.draws);
-    let _ = (far, near);
+    // Each instance's entity rides beside it, in the same order.
+    assert_eq!(list.entities.len(), list.instances.len());
+    assert_eq!((list.entities[1], list.entities[3]), (near, far));
 }
 
 #[test]
