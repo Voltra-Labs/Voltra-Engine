@@ -81,7 +81,8 @@ In the hierarchy `t:` is a component — `t:Camera2D`, `t:Sprite2D t:Collider2D`
 (both) — and a match's parents stay in the tree, dimmed, so you see where
 it lives. In the asset browser the search covers every folder, and `t:` is
 a kind of file: `texture`, `atlas`, `sound`, `font`, `scene`, `prefab`,
-`material`, `animation`, `animator`, `input`, `layers`, `buses`, `folder`.
+`material`, `model`, `animation`, `animator`, `input`, `layers`, `buses`,
+`folder`.
 A `t:` nobody knows says so rather than showing an empty list.
 
 ## Prefabs

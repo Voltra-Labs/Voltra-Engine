@@ -629,8 +629,11 @@ texels*. The rest is the plan.
 `Models` and the sub-asset paths, meshes into `Meshes`, materials as
 surface materials, images through `Textures`, hot reload — see *A glTF
 file is parsed from bytes, refused whole or stored as parts under
-sub-asset paths*. The scene half (node tree, instances, import
-settings) is 144's; skins and animations 154–155's.
+sub-asset paths*. **Built (stage 144)** for the scene half — the node
+tree as a prefab, instances following re-imports, import settings, the
+browser's thumbnail and Instantiate — see *A model is a prefab its file
+generates, its records named by node paths*. Skins and animations are
+154–155's.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -11700,8 +11703,155 @@ handles like a texture's, and a re-import replaces what is behind them.
   (`KHR_mesh_quantization`, refused though the reader could take it,
   because `gltf`'s validation will not); Draco, meshopt, KTX2/BasisU,
   WebP; loading a model on a worker (prepare is CPU-only and could move
-  onto `fanalor-jobs` unchanged); an asset-browser entry and thumbnail
-  for a model (144).
+  onto `fanalor-jobs` unchanged; 144 kept it on the frame, see its
+  Not yet); an asset-browser entry and thumbnail for a model (built,
+  144).
+
+### A model is a prefab its file generates, its records named by node paths (stage 144)
+
+"Models: glTF", built for the scene half. It mirrors the 2D decisions
+*A prefab is a scene file, and an instance forgets it* and *An instance
+follows its file, but for what it overrides*: a model is one more way to
+read a prefab file, and everything stage 64 built — spawn, sync,
+overrides, revert — runs on it unchanged.
+
+- **The store reads a model as a prefab.** `Prefabs::read` sends a
+  `.gltf`/`.glb` to `fanalor_scene::model::scene_file` instead of the RON
+  parser: the model's root (named after the file, at the identity — it
+  is an instance's placement, which a sync never touches), then one
+  record per node with `Name`, `Transform3D` (the file's TRS),
+  `MeshInstance3D` for its mesh's first primitive (each further
+  primitive a child record at the identity, `#Primitive{p}` under it),
+  its `KHR_lights_punctual` light (lux and candela over K = 1.2 · 2¹⁵,
+  a spot's cone in degrees, no range the engine's 5 m) and its camera
+  (degrees; **inactive**, so a placed model never takes the scene's
+  view; the file's aspect ratio is not kept). Each value is written
+  through the registry, so a sync compares exactly. Mesh instances name
+  143's sub-asset paths, so the parts load on demand as before.
+- **The tree is read without the buffers.** `fanalor_gltf::outline`
+  runs the same front half as `parse` — size, GLB header, JSON cap,
+  required extensions, validation, count caps, the forest check — and
+  stops: no buffer fetched, no accessor read, no tangent made. A model
+  instanced a hundred times is outlined once (the store caches it) and
+  its vertices read once (by `Models`, when a part is first drawn). A
+  file the outline accepts but `parse` refuses (a missing `.bin`) spawns
+  its tree with magenta parts, warned once, as a scene naming a refused
+  model's parts already did; a file the outline refuses spawns nothing,
+  logged, as any prefab that will not read.
+- **Record ids are node paths.** Names from the root, escaped (`/`, `[`,
+  `]`, `#`, `%` percent-encoded), an index only between siblings sharing
+  a name (`Wheel[0]`, `Wheel[1]`), `Node` for an unnamed node; the id a
+  UUID v8 of an FNV-1a/SplitMix hash of the path (pinned by a test: a
+  change would orphan every saved override). A re-export that keeps the
+  tree keeps every id, so every override; a renamed node is a new
+  record, and the part of the old one is despawned with what it
+  overrode **reported**: `SyncReport::lost` (`LostOverride`: the record,
+  its name, the components) and a warning naming them — Unity's orphaned
+  overrides, said rather than silently dropped. Instance entities get
+  `SceneId::derived(root, record)` (a new `Ids::Derived` in the spawn,
+  for models), the id a sync already gives an entity a file gained, so
+  they sort among their instance and a spawn and a sync agree.
+- **Import settings beside the file** (`fanalor_assets::ModelImport`,
+  `crate.glb.import.ron`, Godot's `.import`): `scale` (the top nodes'
+  translation and scale multiplied, so it syncs — the root's transform
+  is the placement and is never synced), `materials` (a surface
+  material instead of the file's, by the file's material name: Unity's
+  material remapping), `colliders: None | Convex | Mesh` (stored and
+  shown; stage 149 makes them). Missing means defaults; defaults are not
+  written; a scale that is not a positive finite number and an unknown
+  field are refused with the reason, and the model is then imported with
+  the defaults, warned — a typo must not take every instance out of the
+  scene. The settings are read with the model, so `Prefabs::reload` of
+  the settings file reads the model again (`ModelImport::model_of`), and
+  the watcher (`is_model_import`, no longer a scene for `is_scene`)
+  re-syncs every instance in a running game.
+- **A model is its exporter's.** `prefab::apply` and `prefab::write`
+  refuse a model (`WriteError::Model`) — writing RON over a `.glb` would
+  destroy it — and the editor neither offers Apply nor opens a model in
+  prefab mode (Unity's model prefab is read-only likewise). An instance
+  is changed by its overrides, Revert works as for any prefab, and the
+  import settings are edited on its root in the inspector: a draft (egui
+  per-id storage, keyed by the model), Save writes the file and re-syncs
+  every instance of the model as one undo entry (the file stays written,
+  as an applied prefab's does).
+- **The editor**: the asset browser lists models (`EntryKind::Model`,
+  `t:model`) with a thumbnail — the model loaded into the stores an
+  instance fills, lit, framed whole (its bounds' sphere at a 30° field of
+  view) into an offscreen target (`ModelPreviews`, the material
+  previews' shape), drawn once and again only after a model reload
+  bumps a generation — and its import settings (`ModelImport`, an
+  "IMPORT" tile). Double-click or Instantiate places an instance at the
+  origin, selected, one undo entry; no drag yet (146 drops onto a
+  surface).
+- **Models let go across scene changes** (143's review, N6): the set of
+  judged paths in `world3d/models.rs` is emptied, and every loaded model
+  no `MeshInstance3D` names is unloaded (`Models::unload`: its
+  primitives leave `Meshes`; materials and images stay, as any texture a
+  scene stops naming does), after a scene request and at the end of a
+  change over frames. A model's hot reload now swaps its parts **and**
+  re-syncs its instances (before, the prefab reload's `continue` would
+  have skipped the parts).
+- **Parsing stays on the frame thread.** A model's first part drawn
+  parses and prepares the whole file in `resolve_models`; a large model
+  hitches that frame. The load budget (`update_loading`) does not fit:
+  it shares a frame between divisible units, and a model's prepare is
+  one indivisible call. Moving it means `Models` taking a model prepared
+  on the load pool (as `Decodes` hands `Textures` a decoded image) and
+  instances drawing nothing until it lands — **Not yet**, below. The
+  scene half added no frame cost beyond the outline (the JSON alone).
+- **What the engines do**: Unity imports a model as a read-only model
+  prefab whose objects' file ids are derived from their hierarchy
+  paths — a renamed node orphans its overrides — with scale factor,
+  material remapping by name and "Generate Colliders" in its import
+  settings; Godot imports a glTF into a scene with an `.import` file
+  (root scale, per-mesh physics: static or dynamic, convex or trimesh)
+  and tracks instance overrides by node path; Bevy spawns a glTF's scene
+  as a `SceneRoot` and, on reload, spawns it again — no overrides kept.
+  Ours is Unity's model prefab with Godot's `.import` file beside it,
+  because stage 64's instance machinery already is Unity's, and
+  Bevy's labelled sub-assets (143) for the parts. Unity's and Godot's
+  import caches are left out: the file is read as it is, natively and
+  on the web.
+- **Tests**: `fanalor-gltf/tests/outline.rs` — the outline equals the
+  whole read's nodes, roots and primitives (a line primitive skipped by
+  both, indices 0 and 2), never fetches a buffer (a missing `.bin` it
+  outlines, `parse` refuses), refuses Draco, a cap (3 nodes over 2) and a
+  loop. `fanalor-assets` — `models/import.rs` (beside the model, defaults
+  written as `()`, a round trip, scale 0, −2, ∞ and NaN refused, a typo
+  refused, a missing file the defaults), `browse` (a `.glb`, a `.GLTF`,
+  an `.import.ron`). `fanalor-scene` — `model/record_path.rs` (a pinned
+  id, `Wheel[0]`/`Wheel[1]`/`Node`, escaped names), `model/parts.rs`
+  (2·K candela → energy 2 within 1e-6, 100 000 lux, a 45° cone, the 5 m
+  default range, an inactive camera at 0.8 rad → 45.84°), `model/tests.rs`
+  (a car of five nodes: each spawned world matrix equal to glTF's
+  composition within 1e-5; sub-asset paths and the second primitive a
+  child; seven parts; ids `derived(root, record)` sharing the root's 48
+  time bits; a re-export moving one wheel changes one component and
+  keeps the other wheel's colour override; two `Wheel`s keep their ids
+  and overrides; a renamed lamp despawns, its energy override reported
+  in `lost`, and `Torch` spawns at the file's energy; import settings
+  at scale 0.5 re-sync an open instance — the top node at (0.5, 1, 1.5),
+  the wheel's world matrix within 1e-5, Wood replaced, the override and
+  the placement kept; a model that will not read spawns nothing and
+  broken settings fall back; Apply and write refused, the glTF byte for
+  byte unchanged). `fanalor-core` — `world3d/model_previews/tests.rs`
+  (eight corners of boxes 0.02, 2 and 500 m across inside the frame;
+  a quad's preview drawn once, not again unchanged, again after a
+  reload, its middle's alpha ≥ 250 and its corner 0),
+  `world3d/models/tests.rs` (of two models, the one no instance names
+  unloaded — its mesh missing, the paths forgotten — and read again
+  when named).
+- **Not yet**: loading a model on the load pool (above); a drop onto a
+  surface (146); a variant of a model, or Apply into one (a `.ron`
+  prefab holding a model instance works, as any nested instance);
+  replacing an unnamed material (by name only); per-node import options
+  (Godot's) and a choice of the file's scenes (the default scene's roots,
+  as 143 reads them); a glTF light's infinite range (5 m) and a camera's
+  fixed aspect ratio; unloading a model's materials and images; the
+  inspector's draft read again when the settings file changes on disk
+  while it is open; derived ids for every prefab's spawn (models only:
+  a `.ron` prefab's entities keep fresh ids); the colliders themselves
+  (149); skins and animations (154–155).
 
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 

@@ -484,6 +484,7 @@ a row is added below as each stage lands.
 | 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
 | 141 | Image-based light from an HDR sky: the render half and the panorama loader built; the scene, wiring, editor, docs and review to do (`docs/superpowers/STATUS.md`) | in progress |
 | 143 | glTF I: `fanalor-gltf` parses `.gltf`/`.glb` from bytes (checked accessors, caps, URIs confined to the root, refusals with reasons, MikkTSpace tangents); `Models` stores a model's primitives, surface materials and PNG/JPEG images under sub-asset paths (`crate.glb#Mesh0/Primitive0`), loaded on demand, hot reloaded under stable handles, native and web | done |
+| 144 | glTF II: a model is a prefab its file generates — nodes as entities (`Transform3D`, `MeshInstance3D` per primitive, lights, inactive cameras), record ids from node paths, instance ids derived from the root; instances follow re-imports keeping overrides, lost ones reported; `x.glb.import.ron` (scale, material overrides by name, colliders stored for 149) re-syncs every instance; the browser's model thumbnail and Instantiate; models unloaded across scene changes | done |
 
 ## Contributing
 

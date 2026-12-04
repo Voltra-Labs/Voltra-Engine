@@ -4,8 +4,9 @@
 most asset stores export — as `.gltf` (JSON, its buffers inside as
 `data:` URIs or beside it as `.bin` files) or `.glb` (one binary file).
 This chapter grows with the stages: since stage 143 a model's meshes,
-materials and images load and can be drawn by naming them; dropping a
-whole model into a scene as an instance of its file is stage 144.
+materials and images load and can be drawn by naming them; since stage
+144 a whole model is placed in a scene as an instance of its file,
+following it on every re-export.
 
 ## Naming a model's parts
 
@@ -55,8 +56,8 @@ with its own `MeshInstance3D`.
   URI) or beside it. Colour textures are decoded from sRGB, data textures
   (normal, metallic-roughness, occlusion) read as written. Two models
   naming the same PNG beside them share one texture.
-- **The node tree, cameras and `KHR_lights_punctual` lights** are read and
-  kept with the model, for stage 144 to spawn.
+- **The node tree, cameras and `KHR_lights_punctual` lights** become an
+  instance's entities (below).
 
 The editor's filter (`Linear` or `Nearest`) applies to a model's images as
 to every texture; the file's own samplers are not read yet.
@@ -99,6 +100,93 @@ What is ignored is said once per file, with how often it occurs:
 points and lines. Skins and animations are read past for now (stages
 154–155).
 
+## Importing a model into a scene
+
+In the editor's asset browser a model's tile shows the model itself, lit
+and framed whole. Double-click it, or pick **Instantiate** in its menu,
+and an instance of it is placed at the world origin and selected — one
+undo entry. (Dragging it onto a surface under the cursor comes with the
+3D view, stage 146.) In code, a model is spawned as any prefab is:
+
+```rust
+let model = AssetPath::new("models/car.glb")?;
+let handle = prefabs.load(&model);
+prefab::spawn(world, &registry, prefabs.get(handle), &Transform3D::default())?;
+```
+
+An instance is one entity per node of the file, under a root named after
+the file (`car`):
+
+- each node keeps its **name** and its **transform** (translation,
+  rotation, scale) relative to its parent, so the instance is the model
+  as the exporter composed it;
+- a node with a mesh gets a `MeshInstance3D` naming its first primitive
+  (`models/car.glb#Mesh0/Primitive0`) and its material (`#Material0`);
+  each further primitive of the mesh is a child entity of its own;
+- a node with a `KHR_lights_punctual` light gets a `DirectionalLight3D`,
+  `PointLight3D` or `SpotLight3D`, its lux or candela converted to the
+  engine's energy; a light with no range gets the default 5 m;
+- a node with a camera gets a `Camera3D`, **inactive** — placing a model
+  never takes over the game's view; turn it on from a game when wanted.
+
+The root's transform is the instance's placement: move, turn and scale
+the root freely.
+
+## Instances follow their file
+
+An instance is a prefab instance of the model (chapter 2's prefabs):
+export the file again and every instance follows, in a running game as
+in the editor — but for what the instance **overrides**. Recolour one
+wheel, move the lamp, turn off a light: those changes are kept through
+every re-export, and Revert puts them back to the file's.
+
+What keeps an override attached is the node's **path**: its name and its
+parents' names from the root. Keep the names in your 3D tool and the
+overrides survive any other change — moved vertices, new materials, new
+nodes elsewhere. Two siblings with one name (`Wheel`, `Wheel`) are told
+apart by their order among themselves. **Rename a node** and it is a new
+node to the engine: the old one's entity goes, the renamed one arrives as
+the file has it, and the log says which overrides were lost:
+
+```text
+models/car.glb no longer has Lamp: its overrides of PointLight3D are gone with it
+```
+
+An instance of a model cannot be applied back to the model — the `.glb`
+is its exporter's — and is not opened in prefab mode. Change it through
+its overrides, or for every instance, through the import settings.
+
+## Import settings
+
+Beside a model, `car.glb.import.ron` says how its instances are made. A
+missing file means every default, and a default is not written:
+
+```ron
+(
+    scale: 0.01,
+    materials: {
+        "Wood": "materials/oak.material.ron",
+    },
+    colliders: Convex,
+)
+```
+
+- **`scale`**: multiplies the model's top nodes — 0.01 for a file
+  authored in centimetres. Must be a positive number.
+- **`materials`**: a surface material used instead of the file's, by the
+  file's material name. A name the file does not have does nothing.
+- **`colliders`**: `None` (the default), `Convex` (a hull per mesh) or
+  `Mesh` (the triangles, for level geometry). Stored and shown now; the
+  colliders themselves are made by the 3D physics (stage 149).
+
+Select an instance's root and the inspector shows them: edit, then
+**Save import settings** — the file is written and every instance of the
+model in the scene follows at once, keeping its overrides (one undo entry
+for the scene's side; the file stays written). Saving the file from a
+text editor does the same in a running game. A settings file that will
+not read is said in the log, and the model is imported with the defaults
+rather than left out.
+
 ## Changing a model
 
 Save the file again and every part follows: the meshes, materials and
@@ -114,8 +202,10 @@ loaded again.
 
 ## Not yet
 
-- Placing a whole model in a scene — its node tree as entities, an
-  instance following its file, import settings beside it: stage 144.
+- Dragging a model onto a surface: stage 146. A variant of a model,
+  replacing a material that has no name, per-node import options.
+- Loading a large model without a hitch: its first load is parsed on the
+  frame it is first drawn.
 - Skins and animations: stages 154–155.
 - The file's texture samplers (wrapping, filtering), a texture reading
   `TEXCOORD_1`, a different `KHR_texture_transform` per texture (the base

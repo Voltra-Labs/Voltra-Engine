@@ -123,6 +123,25 @@ stages land, for the 0.5 entry.
   decoded. `fs::read_at_most` reads a file refused from its size first;
   `AssetWatcher::also_watch` passes on a file a model names whatever its
   extension. Guide chapter 12.
+- **Models in scenes** (stage 144): a `.gltf`/`.glb` is a prefab the
+  store generates from the file (`fanalor_scene::model`): a root named
+  after the file, one entity per node with its `Name`, `Transform3D`,
+  `MeshInstance3D` (a child per further primitive), `KHR_lights_punctual`
+  light (through K) and camera (inactive); record ids from node paths
+  (`Car/Wheel[1]`), instance ids `SceneId::derived` from the root. An
+  instance follows re-imports keeping its overrides; a renamed node's
+  lost overrides are reported (`SyncReport::lost`, `LostOverride`).
+  Import settings beside the model (`fanalor_assets::ModelImport`,
+  `crate.glb.import.ron`: `scale`, `materials` by name, `colliders`
+  stored for stage 149) re-sync every instance when saved;
+  `watch::is_model_import`. `fanalor_gltf::outline` reads a file's tree
+  without its buffers; `fanalor_assets::read_outline`; `Models::unload`
+  and `paths`, and a scene change lets go of models no instance names.
+  `prefab::apply`/`write` refuse a model (`WriteError::Model`). Editor:
+  `EntryKind::Model` and `ModelImport` in the asset browser, a model's
+  tile drawn whole (`UiFrame::model_preview`), Instantiate at the
+  origin, `t:model`, import settings in the inspector on an instance's
+  root. `GltfBuilder::add_top_level_json` in the testkit.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
