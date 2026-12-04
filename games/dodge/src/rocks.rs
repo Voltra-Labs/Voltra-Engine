@@ -17,6 +17,11 @@ pub(super) fn random(seed: &mut u32) -> f32 {
     (x >> 8) as f32 / (1u32 << 24) as f32
 }
 
+/// `seed` mixed with `frames`, a count only a person's timing decides.
+pub(super) fn stir(seed: u32, frames: u32) -> u32 {
+    seed ^ frames.wrapping_add(1).wrapping_mul(0x85EB_CA6B)
+}
+
 /// One rock, somewhere along the top, a little quicker than the last.
 pub(super) fn drop(world: &mut World, fall: Rockfall, seed: &mut u32, dropped: &mut u32) {
     let x = (random(seed) * 2.0 - 1.0) * fall.width;

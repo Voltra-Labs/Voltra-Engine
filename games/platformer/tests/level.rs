@@ -161,3 +161,29 @@ fn the_goals_lead_to_level_two_then_a_win_and_r_starts_again() {
     });
     assert!(coin_returned, "the first level is back");
 }
+
+fn hints_hidden(session: &Headless) -> Vec<bool> {
+    let world = session.world();
+    world
+        .query::<fanalor_platformer::components::TouchHint>()
+        .map(|(entity, _)| fanalor_scene::ui::hidden::is_hidden(world, entity))
+        .collect()
+}
+
+#[test]
+fn touch_controls_show_only_once_the_screen_is_touched() {
+    use fanalor_core::input::TouchPhase;
+
+    let mut session = level(Platformer::default());
+    session.step(5, FRAME);
+    assert_eq!(hints_hidden(&session), vec![true, true], "hidden at first");
+    session
+        .input_mut()
+        .on_touch(1, TouchPhase::Started, Vec2::new(100.0, 600.0));
+    session.step(1, FRAME);
+    session
+        .input_mut()
+        .on_touch(1, TouchPhase::Ended, Vec2::new(100.0, 600.0));
+    session.step(5, FRAME);
+    assert_eq!(hints_hidden(&session), vec![false, false], "shown for good");
+}
