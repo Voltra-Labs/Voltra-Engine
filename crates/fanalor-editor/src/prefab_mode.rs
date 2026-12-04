@@ -80,6 +80,15 @@ impl PrefabMode {
 
     /// Opens `path` next frame.
     pub(crate) fn request_edit(&mut self, path: AssetPath) {
+        // A model's prefab is made from its file, which only its exporter
+        // writes: there is nothing here to edit and save back.
+        if fanalor_scene::model::is_model(&path) {
+            log::warn!(
+                "{} is a model: change its import settings on an instance's root",
+                path.as_str()
+            );
+            return;
+        }
         self.pending = Some(Pending::Edit(path));
     }
 

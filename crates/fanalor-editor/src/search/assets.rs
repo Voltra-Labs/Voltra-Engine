@@ -40,6 +40,8 @@ impl KindTerm {
             "animation" | "anim" => EntryKind::Animation,
             "animator" => EntryKind::Animator,
             "material" => EntryKind::Material,
+            "model" | "gltf" | "glb" | "mesh" => EntryKind::Model,
+            "import" => EntryKind::ModelImport,
             "scene" => EntryKind::Scene,
             "prefab" => return Some(Self::Prefab),
             "folder" | "directory" | "dir" => EntryKind::Directory,

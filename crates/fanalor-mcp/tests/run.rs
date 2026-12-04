@@ -153,6 +153,21 @@ async fn an_asset_is_written_only_when_it_reads_as_what_it_is() {
     )
     .await;
     assert_eq!(png.is_error, Some(true), "binary assets are not written");
+    // A model's import settings, checked as such: a scale of 0 is refused.
+    let import = call(
+        &client,
+        "asset_write",
+        json!({ "path": "models/crate.glb.import.ron", "text": "(scale: 0.01)" }),
+    )
+    .await;
+    assert_ne!(import.is_error, Some(true), "{}", text_of(&import));
+    let flat = call(
+        &client,
+        "asset_write",
+        json!({ "path": "models/flat.glb.import.ron", "text": "(scale: 0.0)" }),
+    )
+    .await;
+    assert_eq!(flat.is_error, Some(true), "a scale of 0 is refused");
     let texture = parsed(&text_of(
         &call(
             &client,

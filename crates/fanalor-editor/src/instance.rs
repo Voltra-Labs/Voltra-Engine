@@ -2,6 +2,7 @@
 //! date as it is edited, and taken back to its prefab or written over it —
 //! each one undo entry. See `fanalor_scene::prefab::overrides` for the rules.
 
+use fanalor_assets::AssetPath;
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{hierarchy, prefab, PrefabInstance, PrefabPart, SceneId};
@@ -112,6 +113,32 @@ pub(crate) fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, root: Entity) 
         Ok(report)
     });
     editor.assets.refresh();
+}
+
+/// Reads the model at `model` again — its import settings were just saved
+/// — and brings every instance of it in step, as one entry: Undo puts the
+/// instances back as they were (the settings file stays written, as an
+/// applied prefab stays).
+pub(crate) fn reimport(editor: &mut Editor, frame: &mut UiFrame<'_>, model: &AssetPath) {
+    let roots: Vec<Entity> = frame
+        .world
+        .query::<PrefabInstance>()
+        .filter(|(_, link)| link.source == *model)
+        .map(|(e, _)| e)
+        .collect();
+    let ids: Vec<SceneId> = roots
+        .iter()
+        .flat_map(|&r| ids_under(frame.world, r))
+        .collect();
+    recorded(editor, frame, "Save import settings", ids, |e, f| {
+        let changed = f.prefabs.reload(model);
+        Ok(prefab::sync_sources(
+            f.world,
+            &e.registry,
+            f.prefabs,
+            &changed,
+        ))
+    });
 }
 
 /// `entities` by name, or by handle where they have none, for a message.

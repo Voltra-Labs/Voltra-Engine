@@ -19,7 +19,7 @@ pub(crate) use hud::{hud_button, hud_column, hud_panel, hud_text, particles};
 pub(crate) use hud_controls::{hud_scroll_list, hud_slider, hud_text_field, hud_toggle};
 pub(crate) use hud_menus::{hud_dropdown, hud_tabs};
 pub(crate) use light::{global_light, light};
-pub(crate) use prefab::prefab;
+pub(crate) use prefab::{model, prefab};
 pub(crate) use shapes::{line, polygon, trail};
 pub(crate) use skeleton::{child_bone, skeleton, skinned_sprite};
 pub(crate) use text::text;
@@ -29,8 +29,8 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, RigidBody2D, SceneId,
-    Sprite2D, Tilemap, Transform2D,
+    AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, RigidBody2D, SceneId, Sprite2D,
+    Tilemap, Transform2D,
 };
 
 use crate::editor::Editor;

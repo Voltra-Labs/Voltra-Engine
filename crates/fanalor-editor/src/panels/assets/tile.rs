@@ -8,6 +8,7 @@ use crate::drag;
 use crate::editor::Editor;
 
 mod material;
+mod model;
 mod scene;
 
 /// Side of a tile's picture, in points.
@@ -100,6 +101,8 @@ pub(super) fn tile(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
         EntryKind::Scene => scene::tile(editor, ui, frame, entry, &response),
         // Dragged onto a sprite's or a mesh's material field.
         EntryKind::Material => material::tile(ui, frame, entry, &response),
+        EntryKind::Model => model::tile(editor, ui, frame, entry, &response),
+        EntryKind::ModelImport => settings_tile(ui, rect, "IMPORT"),
         // Listed, dimmed, and inert. Hiding it would read as a failed copy;
         // letting it be dragged would promise a loader that does not exist.
         EntryKind::Other => paint_block(ui, rect, ui.visuals().faint_bg_color),

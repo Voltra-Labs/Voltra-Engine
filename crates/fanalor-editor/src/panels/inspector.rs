@@ -25,6 +25,7 @@ mod light;
 mod light_layers;
 mod mesh_instance3d;
 mod mixed;
+mod model_import;
 mod name;
 mod parallax;
 mod partial;

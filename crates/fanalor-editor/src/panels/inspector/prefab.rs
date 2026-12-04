@@ -27,10 +27,17 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
         .map(|part| part.overridden.iter().cloned().collect())
         .unwrap_or_default();
 
-    ui.label(RichText::new("Prefab").strong()).on_hover_text(
-        "kept in step with its file: what it does not override follows every edit to it",
-    );
-    if root == entity {
+    // A model's prefab is made from the glTF and its import settings: it
+    // is not opened or written here (`fanalor_scene::model`).
+    let model = fanalor_scene::model::is_model(&source);
+    ui.label(RichText::new(if model { "Model" } else { "Prefab" }).strong())
+        .on_hover_text(
+            "kept in step with its file: what it does not override follows every edit to it",
+        );
+    if model && root == entity {
+        ui.label(RichText::new(format!("instance of {}", source.as_str())).weak());
+        super::model_import::show(editor, ui, frame, &source);
+    } else if root == entity {
         ui.label(RichText::new(format!("instance of {}", source.as_str())).weak());
         let handle = frame.prefabs.load(&source);
         if let Some(base) = frame.prefabs.get(handle).base() {
@@ -48,10 +55,13 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
     if frame.world.get::<PrefabPart>(entity).is_none() {
         ui.label(RichText::new("added to the instance: its own").weak());
     }
-    if ui
-        .button("Edit prefab")
-        .on_hover_text("open the prefab on its own; Back returns here, and this instance follows")
-        .clicked()
+    if !model
+        && ui
+            .button("Edit prefab")
+            .on_hover_text(
+                "open the prefab on its own; Back returns here, and this instance follows",
+            )
+            .clicked()
     {
         // Next frame: the rest of this inspector still draws this entity.
         editor.prefab_mode.request_edit(source.clone());
@@ -80,10 +90,13 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
 
     if root == entity {
         ui.horizontal(|ui| {
-            if ui
-                .button("Apply to prefab")
-                .on_hover_text("write this instance over its file; every other instance follows")
-                .clicked()
+            if !model
+                && ui
+                    .button("Apply to prefab")
+                    .on_hover_text(
+                        "write this instance over its file; every other instance follows",
+                    )
+                    .clicked()
             {
                 editor
                     .timeline
