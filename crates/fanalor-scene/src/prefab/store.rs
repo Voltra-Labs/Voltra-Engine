@@ -44,6 +44,8 @@ pub struct Prefabs {
     /// Files read as levels ([`Prefabs::load_scene`]), apart from the
     /// prefabs.
     scenes: HashMap<AssetPath, Handle<Prefab>>,
+    /// The caps a model read as a prefab is held to.
+    model_limits: fanalor_assets::fanalor_gltf::Limits,
 }
 
 impl Prefabs {
@@ -69,6 +71,7 @@ impl Prefabs {
             registry,
             stale: HashMap::new(),
             scenes: HashMap::new(),
+            model_limits: fanalor_assets::fanalor_gltf::Limits::DEFAULT,
         }
     }
 

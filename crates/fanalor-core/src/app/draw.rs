@@ -211,6 +211,7 @@ impl App {
             game_frame: &mut self.world3d.game_view,
             exposure_3d,
             previews: &mut self.world3d.previews,
+            model_previews: &mut self.world3d.model_previews,
         };
         {
             let _ui = fanalor_profile::scope("ui");
@@ -221,7 +222,8 @@ impl App {
         }
         // The material previews the layout asked for, before egui samples
         // them in the present below.
-        self.world3d.draw_previews(renderer, egui, textures);
+        self.world3d
+            .draw_previews(renderer, egui, textures, self.materials.as_mut());
 
         // After the UI, because the UI is what produced the segments, and
         // before `present_with`, because that is when egui samples the target.

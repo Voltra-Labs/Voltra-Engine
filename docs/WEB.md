@@ -158,6 +158,17 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   binds within WebGL2's 16 KiB, an instance's flat `Uint32x3` list indexes
   it in GLSL ES 300, and the sky lands at the far plane after GL's clip
   remap.
+- **glTF models load from the pack** (stage 143): a model, its `.bin`
+  buffers and the images beside it are read through the same funnel as
+  every asset — the pack the page fetched — so a model draws on the web
+  as natively, with no disk and no network fetch of its own (a URI with a
+  scheme is refused on every platform). `models3d.mjs` requires, on both
+  backends, `models/pair.gltf`'s textured panel in its PNG's own bytes
+  and its tile in its flat colour: an embedded image sampled as linear,
+  or a model refused, fails it. The wasm grew with `gltf` and the JPEG
+  decoder: `cargo xtask dist --web` of `build.ron` went from 18 827 081
+  to 19 816 853 bytes (+967 KiB, +5.3 %), 5 558 474 to 5 845 357 gzipped
+  (`gzip -9`, +280 KiB).
 - `shadows3d.mjs` requires, on both, the sun's shadows on the ground
   (a floating box's and a grate's bars) and an unshadowed tile in the
   native frame's colours: the shadow map is a `Depth32Float` array of two
@@ -206,6 +217,7 @@ node crates/fanalor-player/web/test/lights3d.mjs      # point lights, the sky an
 node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
 node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lighting, on both
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
+node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 ```
 

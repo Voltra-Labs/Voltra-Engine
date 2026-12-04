@@ -273,7 +273,8 @@ Fanalor-Engine/
 │   ├── fanalor-ecs/       # entities and components — zero dependencies
 │   ├── fanalor-jobs/      # worker pool, scoped jobs that borrow — std only
 │   ├── fanalor-profile/   # where a frame's time goes: scopes, counters — std only
-│   ├── fanalor-assets/    # handles, paths, the texture cache, hot reload
+│   ├── fanalor-gltf/      # glTF 2.0 bytes into model data  (owns gltf, bevy_mikktspace)
+│   ├── fanalor-assets/    # handles, paths, the texture cache, models, hot reload
 │   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
 │   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
 │   ├── fanalor-scene/     # Transform2D, Sprite2D, and the geometry they become
@@ -483,6 +484,8 @@ a row is added below as each stage lands.
 | 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
 | 141 | Image-based light from an HDR sky: an equirectangular `.hdr` panorama drawn as the sky and, with `ambient: FromSky`, lighting by nine SH coefficients and a GGX-prefiltered cube with a split-sum table (fragment passes, no compute); hot reload, the daylight gradient standing in for a missing one; the project's cube size | done |
 | 142 | Physical light units and exposure: `light_units: Simple \| Physical` in `default.render.ron` — one stored `energy`, shown as lux, lumens and candela, nits through K = 1.2·2¹⁵; `Camera3D::exposure` by EV100, manual or adapted on the GPU (a centre-weighted log-average by fragment passes, two 1×1 targets, no readback); the editor's switch, unit fields and EV100 readout | done |
+| 143 | glTF I: `fanalor-gltf` parses `.gltf`/`.glb` from bytes (checked accessors, caps, URIs confined to the root, refusals with reasons, MikkTSpace tangents); `Models` stores a model's primitives, surface materials and PNG/JPEG images under sub-asset paths (`crate.glb#Mesh0/Primitive0`), loaded on demand, hot reloaded under stable handles, native and web | done |
+| 144 | glTF II: a model is a prefab its file generates — nodes as entities (`Transform3D`, `MeshInstance3D` per primitive, lights, inactive cameras), record ids from node paths, instance ids derived from the root; instances follow re-imports keeping overrides, lost ones reported; `x.glb.import.ron` (scale, material overrides by name, colliders stored for 149) re-syncs every instance; the browser's model thumbnail and Instantiate; models unloaded across scene changes | done |
 | 148 | 3D physics I: `fanalor-physics3d` over `parry3d` geometry — `RigidBody3D`, `Collider3D` (sphere, box, capsule, cylinder, hull, mesh), SAP broad phase, feature-keyed warm starting, TGS Soft with two-tangent friction and restitution, stepped after 2D in the fixed tick; the stack and pile gate; `fanalor-physics` renamed `fanalor-physics2d` | done |
 
 ## Contributing

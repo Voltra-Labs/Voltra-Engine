@@ -95,6 +95,9 @@ mod atlas_tests {
         std::fs::write(root.join("default.buses.ron"), "").expect("the fixture writes");
         std::fs::write(root.join("default.render.ron"), "").expect("the fixture writes");
         std::fs::write(root.join("flash.material.ron"), "").expect("the fixture writes");
+        std::fs::write(root.join("crate.glb"), "").expect("the fixture writes");
+        std::fs::write(root.join("Lamp.GLTF"), "").expect("the fixture writes");
+        std::fs::write(root.join("crate.glb.import.ron"), "()").expect("the fixture writes");
 
         let entries = list(&root, None).expect("the root lists");
 
@@ -118,6 +121,13 @@ mod atlas_tests {
         assert_eq!(kind("default.buses.ron"), Some(EntryKind::BusLayout));
         assert_eq!(kind("default.render.ron"), Some(EntryKind::RenderSettings));
         assert_eq!(kind("flash.material.ron"), Some(EntryKind::Material));
+        assert_eq!(kind("crate.glb"), Some(EntryKind::Model));
+        assert_eq!(kind("Lamp.GLTF"), Some(EntryKind::Model));
+        assert_eq!(
+            kind("crate.glb.import.ron"),
+            Some(EntryKind::ModelImport),
+            "a model's settings are not a scene"
+        );
         assert_eq!(
             kind("demo.ron"),
             Some(EntryKind::Scene),

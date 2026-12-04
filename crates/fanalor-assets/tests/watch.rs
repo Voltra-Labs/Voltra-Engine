@@ -213,3 +213,35 @@ fn a_rewritten_shader_arrives_for_the_materials_naming_it() {
         "no event for the rewritten shader within {DEADLINE:?}"
     );
 }
+
+#[test]
+fn a_file_a_model_names_arrives_whatever_its_extension() {
+    let root = scratch_root();
+    std::fs::create_dir_all(root.join("models")).expect("dir");
+    std::fs::write(root.join("models/crate.data"), [0u8; 4]).expect("written");
+    std::fs::write(root.join("models/other.data"), [0u8; 4]).expect("written");
+    let mut watcher = AssetWatcher::new(&root).expect("watching a scratch dir");
+    let named = AssetPath::new("models/crate.data").expect("valid");
+    watcher.also_watch([named.clone()]);
+
+    std::fs::write(root.join("models/other.data"), [1u8; 4]).expect("rewritten");
+    std::fs::write(root.join("models/crate.data"), [1u8; 4]).expect("rewritten");
+    // Everything drained is kept: the unnamed file's event, written
+    // first, would arrive with or before the named one's.
+    let mut seen = Vec::new();
+    let start = Instant::now();
+    while !seen.contains(&named) && start.elapsed() < DEADLINE {
+        seen.extend(watcher.drain());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        seen.contains(&named),
+        "no event for a named buffer within {DEADLINE:?}"
+    );
+    seen.extend(drain_for(&mut watcher, Duration::from_millis(600)));
+    let unnamed = AssetPath::new("models/other.data").expect("valid");
+    assert!(
+        !seen.contains(&unnamed),
+        "a file nothing names is still filtered out"
+    );
+}

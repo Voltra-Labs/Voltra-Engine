@@ -1,0 +1,16 @@
+[package]
+name = "fanalor-gltf"
+description = "Reading glTF 2.0 files into engine-neutral model data."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gltf.workspace = true
+bevy_mikktspace.workspace = true
+base64.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+fanalor-testkit.workspace = true

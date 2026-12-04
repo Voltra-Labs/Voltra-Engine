@@ -1,6 +1,7 @@
-//! Surface materials drawn on a lit sphere for a panel to show.
+//! Surface materials drawn on a lit sphere, and models framed whole, for
+//! a panel to show.
 
-use fanalor_assets::SurfaceSource;
+use fanalor_assets::{AssetPath, SurfaceSource};
 
 use super::UiFrame;
 use crate::ui::TextureId;
@@ -22,5 +23,16 @@ impl UiFrame<'_> {
         source: &SurfaceSource,
     ) -> Option<TextureId> {
         self.previews.ask(key, size, source)
+    }
+
+    /// The glTF model at `model` drawn whole, lit, `size` pixels a side,
+    /// for a panel to show — the asset browser's thumbnail of a model.
+    ///
+    /// As [`surface_preview`](Self::surface_preview): `key` names it, it
+    /// is drawn after the layout, again only when a model has been
+    /// reloaded since, and is `None` the first frame it is asked for. The
+    /// model is loaded as an instance of it would load it.
+    pub fn model_preview(&mut self, key: &str, size: u32, model: &AssetPath) -> Option<TextureId> {
+        self.model_previews.ask(key, size, model)
     }
 }

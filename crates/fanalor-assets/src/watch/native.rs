@@ -9,8 +9,9 @@ use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 
 use super::{
-    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_panorama,
-    is_render_settings, is_scene, is_shader, is_sorting_layers, is_texture,
+    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_model,
+    is_model_buffer, is_model_import, is_panorama, is_render_settings, is_scene, is_shader,
+    is_sorting_layers, is_texture,
 };
 use crate::atlas::is_atlas;
 use crate::error::AssetError;
@@ -47,6 +48,10 @@ pub struct AssetWatcher {
     /// `CARGO_MANIFEST_DIR` does not have. Comparing the two forms is what
     /// crashed Bevy's watcher on Windows for a release (bevyengine/bevy#18342).
     root: PathBuf,
+    /// Files passed on whatever their extension: those a loaded asset
+    /// names beside it (a model's buffers), told by
+    /// [`also_watch`](Self::also_watch).
+    also: HashSet<AssetPath>,
 }
 
 impl AssetWatcher {
@@ -80,7 +85,15 @@ impl AssetWatcher {
             _debouncer: debouncer,
             events,
             root: canonical,
+            also: HashSet::new(),
         })
+    }
+
+    /// Passes changes to each of `paths` on from now on, whatever its
+    /// extension: a file a loaded asset names beside it — a model's buffer
+    /// called `crate.data` — that the extension filter would drop.
+    pub fn also_watch(&mut self, paths: impl IntoIterator<Item = AssetPath>) {
+        self.also.extend(paths);
     }
 
     /// Every asset path that changed since the last call, deduplicated.
@@ -165,20 +178,23 @@ impl AssetWatcher {
     /// a path from a volume we do not own.
     fn to_asset_path(&self, path: &Path) -> Option<AssetPath> {
         let name = path.file_name()?.to_str()?;
-        if !is_texture(name)
-            && !is_panorama(name)
-            && !is_atlas(name)
-            && !is_clip(name)
-            && !is_scene(name)
-            && !is_font(name)
-            && !is_input_map(name)
-            && !is_sorting_layers(name)
-            && !is_bus_layout(name)
-            && !is_render_settings(name)
-            && !is_animation(name)
-            && !is_animator(name)
-            && !is_shader(name)
-        {
+        let known = is_texture(name)
+            || is_panorama(name)
+            || is_atlas(name)
+            || is_clip(name)
+            || is_scene(name)
+            || is_font(name)
+            || is_input_map(name)
+            || is_sorting_layers(name)
+            || is_bus_layout(name)
+            || is_render_settings(name)
+            || is_animation(name)
+            || is_animator(name)
+            || is_shader(name)
+            || is_model(name)
+            || is_model_import(name)
+            || is_model_buffer(name);
+        if !known && self.also.is_empty() {
             return None;
         }
 
@@ -197,7 +213,8 @@ impl AssetWatcher {
             None
         })?;
 
-        AssetPath::new(&relative.to_string_lossy()).ok()
+        let asset = AssetPath::new(&relative.to_string_lossy()).ok()?;
+        (known || self.also.contains(&asset)).then_some(asset)
     }
 }
 

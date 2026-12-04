@@ -20,6 +20,8 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 mod clear;
 mod from_sky;
 mod lights;
+mod model_previews;
+mod models;
 mod previews;
 mod readout;
 mod shadows;
@@ -30,6 +32,7 @@ mod sources;
 mod surfaces;
 
 pub(in crate::app) use clear::Picture3D;
+pub(in crate::app) use model_previews::ModelPreviews;
 pub(in crate::app) use previews::SurfacePreviews;
 pub use readout::ExposureReadout;
 use skies::Skies;
@@ -41,6 +44,8 @@ use surfaces::Surfaces;
 pub(in crate::app) struct World3D {
     /// Every mesh by handle; made with the first 3D frame.
     meshes: Option<Meshes>,
+    /// The glTF models mesh instances name parts of: see `models.rs`.
+    models: models::SceneModels,
     /// Last shot's draw list, rebuilt in place for each.
     list: DrawList3D,
     /// Threads to cull a long list across; made with the first long one.
@@ -63,6 +68,8 @@ pub(in crate::app) struct World3D {
     crowded_warned: bool,
     /// Materials drawn on spheres for the editor.
     pub previews: SurfacePreviews,
+    /// Models drawn framed whole for the asset browser.
+    pub model_previews: ModelPreviews,
     /// Render textures named as a surface's image, said once each.
     image_warned: HashSet<fanalor_assets::AssetPath>,
     /// Whether the editor's game view asked, during the last layout, to
@@ -113,31 +120,6 @@ impl World3D {
     /// next frame makes its light again; whether it is a panorama file.
     pub fn reload_panorama(&mut self, path: &fanalor_assets::AssetPath) -> bool {
         self.skies.reload(path)
-    }
-
-    /// Draws the material previews the layout asked for: see
-    /// [`SurfacePreviews::draw`].
-    pub fn draw_previews(
-        &mut self,
-        renderer: &mut Renderer,
-        egui: &mut crate::ui::EguiLayer,
-        textures: &mut Textures,
-    ) {
-        let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        let device = renderer.context().device().clone();
-        let mut freed = Vec::new();
-        self.previews.draw(
-            renderer,
-            textures,
-            meshes,
-            &mut |target: &RenderTarget| {
-                egui.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
-            },
-            &mut |id| freed.push(id),
-        );
-        for id in freed {
-            egui.free_view(id);
-        }
     }
 
     /// Loads every mesh's surface material and the images it names: see

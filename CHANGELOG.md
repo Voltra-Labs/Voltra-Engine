@@ -164,6 +164,61 @@ stages land, for the 0.5 entry.
   be a world pose (parented, missing, non-finite, a zero rotation) is left
   out with one warning; a non-finite velocity starts from rest.
 
+### Added
+- **glTF models** (stage 143): a new crate, `fanalor-gltf`, reads `.gltf`
+  and `.glb` from bytes into engine-neutral model data — every accessor
+  range checked, counts capped and every vertex, index, buffer byte and
+  embedded image charged against a running total, URIs confined to the
+  asset root, a file
+  requiring Draco, meshopt, KTX2/BasisU or WebP refused by name, flat
+  normals and MikkTSpace tangents made when missing. `fanalor-assets`
+  gains `Models`: a model's primitives go into `Meshes`, its materials
+  into `Materials` as surface materials and its images into `Textures`,
+  each under a sub-asset path (`models/crate.glb#Mesh0/Primitive0`,
+  `#Material0`, `#Image0`) a `MeshInstance3D` names; loaded on demand,
+  natively and from the web build's pack, and hot reloaded under the
+  handles they had (`.gltf`, `.glb` and `.bin` are watched).
+  `Meshes::insert_file`/`remove_file`, `Materials::insert_surface`,
+  `Textures::provide`; textures read JPEG as well as PNG
+  (`fanalor_render::texture::decode_image`; the workspace `image` gains
+  `jpeg`, and `TEXTURE_EXTENSIONS` lists `jpg` and `jpeg`). An image is
+  refused from its header when a side is 0 or over the device's limit
+  (`decode_image_within`, `TextureError::Size`), before its pixels are
+  decoded. `fs::read_at_most` reads a file refused from its size first;
+  `AssetWatcher::also_watch` passes on a file a model names whatever its
+  extension. Guide chapter 12.
+- **Models in scenes** (stage 144): a `.gltf`/`.glb` is a prefab the
+  store generates from the file (`fanalor_scene::model`): a root named
+  after the file, one entity per node with its `Name`, `Transform3D`,
+  `MeshInstance3D` (a child per further primitive), `KHR_lights_punctual`
+  light (through K) and camera (inactive); record ids from node paths
+  (`Car/Wheel[1]`), instance ids `SceneId::derived` from the root. An
+  instance follows re-imports keeping its overrides; a renamed node's
+  lost overrides are reported (`SyncReport::lost`, `LostOverride`).
+  Import settings beside the model (`fanalor_assets::ModelImport`,
+  `crate.glb.import.ron`: `scale`, `materials` by name, `colliders`
+  stored for stage 149) re-sync every instance when saved;
+  `watch::is_model_import`. `fanalor_gltf::outline` reads a file's tree
+  without its buffers; `fanalor_assets::read_outline`; `Models::unload`
+  and `paths`, and a scene change lets go of models no instance names.
+  `prefab::apply`/`write` refuse a model (`WriteError::Model`). Editor:
+  `EntryKind::Model` and `ModelImport` in the asset browser, a model's
+  tile drawn whole (`UiFrame::model_preview`), Instantiate at the
+  origin, `t:model`, import settings in the inspector on an instance's
+  root. `GltfBuilder::add_top_level_json` in the testkit. Hardened after
+  review: record ids hash the parent's id and the segment
+  (`record_path::child_id`, `root_id`, `import_id`), an empty name is
+  `Node`, colliding records refuse the file; the import scale lives on
+  an `Import` record (`model::IMPORT_NAME`) and scales light ranges and
+  camera planes; `Limits::node_depth` (512) and `node_name_bytes` (1024);
+  rotations made unit; `glb_json_range`, `GLB_HEAD_BYTES` and
+  `fs::read_range`, so an outline reads a GLB's JSON chunk only;
+  `model::write_import` (atomic) replaces `ModelImport::write`
+  (`ModelImport::file_text`); `Models::dependencies_of`; a sync reports
+  every lost override; thumbnails two a frame, redrawn per file, their
+  models let go; the inspector's draft follows the disk, and a Save of
+  import settings is not an undo entry.
+
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
   binaries follow them, and the public site is

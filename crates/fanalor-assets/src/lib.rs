@@ -19,6 +19,7 @@ pub mod handle;
 pub mod material;
 pub mod materials;
 pub mod meshes;
+pub mod models;
 pub mod pack;
 pub mod packer;
 pub mod panoramas;
@@ -47,6 +48,10 @@ pub use material::{
 };
 pub use materials::{read_material_file, Materials};
 pub use meshes::{BuiltinMesh, MeshPath, Meshes, ResolvedMesh};
+pub use models::{
+    read_outline, ModelAsset, ModelColliders, ModelImport, ModelLabel, ModelMaterial, ModelMesh,
+    ModelPrimitive, ModelSinks, Models,
+};
 pub use panoramas::Panoramas;
 pub use path::AssetPath;
 pub use ron_text::pretty_ron;
@@ -60,3 +65,7 @@ pub use watch::AssetWatcher;
 /// The rasterizer, for a caller that needs a face's own metrics. Only this
 /// crate names it in its manifest.
 pub use fontdue;
+
+/// The glTF reader, for the node, camera and light types a
+/// [`ModelAsset`] carries.
+pub use fanalor_gltf;

@@ -1,0 +1,34 @@
+// A glTF model's two meshes, each named by its sub-asset path: a panel
+// textured with the PNG inside models/pair.gltf and a tile in its flat
+// colour, both unlit, through no tone curve, so each reads back as its
+// own sRGB colour. What crates/fanalor-core/tests/models3d.rs and
+// crates/fanalor-player/web/test/models3d.mjs draw.
+(
+    version: 2,
+    entities: [
+        (
+            id: "019fe300-0143-7000-8000-000000000001",
+            components: {
+                "Camera3D": (projection:Perspective(fov_y_degrees:50.0,near:0.1),priority:0,active:true,tonemap:r#None),
+                "Name": "Camera",
+                "Transform3D": (translation:(0.0,0.0,3.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0143-7000-8000-000000000002",
+            components: {
+                "MeshInstance3D": (mesh:"models/pair.gltf#Mesh0/Primitive0",material:Some(Path("models/pair.gltf#Material0"))),
+                "Name": "Panel",
+                "Transform3D": (translation:(-0.8,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.4,1.4,1.4)),
+            },
+        ),
+        (
+            id: "019fe300-0143-7000-8000-000000000003",
+            components: {
+                "MeshInstance3D": (mesh:"models/pair.gltf#Mesh1/Primitive0",material:Some(Path("models/pair.gltf#Material1"))),
+                "Name": "Tile",
+                "Transform3D": (translation:(0.8,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.4,1.4,1.4)),
+            },
+        ),
+    ],
+)

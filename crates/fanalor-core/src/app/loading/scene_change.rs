@@ -219,6 +219,8 @@ impl App {
                     change.build.entities().len()
                 );
                 loading.status = Some(SceneChangeStatus::Finished);
+                // The old level's models go with it.
+                self.world3d.forget_unused_models(&self.world);
             }
             Step::Failed => {
                 self.take_down(&change.screen);

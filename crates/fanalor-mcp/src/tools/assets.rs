@@ -3,7 +3,9 @@
 
 use fanalor_assets::atlas::{is_atlas, AtlasFile};
 use fanalor_assets::browse::EntryKind;
-use fanalor_assets::watch::{is_animation, is_animator, is_input_map, is_scene, is_sorting_layers};
+use fanalor_assets::watch::{
+    is_animation, is_animator, is_input_map, is_model_import, is_scene, is_sorting_layers,
+};
 use fanalor_scene::{AnimationClip, Prefab, StateMachine};
 use serde_json::json;
 
@@ -25,6 +27,8 @@ fn kind_of(name: &str) -> EntryKind {
         EntryKind::Animation
     } else if is_animator(name) {
         EntryKind::Animator
+    } else if is_model_import(name) {
+        EntryKind::ModelImport
     } else if is_scene(name) {
         EntryKind::Scene
     } else {
@@ -93,9 +97,12 @@ fn check(name: &str, text: &str) -> Result<EntryKind, ToolError> {
         EntryKind::SortingLayers => {
             ron::from_str::<ron::Value>(text).map_err(|e| fail(&e))?;
         }
+        EntryKind::ModelImport => {
+            fanalor_assets::ModelImport::parse(text).map_err(|e| fail(&e))?;
+        }
         _ => {
             return Err(ToolError(format!(
-                "{name}: only RON asset files are written (scenes, clips, state machines, input maps, atlases, sorting layers)"
+                "{name}: only RON asset files are written (scenes, clips, state machines, input maps, atlases, sorting layers, model import settings)"
             )))
         }
     }

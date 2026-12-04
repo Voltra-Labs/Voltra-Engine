@@ -14,6 +14,12 @@ impl App {
         let Some(watcher) = self.watcher.as_mut() else {
             return;
         };
+        // A model's buffers may have any name: the watcher is told each
+        // one the models named, so its extension filter passes it on.
+        let named = self.world3d.take_model_dependencies();
+        if !named.is_empty() {
+            watcher.also_watch(named);
+        }
         let changed = watcher.drain();
         if changed.is_empty() {
             return;
@@ -46,8 +52,14 @@ impl App {
             if self.reload_animation_clip(&path) || self.reload_state_machine(&path) {
                 continue;
             }
+            // A thumbnail drawn from it — a model or a buffer one read —
+            // is drawn again, whether or not a scene holds the model.
+            self.world3d.model_previews.file_changed(&path);
             // A prefab's instances take the edit, but for what they override.
-            if self.reload_prefab(&path) {
+            // A model is a prefab and its parts too: its meshes, materials
+            // and images are swapped in below as well.
+            let model = fanalor_assets::watch::is_model(path.as_str());
+            if self.reload_prefab(&path) && !model {
                 continue;
             }
             // A material, or a shader one names: compiled again next draw.
@@ -112,6 +124,26 @@ impl App {
             // ignores it.
             if atlases.reload(&path) {
                 continue;
+            }
+            // A model, or a buffer one reads: its parts swap in under
+            // their handles.
+            if let Some(materials) = self.materials.as_mut() {
+                if let Some(images) = self.world3d.reload_model(
+                    &path,
+                    materials,
+                    textures,
+                    device,
+                    renderer.context().queue(),
+                ) {
+                    // Each embedded image's view was swapped like a
+                    // texture's: a thumbnail of it must follow.
+                    if let Some(egui) = self.egui.as_mut() {
+                        for handle in images {
+                            self.thumbnails.refresh(egui, device, textures, handle);
+                        }
+                    }
+                    continue;
+                }
             }
             if !textures.reload(device, renderer.context().queue(), &path) {
                 continue;

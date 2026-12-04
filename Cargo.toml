@@ -16,6 +16,7 @@ fanalor-bridge = { path = "crates/fanalor-bridge" }
 fanalor-audio = { path = "crates/fanalor-audio" }
 fanalor-core = { path = "crates/fanalor-core" }
 fanalor-ecs = { path = "crates/fanalor-ecs" }
+fanalor-gltf = { path = "crates/fanalor-gltf" }
 fanalor-jobs = { path = "crates/fanalor-jobs" }
 fanalor-nav = { path = "crates/fanalor-nav" }
 fanalor-net = { path = "crates/fanalor-net" }
@@ -48,6 +49,23 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std"]
 schemars = "1.2.3"
 serde_json = "1.0.154"
 base64 = "0.23.1"
+# glTF 2.0 documents, parsed from bytes the asset funnel read: no `import`
+# (it reads the file system, decodes images with its own `image` and an old
+# base64), and no `utils` (its accessor reader does unchecked arithmetic), so
+# URIs, buffers, images and accessors stay ours. Only `fanalor-gltf` names it.
+gltf = { version = "1.4.1", default-features = false, features = [
+    "names",
+    # A normal or occlusion texture's KHR_texture_transform: `gltf` has no
+    # typed accessor for those two, only the raw extension map.
+    "extensions",
+    "KHR_lights_punctual",
+    "KHR_materials_unlit",
+    "KHR_texture_transform",
+    "KHR_materials_emissive_strength",
+] }
+# MikkTSpace tangents for a glTF mesh that has none: safe Rust, no runtime
+# dependencies. Only `fanalor-gltf` names it.
+bevy_mikktspace = "1.0.0"
 # v7 rather than v4: the timestamp in the high bits means sorting by id sorts by
 # creation, so a scene file is deterministic *and* appends new entities at the end.
 uuid = { version = "1.24.0", features = ["v7", "serde"] }
@@ -61,9 +79,10 @@ wasm-bindgen = "0.2.126"
 wasm-bindgen-futures = "0.4.76"
 js-sys = "0.3.103"
 web-sys = "0.3.103"
-# PNG for textures and `hdr` (Radiance, no dependencies) for panorama skies:
-# the default feature set drags in jpeg, gif, tiff, webp and more.
-image = { version = "0.25.10", default-features = false, features = ["png", "hdr"] }
+# PNG and JPEG for textures (JPEG is what glTF models ship photographs
+# as), `hdr` (Radiance, no dependencies) for panorama skies: the default
+# feature set drags in gif, tiff, webp and more.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "hdr"] }
 # The output device and nothing else: the mixer is ours, the way Godot's and
 # Unreal's are theirs. Only `fanalor-audio` may name it.
 cpal = "0.18.2"

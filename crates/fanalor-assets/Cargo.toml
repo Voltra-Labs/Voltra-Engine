@@ -10,6 +10,8 @@ repository.workspace = true
 fanalor-audio.workspace = true
 fanalor-render.workspace = true
 fanalor-jobs.workspace = true
+# glTF files parsed into model data; read here, through the asset funnel.
+fanalor-gltf.workspace = true
 log.workspace = true
 fontdue.workspace = true
 rustybuzz.workspace = true

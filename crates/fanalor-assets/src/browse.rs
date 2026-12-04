@@ -19,8 +19,8 @@ use crate::error::AssetError;
 use crate::material::is_material;
 use crate::path::AssetPath;
 use crate::watch::{
-    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_panorama,
-    is_render_settings, is_scene, is_sorting_layers, is_texture,
+    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_model,
+    is_model_import, is_panorama, is_render_settings, is_scene, is_sorting_layers, is_texture,
 };
 
 /// What one row of a listing is.
@@ -74,6 +74,13 @@ pub enum EntryKind {
     /// A file [`is_scene`](crate::watch::is_scene) accepts: a scene, which is
     /// also what a prefab is, so every one of them can be dropped in.
     Scene,
+    /// A file [`is_model`](crate::watch::is_model) accepts: a glTF model,
+    /// instanced into the scene as a prefab of the file.
+    Model,
+    /// A file [`is_model_import`](crate::watch::is_model_import) accepts: a
+    /// model's import settings, edited on an instance's root. Listed, not
+    /// placed.
+    ModelImport,
     /// A file this engine has no loader for.
     Other,
 }
@@ -188,6 +195,11 @@ pub fn list(root: &Path, dir: Option<&AssetPath>) -> Result<Vec<Entry>, AssetErr
             EntryKind::Animation
         } else if is_animator(&name) {
             EntryKind::Animator
+        } else if is_model(&name) {
+            EntryKind::Model
+        } else if is_model_import(&name) {
+            // Before scenes: it is a `.ron` too.
+            EntryKind::ModelImport
         } else if is_material(&name) {
             // Before scenes: `is_scene` takes any other `.ron`.
             EntryKind::Material

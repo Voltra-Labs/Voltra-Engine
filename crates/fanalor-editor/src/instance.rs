@@ -9,6 +9,10 @@ use fanalor_scene::{hierarchy, prefab, PrefabInstance, PrefabPart, SceneId};
 use crate::editor::Editor;
 use crate::undo::SceneView;
 
+mod reimport;
+
+pub(crate) use reimport::reimport;
+
 /// Refreshes the overrides of every selected entity that is part of an
 /// instance — the selection is all the inspector and the gizmo can edit.
 /// Called once a frame, before the history takes the frame's after side.

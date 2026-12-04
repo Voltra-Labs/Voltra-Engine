@@ -24,7 +24,12 @@ impl Prefabs {
     /// prefab, for the reason every other store gives: an editor mid-save
     /// leaves it truncated. A file read as a level
     /// ([`load_scene`](Self::load_scene)) is read again as one too.
+    ///
+    /// A model's import settings (`crate.glb.import.ron`) read the model
+    /// again: they are part of what its prefab file is made from.
     pub fn reload(&mut self, path: &AssetPath) -> Vec<AssetPath> {
+        let model = fanalor_assets::ModelImport::model_of(path);
+        let path = model.as_ref().unwrap_or(path);
         let scene = self.reload_scene(path);
         let mut changed = self.reload_prefab(path);
         if scene && changed.is_empty() {

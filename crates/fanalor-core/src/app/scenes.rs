@@ -127,6 +127,8 @@ impl App {
         // A scene saved with an older copy of a prefab arrives in step.
         if changed {
             self.sync_all_instances();
+            // Models no instance names any more are let go.
+            self.world3d.forget_unused_models(&self.world);
         }
         // What the new scenes brought is drawn and heard this very frame.
         self.resolve_spawned();

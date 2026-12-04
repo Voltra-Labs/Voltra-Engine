@@ -16,9 +16,12 @@ use std::path::Path;
 
 use fanalor_render::wgpu;
 
+pub mod gltf;
+mod image_bytes;
 mod rotation;
 mod scratch;
 
+pub use image_bytes::{jpeg_bytes, png_bytes};
 pub use rotation::rotation_apart;
 pub use scratch::{scratch_root, Scratch, KEEP_SCRATCH_VAR};
 
