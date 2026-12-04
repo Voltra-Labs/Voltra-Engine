@@ -194,17 +194,7 @@ fn preview(editor: &mut Editor, ui: &mut Ui) {
 /// not show — the 2D view neither draws nor picks 3D ones, the 3D view 2D
 /// ones — so a scene that looks empty is not taken for one.
 fn not_shown(ui: &mut Ui, frame: &UiFrame<'_>, three: bool) {
-    // One with both transforms (a file that broke the rule) is drawn by its
-    // 2D one, so it is counted as 2D.
-    let world = &*frame.world;
-    let count = if three {
-        world.query::<fanalor_scene::Transform2D>().count()
-    } else {
-        world
-            .query::<fanalor_scene::Transform3D>()
-            .filter(|(entity, _)| world.get::<fanalor_scene::Transform2D>(*entity).is_none())
-            .count()
-    };
+    let count = hidden(frame.world, three);
     if count == 0 {
         return;
     }
@@ -225,7 +215,54 @@ fn not_shown(ui: &mut Ui, frame: &UiFrame<'_>, three: bool) {
         .on_hover_text(hint);
 }
 
+/// How many entities of the other dimension the view — 3D when `three` —
+/// leaves out. One with both transforms (a file that broke the rule) is
+/// drawn by its 2D one, so it is counted as 2D. A 2D camera is not counted
+/// from the 3D view: it frames the 2D world rather than being drawn in it,
+/// and every scene made in 2D has one.
+fn hidden(world: &fanalor_ecs::World, three: bool) -> usize {
+    if three {
+        world
+            .query::<fanalor_scene::Transform2D>()
+            .filter(|(entity, _)| world.get::<fanalor_scene::Camera2D>(*entity).is_none())
+            .count()
+    } else {
+        world
+            .query::<fanalor_scene::Transform3D>()
+            .filter(|(entity, _)| world.get::<fanalor_scene::Transform2D>(*entity).is_none())
+            .count()
+    }
+}
+
 /// One square transport button.
 fn transport(glyph: &str) -> egui::Button<'_> {
     egui::Button::new(glyph).min_size(egui::Vec2::splat(BUTTON))
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_ecs::World;
+    use fanalor_render::glam::{Vec2, Vec3};
+    use fanalor_scene::{Camera2D, Transform2D, Transform3D};
+
+    use super::hidden;
+
+    #[test]
+    fn the_3d_view_counts_the_2d_entities_it_leaves_out_but_not_a_2d_camera() {
+        let mut world = World::new();
+        let camera = world.spawn();
+        world.insert(camera, Transform2D::from_translation(Vec2::ZERO));
+        world.insert(camera, Camera2D::new(8.0));
+        assert_eq!(hidden(&world, true), 0, "a camera is not left out");
+        let sprite = world.spawn();
+        world.insert(sprite, Transform2D::from_translation(Vec2::ONE));
+        assert_eq!(hidden(&world, true), 1);
+        let both = world.spawn();
+        world.insert(both, Transform2D::from_translation(Vec2::ONE));
+        world.insert(both, Transform3D::from_translation(Vec3::ONE));
+        let cube = world.spawn();
+        world.insert(cube, Transform3D::from_translation(Vec3::ONE));
+        assert_eq!(hidden(&world, false), 1, "both transforms count as 2D");
+        assert_eq!(hidden(&world, true), 2);
+    }
 }

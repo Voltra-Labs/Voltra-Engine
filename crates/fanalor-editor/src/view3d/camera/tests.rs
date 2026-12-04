@@ -257,3 +257,27 @@ fn angles_wrap_into_one_turn() {
 fn view_of(camera: &ViewportCamera3D, aspect: f32) -> View3D {
     camera.projection().view(camera.placement(), aspect)
 }
+
+#[test]
+fn the_field_of_view_stays_within_1_and_179_degrees() {
+    for (set, used) in [
+        (0.0, MIN_FOV_Y_DEGREES),
+        (180.0, MAX_FOV_Y_DEGREES),
+        (f32::NAN, 60.0),
+    ] {
+        let mut camera = placed();
+        camera.fov_y_degrees = set;
+        let half = camera.half_height_at_pivot() / camera.distance();
+        let want = if set.is_nan() {
+            (Projection3D::DEFAULT_FOV_Y_DEGREES.to_radians() * 0.5).tan()
+        } else {
+            (used.to_radians() * 0.5).tan()
+        };
+        assert!((half - want).abs() < 1.0e-4, "{set}: {half} vs {want}");
+        assert!(view_of(&camera, 1.5).view_projection().is_finite(), "{set}");
+        // A gesture that clamps (a dolly does) mends the field itself.
+        camera.dolly(0.0);
+        assert!(camera.fov_y_degrees.is_finite());
+        assert!((MIN_FOV_Y_DEGREES..=MAX_FOV_Y_DEGREES).contains(&camera.fov_y_degrees));
+    }
+}

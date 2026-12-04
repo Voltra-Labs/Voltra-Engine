@@ -25,6 +25,13 @@ use fanalor_scene::Projection3D;
 
 pub use super::axis_view::AxisView;
 
+/// The narrowest vertical field of view, degrees: past it the view is a
+/// telescope whose framing distance runs away.
+pub const MIN_FOV_Y_DEGREES: f32 = 1.0;
+/// The widest, degrees: at 180° the tangent the projection divides by is
+/// infinite.
+pub const MAX_FOV_Y_DEGREES: f32 = 179.0;
+
 /// The nearest the eye comes to the pivot, metres.
 pub const MIN_DISTANCE: f32 = 0.05;
 /// The furthest the eye goes from the pivot, metres.
@@ -134,7 +141,7 @@ impl ViewportCamera3D {
 
     /// Half the height the view shows at the pivot, metres.
     pub fn half_height_at_pivot(&self) -> f32 {
-        self.distance * (self.fov_y_degrees.to_radians() * 0.5).tan()
+        self.distance * (self.fov_y().to_radians() * 0.5).tan()
     }
 
     /// Where it is drawn from: the eye, turned — or, orthographic, half
@@ -160,7 +167,7 @@ impl ViewportCamera3D {
             }
         } else {
             Projection3D::Perspective {
-                fov_y_degrees: self.fov_y_degrees,
+                fov_y_degrees: self.fov_y(),
                 near: NEAR,
                 far: None,
             }
@@ -255,7 +262,7 @@ impl ViewportCamera3D {
         } else {
             1.0
         };
-        let tan_half_y = (self.fov_y_degrees.to_radians() * 0.5).tan();
+        let tan_half_y = (self.fov_y().to_radians() * 0.5).tan();
         // The narrower of the two half angles is the one the sphere must
         // fit inside.
         let tan_half = tan_half_y * aspect.min(1.0);
@@ -299,11 +306,25 @@ impl ViewportCamera3D {
     }
 
     /// Puts every number back inside its range.
+    /// The vertical field of view in use, degrees: the field, kept within
+    /// [`MIN_FOV_Y_DEGREES`]..[`MAX_FOV_Y_DEGREES`] even when it was set
+    /// directly.
+    fn fov_y(&self) -> f32 {
+        if self.fov_y_degrees.is_finite() {
+            self.fov_y_degrees
+                .clamp(MIN_FOV_Y_DEGREES, MAX_FOV_Y_DEGREES)
+        } else {
+            Projection3D::DEFAULT_FOV_Y_DEGREES
+        }
+    }
+
     fn clamp(&mut self) {
         let finite_or = |v: f32, fallback: f32| if v.is_finite() { v } else { fallback };
         self.distance = finite_or(self.distance, 10.0).clamp(MIN_DISTANCE, MAX_DISTANCE);
         self.fly_speed = finite_or(self.fly_speed, 5.0).clamp(MIN_FLY_SPEED, MAX_FLY_SPEED);
         self.pitch = finite_or(self.pitch, 0.0).clamp(-FRAC_PI_2, FRAC_PI_2);
+        self.fov_y_degrees = finite_or(self.fov_y_degrees, Projection3D::DEFAULT_FOV_Y_DEGREES)
+            .clamp(MIN_FOV_Y_DEGREES, MAX_FOV_Y_DEGREES);
         self.yaw = wrap_angle(finite_or(self.yaw, 0.0));
         let pivot = if self.pivot.is_finite() {
             self.pivot

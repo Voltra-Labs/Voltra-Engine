@@ -64,7 +64,7 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
             let aspect = width.max(1) as f32 / height.max(1) as f32;
             let (center, radius) =
                 crate::view3d::bounds::framed(frame.world, editor.selection.iter())
-                    .unwrap_or((fanalor_render::glam::Vec3::ZERO, 5.0));
+                    .unwrap_or(crate::view3d::bounds::NOTHING_TO_FRAME);
             editor.view3d.camera.frame(center, radius, aspect);
             ui.close();
         }

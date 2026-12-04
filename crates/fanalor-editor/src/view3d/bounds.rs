@@ -13,6 +13,10 @@ use fanalor_render::glam::Vec3;
 use fanalor_render::render3d::Aabb3;
 use fanalor_scene::{hierarchy, MeshInstance3D, Transform3D};
 
+/// What F frames in a world with no 3D entity: the origin, 5 m round —
+/// where a first entity will be made.
+pub const NOTHING_TO_FRAME: (Vec3, f32) = (Vec3::ZERO, 5.0);
+
 /// The sphere round `selected`'s 3D entities and their descendants —
 /// every 3D entity of `world` when `selected` holds none — as a centre and
 /// a radius; `None` when there is no 3D entity to frame.

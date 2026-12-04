@@ -104,14 +104,18 @@ impl NavInput {
             );
             out.fast = modifiers.shift;
         } else {
-            out.frame = input.key_pressed(Key::F);
-            out.toggle_projection = input.key_pressed(Key::Num5);
+            // Bare keys only, so Ctrl+F, Shift+1 and the like stay free for
+            // what else binds them; Ctrl (Cmd) picks the opposite axis view.
+            let bare = !(modifiers.alt || modifiers.shift);
+            let plain = bare && !(modifiers.ctrl || modifiers.command);
+            out.frame = plain && input.key_pressed(Key::F);
+            out.toggle_projection = plain && input.key_pressed(Key::Num5);
             for (key, view) in [
                 (Key::Num1, AxisView::Front),
                 (Key::Num3, AxisView::Right),
                 (Key::Num7, AxisView::Top),
             ] {
-                if input.key_pressed(key) {
+                if bare && input.key_pressed(key) {
                     out.axis_view = Some(if modifiers.ctrl || modifiers.command {
                         view.opposite()
                     } else {
@@ -157,7 +161,7 @@ impl ViewportCamera3D {
         }
         self.fly(input.fly, input.dt, input.fast);
         if input.frame {
-            let (center, radius) = frame.unwrap_or((Vec3::ZERO, 5.0));
+            let (center, radius) = frame.unwrap_or(super::bounds::NOTHING_TO_FRAME);
             self.frame(center, radius, size.x / size.y.max(1.0));
         }
         if let Some(view) = input.axis_view {
@@ -194,15 +198,27 @@ mod tests {
         }
     }
 
-    /// Runs two frames, the second's raw input holding `events` with the
-    /// pointer over the view and the right button held — WASD's chord —
-    /// a text field focused when `typing`, and reads the navigation as the
-    /// viewport would. Also answers whether egui itself reported W down.
-    fn frame(events: Vec<egui::Event>, typing: bool) -> (NavInput, bool) {
+    /// Where the test's view sits on its 800 × 600 screen, below a text
+    /// field.
+    const VIEW: egui::Rect = egui::Rect {
+        min: egui::pos2(100.0, 100.0),
+        max: egui::pos2(700.0, 500.0),
+    };
+
+    /// Runs two frames with the pointer at `pointer` and the right button
+    /// held — WASD's chord — the second's raw input also holding `events`,
+    /// a text field focused when `typing`, and reads the navigation through
+    /// [`NavInput::read`] off the view's own response, as the viewport
+    /// does. Also answers whether egui itself reported W down.
+    fn frame(
+        events: Vec<egui::Event>,
+        typing: bool,
+        pointer: egui::Pos2,
+        modifiers: egui::Modifiers,
+    ) -> (NavInput, bool) {
         let ctx = egui::Context::default();
         let mut text = String::new();
         let mut seen = (NavInput::default(), false);
-        let pointer = egui::pos2(400.0, 300.0);
         let mut held = vec![
             egui::Event::PointerMoved(pointer),
             egui::Event::PointerButton {
@@ -213,9 +229,10 @@ mod tests {
             },
         ];
         held.extend(events);
-        for events in [Vec::new(), held] {
+        for events in [vec![egui::Event::PointerMoved(pointer)], held] {
             let raw = egui::RawInput {
                 events,
+                modifiers,
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
                     egui::vec2(800.0, 600.0),
@@ -227,22 +244,23 @@ mod tests {
                 if typing {
                     field.request_focus();
                 }
-                let keys = !ui.ctx().egui_wants_keyboard_input();
-                let drags = Drags {
-                    hovered: true,
-                    ..Drags::default()
-                };
-                seen = ui.input(|i| (NavInput::from_input(i, drags, keys), i.key_down(Key::W)));
+                let view = ui.interact(
+                    VIEW,
+                    egui::Id::new("test view"),
+                    egui::Sense::click_and_drag(),
+                );
+                seen = (NavInput::read(ui, &view), ui.input(|i| i.key_down(Key::W)));
             });
         }
         seen
     }
 
     #[test]
-    fn keys_are_ignored_while_a_text_field_has_focus() {
-        let (typing, w_down) = frame(vec![key(Key::W, true)], true);
+    fn keys_are_the_view_s_only_while_hovered_and_nothing_is_typed_into() {
+        let over = VIEW.center();
+        let (typing, w_down) = frame(vec![key(Key::W, true)], true, over, egui::Modifiers::NONE);
         assert!(w_down, "egui reports W down whatever has focus");
-        assert!(typing.flying, "the right button is held");
+        assert!(typing.flying, "the right button is held over the view");
         assert_eq!(typing.fly, Vec3::ZERO);
         let mut camera = ViewportCamera3D::default();
         let before = camera;
@@ -253,8 +271,66 @@ mod tests {
         );
         assert_eq!(camera.eye(), before.eye(), "0 m flown");
 
-        let (free, _) = frame(vec![key(Key::W, true)], false);
+        let (free, _) = frame(vec![key(Key::W, true)], false, over, egui::Modifiers::NONE);
         assert_eq!(free.fly, Vec3::Z, "W flies when nothing is typed into");
+
+        let (elsewhere, w_down) = frame(
+            vec![key(Key::W, true), key(Key::F, true)],
+            false,
+            egui::pos2(780.0, 580.0),
+            egui::Modifiers::NONE,
+        );
+        assert!(w_down);
+        assert!(
+            !elsewhere.flying,
+            "the right button is held, not over the view"
+        );
+        assert_eq!(elsewhere.fly, Vec3::ZERO);
+        assert!(!elsewhere.frame, "F is the view's only while it is hovered");
+    }
+
+    #[test]
+    fn f_and_the_digits_are_bare_keys_ctrl_turning_the_view_round() {
+        let over = VIEW.center();
+        let with = |k: Key, modifiers: egui::Modifiers| egui::Event::Key {
+            key: k,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        // Released first, so the digits are read with the view not flying.
+        let release = egui::Event::PointerButton {
+            pos: over,
+            button: PointerButton::Secondary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let read = |modifiers: egui::Modifiers, k: Key| {
+            frame(
+                vec![release.clone(), with(k, modifiers)],
+                false,
+                over,
+                modifiers,
+            )
+            .0
+        };
+        assert!(read(egui::Modifiers::NONE, Key::F).frame);
+        assert!(
+            !read(egui::Modifiers::CTRL, Key::F).frame,
+            "Ctrl+F is not F"
+        );
+        assert!(!read(egui::Modifiers::SHIFT, Key::F).frame);
+        assert_eq!(
+            read(egui::Modifiers::NONE, Key::Num7).axis_view,
+            Some(AxisView::Top)
+        );
+        assert_eq!(
+            read(egui::Modifiers::CTRL, Key::Num7).axis_view,
+            Some(AxisView::Bottom)
+        );
+        assert_eq!(read(egui::Modifiers::ALT, Key::Num7).axis_view, None);
+        assert!(!read(egui::Modifiers::SHIFT, Key::Num5).toggle_projection);
     }
 
     #[test]

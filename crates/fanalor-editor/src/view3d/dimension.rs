@@ -11,7 +11,8 @@
 //!
 //! The project's file is read once, the first time a scene opens; the
 //! user's is read then and written on every change. A file that will not
-//! read is said once and treated as empty — the views are a convenience,
+//! read is said once and treated as empty (the user's moved aside to
+//! `.bak` first, so the next write does not destroy it) — the views are a convenience,
 //! never a reason to refuse to open a scene.
 
 use std::path::{Path, PathBuf};
@@ -20,8 +21,10 @@ use fanalor_assets::AssetPath;
 use fanalor_ecs::World;
 use serde::{Deserialize, Serialize};
 
-pub use super::user_state::{project_of, EDITOR_SETTINGS, USER_STATE};
-use super::user_state::{read_or_default, write_user_state, EditorSettings, UserState};
+use super::user_state::{
+    project_of, read_or_default, read_user_state, write_user_state, EditorSettings, UserState,
+    EDITOR_SETTINGS,
+};
 
 /// A view of the scene: its 2D world, or its 3D one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -128,7 +131,7 @@ impl ViewMemory {
             return;
         }
         self.settings = read_or_default(&project.join(EDITOR_SETTINGS));
-        self.user = read_or_default(&project.join(USER_STATE));
+        self.user = read_user_state(&project, assets);
         self.project = Some(project);
     }
 }
@@ -138,6 +141,7 @@ mod tests {
     use fanalor_render::glam::Vec3;
     use fanalor_scene::Transform3D;
 
+    use super::super::user_state::USER_STATE;
     use super::*;
 
     #[test]
@@ -157,6 +161,8 @@ mod tests {
         std::fs::write(dir.join(EDITOR_SETTINGS), "(version: 1, default_view: D3)")
             .expect("editor.ron");
         let scene = AssetPath::new("scenes/a.ron").expect("a path");
+        std::fs::create_dir_all(assets.join("scenes")).expect("scenes");
+        std::fs::write(assets.join("scenes/a.ron"), "(version: 2, entities: [])").expect("a");
         let empty = World::new();
 
         let mut memory = ViewMemory::default();
@@ -191,12 +197,42 @@ mod tests {
         std::fs::create_dir_all(dir.join(".fanalor")).expect("dir");
         std::fs::write(dir.join(EDITOR_SETTINGS), "(default_view: Sideways)").expect("bad");
         std::fs::write(dir.join(USER_STATE), "not ron at all").expect("bad");
+        let scene = AssetPath::new("scenes/a.ron").expect("a path");
         let mut memory = ViewMemory::default();
-        memory.opened(
-            Some(&AssetPath::new("scenes/a.ron").expect("a path")),
-            &World::new(),
-            &assets,
-        );
+        memory.opened(Some(&scene), &World::new(), &assets);
         assert_eq!(memory.dimension(), Dimension::D2);
+        // Moved aside, not overwritten by the next write.
+        memory.set(Dimension::D3, Some(&scene), &assets);
+        let aside = dir.join(".fanalor/editor-state.ron.bak");
+        assert_eq!(
+            std::fs::read_to_string(aside).expect("moved aside"),
+            "not ron at all"
+        );
+        assert!(std::fs::read_to_string(dir.join(USER_STATE))
+            .expect("written afresh")
+            .contains("scenes/a.ron"));
+        assert!(!dir.join(".fanalor/editor-state.ron.tmp").exists());
+    }
+
+    #[test]
+    fn a_scene_whose_file_is_gone_is_forgotten() {
+        let dir = fanalor_testkit::Scratch::new("fanalor-view-memory-prune");
+        let assets = dir.join("assets");
+        std::fs::create_dir_all(assets.join("scenes")).expect("scenes");
+        std::fs::write(assets.join("scenes/kept.ron"), "(version: 2, entities: [])").expect("kept");
+        std::fs::create_dir_all(dir.join(".fanalor")).expect("dir");
+        std::fs::write(
+            dir.join(USER_STATE),
+            r#"(version: 1, views: {"scenes/kept.ron": D3, "scenes/gone.ron": D3})"#,
+        )
+        .expect("state");
+        let kept = AssetPath::new("scenes/kept.ron").expect("a path");
+        let mut memory = ViewMemory::default();
+        memory.opened(Some(&kept), &World::new(), &assets);
+        assert_eq!(memory.dimension(), Dimension::D3);
+        memory.set(Dimension::D2, Some(&kept), &assets);
+        let text = std::fs::read_to_string(dir.join(USER_STATE)).expect("written");
+        assert!(text.contains("scenes/kept.ron"), "{text}");
+        assert!(!text.contains("gone"), "{text}");
     }
 }

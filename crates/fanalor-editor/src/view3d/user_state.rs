@@ -71,7 +71,47 @@ pub(super) fn read_or_default<T: Default + for<'de> Deserialize<'de>>(path: &Pat
     }
 }
 
-/// Writes `state` to the user state file under `project`.
+/// The user's state under `project`, its scenes under `assets`: a file
+/// that will not read is moved aside to `editor-state.ron.bak` — said, and
+/// never overwritten by the next write — and a scene whose file is gone
+/// is forgotten, so the file does not grow with every scene ever opened.
+pub(super) fn read_user_state(project: &Path, assets: &Path) -> UserState {
+    let path = project.join(USER_STATE);
+    let mut state = match std::fs::read_to_string(&path) {
+        Ok(text) => match ron::from_str::<UserState>(&text) {
+            Ok(state) => state,
+            Err(e) => {
+                let aside = path.with_extension("ron.bak");
+                match std::fs::rename(&path, &aside) {
+                    Ok(()) => log::warn!(
+                        "{} does not read ({e}); moved aside to {}, the views start afresh",
+                        path.display(),
+                        aside.display()
+                    ),
+                    Err(moving) => log::warn!(
+                        "{} does not read ({e}) and cannot be moved aside ({moving});                          the views start afresh",
+                        path.display()
+                    ),
+                }
+                UserState::default()
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => UserState::default(),
+        Err(e) => {
+            log::warn!(
+                "cannot read {} ({e}); the views start afresh",
+                path.display()
+            );
+            UserState::default()
+        }
+    };
+    state.views.retain(|scene, _| assets.join(scene).is_file());
+    state
+}
+
+/// Writes `state` to the user state file under `project`: to a temporary
+/// file first, renamed over the old one, so a crash mid-write leaves the
+/// old state rather than half of the new.
 pub(super) fn write_user_state(project: &Path, state: &UserState) -> Result<(), String> {
     let path = project.join(USER_STATE);
     if let Some(dir) = path.parent() {
@@ -79,5 +119,7 @@ pub(super) fn write_user_state(project: &Path, state: &UserState) -> Result<(), 
     }
     let text = ron::ser::to_string_pretty(state, ron::ser::PrettyConfig::default())
         .map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    let temporary = path.with_extension("ron.tmp");
+    std::fs::write(&temporary, text).map_err(|e| format!("{}: {e}", temporary.display()))?;
+    std::fs::rename(&temporary, &path).map_err(|e| format!("{}: {e}", path.display()))
 }
