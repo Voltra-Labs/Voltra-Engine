@@ -27,8 +27,8 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    prefab, AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, RigidBody2D, SceneId,
-    Sprite2D, Tilemap, Transform2D,
+    prefab, AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, Placement, RigidBody2D,
+    SceneId, Sprite2D, Tilemap, Transform2D,
 };
 
 use crate::editor::Editor;
@@ -92,7 +92,8 @@ pub(crate) fn record_all(
     editor.history.commit_including(view, ids);
 }
 
-/// Spawns a copy of the prefab at `path` with its roots around `at`, and
+/// Spawns a copy of the prefab at `path` with its roots around `at` — a
+/// 2D or a 3D transform, from the 2D view's drop or the 3D view's — and
 /// answers what it made and its first root to select.
 ///
 /// Through the store the game's ticks spawn from, so a prefab edited on disk
@@ -103,16 +104,11 @@ pub(crate) fn record_all(
 pub(crate) fn prefab(
     frame: &mut UiFrame<'_>,
     registry: &ComponentRegistry,
-    at: Vec2,
+    at: impl Into<Placement>,
     path: &AssetPath,
 ) -> (Vec<Entity>, Option<Entity>) {
     let handle = frame.prefabs.load(path);
-    let spawned = prefab::spawn(
-        frame.world,
-        registry,
-        frame.prefabs.get(handle),
-        Transform2D::from_translation(at),
-    );
+    let spawned = prefab::spawn(frame.world, registry, frame.prefabs.get(handle), at);
     match spawned {
         Ok(instance) => {
             frame.resolve_assets_of(&instance.entities);

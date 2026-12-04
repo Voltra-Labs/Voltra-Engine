@@ -6,9 +6,11 @@
 
 use fanalor_core::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Ui};
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::{Mat4, Vec2, Vec3};
+use fanalor_render::glam::{Vec2, Vec3};
+use fanalor_render::render3d::View3D;
 use fanalor_scene::{
-    hierarchy, AudioSource, Camera3D, DirectionalLight3D, PointLight3D, SpotLight3D, Transform3D,
+    hierarchy, AudioSource, Camera3D, DirectionalLight3D, PointLight3D, SceneId, SpotLight3D,
+    Transform3D,
 };
 
 /// An icon's radius, points: what a click within lands on.
@@ -52,11 +54,12 @@ pub struct Icon {
     pub kind: IconKind,
 }
 
-/// Where `point` falls in `rect` through `view_projection`, and its depth
-/// in front of the eye (clip `w`, or `z` distance for an orthographic
-/// view); `None` behind the eye or not a number.
-pub fn project(view_projection: Mat4, rect: Rect, point: Vec3) -> Option<(Pos2, f32)> {
-    let clip = view_projection * point.extend(1.0);
+/// Where `point` falls in `rect` through `view`, and its depth in front
+/// of the eye along the view's forward ([`View3D::depth`]) — the same
+/// measure for either projection; `None` behind the eye, outside the near
+/// and far planes, or not a number.
+pub fn project(view: &View3D, rect: Rect, point: Vec3) -> Option<(Pos2, f32)> {
+    let clip = view.view_projection() * point.extend(1.0);
     if !clip.is_finite() || clip.w <= 1.0e-6 {
         return None;
     }
@@ -66,21 +69,20 @@ pub fn project(view_projection: Mat4, rect: Rect, point: Vec3) -> Option<(Pos2, 
     }
     let x = rect.left() + (ndc.x + 1.0) * 0.5 * rect.width();
     let y = rect.top() + (1.0 - ndc.y) * 0.5 * rect.height();
-    // Orthographic keeps w at 1: depth then is reversed Z's, nearer larger.
-    let depth = if (clip.w - 1.0).abs() < 1.0e-6 {
-        1.0 - ndc.z
-    } else {
-        clip.w
-    };
-    Some((Pos2::new(x, y), depth))
+    Some((Pos2::new(x, y), view.depth(point)))
 }
 
-/// Every 3D light, camera and sound source of `world` in front of the eye,
-/// placed in `rect` through `view_projection`, furthest first — the order
-/// they are drawn in.
-pub fn icons(world: &World, view_projection: Mat4, rect: Rect) -> Vec<Icon> {
+/// Every 3D light, camera and sound source of the scene in `world` in
+/// front of the eye, placed in `rect` through `view`, furthest first — the
+/// order they are drawn in. An entity with no [`SceneId`] is not the
+/// scene's (an editor helper, a runtime spawn) and gets none, as the
+/// marquee takes none.
+pub fn icons(world: &World, view: &View3D, rect: Rect) -> Vec<Icon> {
     let mut out = Vec::new();
     for (entity, _) in world.query::<Transform3D>() {
+        if world.get::<SceneId>(entity).is_none() {
+            continue;
+        }
         let kind = if world.get::<DirectionalLight3D>(entity).is_some() {
             IconKind::Sun
         } else if world.get::<PointLight3D>(entity).is_some()
@@ -95,7 +97,7 @@ pub fn icons(world: &World, view_projection: Mat4, rect: Rect) -> Vec<Icon> {
             continue;
         };
         let origin = hierarchy::world_matrix_3d(world, entity).translation;
-        let Some((at, depth)) = project(view_projection, rect, Vec3::from(origin)) else {
+        let Some((at, depth)) = project(view, rect, Vec3::from(origin)) else {
             continue;
         };
         if rect.expand(RADIUS).contains(at) {
@@ -168,9 +170,9 @@ mod tests {
     }
 
     /// From 10 m back on +Z, looking at the origin, 90° high.
-    fn view_projection() -> Mat4 {
+    fn view() -> View3D {
         let eye = Affine3A::from_translation(Vec3::new(0.0, 0.0, 10.0));
-        View3D::perspective(eye, std::f32::consts::FRAC_PI_2, 1.0, 0.1, None).view_projection()
+        View3D::perspective(eye, std::f32::consts::FRAC_PI_2, 1.0, 0.1, None)
     }
 
     fn spawn(world: &mut World, at: Vec3) -> Entity {
@@ -192,7 +194,10 @@ mod tests {
         let behind = spawn(&mut world, Vec3::new(0.0, 0.0, 20.0));
         world.insert(behind, SpotLight3D::default());
         spawn(&mut world, Vec3::ONE); // an empty: no icon
-        let icons = icons(&world, view_projection(), rect());
+        let helper = world.spawn(); // not the scene's: no icon
+        world.insert(helper, Transform3D::default());
+        world.insert(helper, PointLight3D::default());
+        let icons = icons(&world, &view(), rect());
         assert_eq!(icons.len(), 3, "the light behind the eye is not drawn");
         // Furthest first: the camera 20 m out, then the two at 10 m.
         assert_eq!(icons[0].entity, camera);
@@ -201,6 +206,34 @@ mod tests {
         // of the width right.
         assert!((at(sun) - Pos2::new(300.0, 250.0)).length() < 1.0e-3);
         assert!((at(lamp) - Pos2::new(400.0, 250.0)).length() < 1.0e-3);
+        assert!(!icons.iter().any(|i| i.entity == helper));
+    }
+
+    #[test]
+    fn an_orthographic_view_orders_icons_by_their_distance_too() {
+        let mut world = World::new();
+        let eye = Affine3A::from_translation(Vec3::new(0.0, 0.0, 10.0));
+        let view = View3D::orthographic(eye, 10.0, 1.0, 0.1, 100.0);
+        let near = spawn(&mut world, Vec3::new(5.0, 0.0, 0.0));
+        world.insert(near, PointLight3D::default());
+        let far = spawn(&mut world, Vec3::new(5.0, 0.0, -40.0));
+        world.insert(far, Camera3D::default());
+        let beyond = spawn(&mut world, Vec3::new(0.0, 0.0, -95.0));
+        world.insert(beyond, Camera3D::default());
+        let icons = icons(&world, &view, rect());
+        assert_eq!(icons.len(), 2, "past the far plane: none");
+        assert_eq!((icons[0].entity, icons[1].entity), (far, near));
+        assert!((icons[0].depth - 50.0).abs() < 1.0e-4);
+        assert!((icons[1].depth - 10.0).abs() < 1.0e-4);
+        // Both at x = 5 m: a quarter of the width right, whatever the depth.
+        for icon in &icons {
+            assert!((icon.at - Pos2::new(400.0, 250.0)).length() < 1.0e-3);
+        }
+        assert_eq!(
+            icon_at(&icons, Pos2::new(400.0, 250.0)),
+            Some(near),
+            "on top"
+        );
     }
 
     #[test]

@@ -16,7 +16,7 @@ use fanalor_render::glam::{Mat4, Vec2, Vec3, Vec4};
 use fanalor_render::render3d::{Frustum, View3D};
 use fanalor_scene::{hierarchy, MeshInstance3D, SceneId, Transform3D};
 
-use super::bounds::local_box;
+use super::bounds::{local_box, MeshBounds};
 
 /// The box's blue-white, as the 2D marquee's.
 const COLOR: Color32 = Color32::from_rgba_premultiplied(140, 186, 230, 230);
@@ -44,8 +44,15 @@ pub struct Taken3D {
 impl Marquee3D {
     /// Starts a box on a left drag over `scene` without Alt, follows it,
     /// and on the release answers what it took in of `world` through
-    /// `view` (the view's camera at its aspect).
-    pub fn update(&mut self, scene: &Response, world: &World, view: &View3D) -> Option<Taken3D> {
+    /// `view` (the view's camera at its aspect), each mesh's box read
+    /// through `bounds`.
+    pub fn update(
+        &mut self,
+        scene: &Response,
+        world: &World,
+        view: &View3D,
+        bounds: MeshBounds<'_>,
+    ) -> Option<Taken3D> {
         let modifiers = scene.ctx.input(|i| i.modifiers);
         if self.from.is_none() {
             if modifiers.alt || !scene.drag_started_by(PointerButton::Primary) {
@@ -66,7 +73,12 @@ impl Marquee3D {
         }
         let from = self.from.take()?;
         Some(Taken3D {
-            entities: within(world, view, scene.rect, Rect::from_two_pos(from, self.to)),
+            entities: within(
+                world,
+                (view, scene.rect),
+                Rect::from_two_pos(from, self.to),
+                bounds,
+            ),
             extend: extend(modifiers),
         })
     }
@@ -120,10 +132,16 @@ pub fn sub_frustum(view_projection: Mat4, ndc_min: Vec2, ndc_max: Vec2) -> Optio
 }
 
 /// The 3D entities of `world` the screen box `area` takes in, seen through
-/// `view` drawn into `rect`: those whose mesh's box — its eight corners,
-/// placed in the world — lies wholly inside the box's sub-frustum, or
-/// with no mesh whose origin does; furthest first.
-pub fn within(world: &World, view: &View3D, rect: Rect, area: Rect) -> Vec<Entity> {
+/// `view` drawn into `rect`: those whose mesh's box (read through
+/// `bounds`) — its eight corners, placed in the world — lies wholly inside
+/// the box's sub-frustum, or with no mesh whose origin does; furthest
+/// first.
+pub fn within(
+    world: &World,
+    (view, rect): (&View3D, Rect),
+    area: Rect,
+    bounds: MeshBounds<'_>,
+) -> Vec<Entity> {
     let ndc = |p: Pos2| {
         Vec2::new(
             2.0 * (p.x - rect.left()) / rect.width().max(1.0) - 1.0,
@@ -139,7 +157,7 @@ pub fn within(world: &World, view: &View3D, rect: Rect, area: Rect) -> Vec<Entit
             continue;
         }
         let matrix = hierarchy::world_matrix_3d(world, entity);
-        let local = local_box(world.get::<MeshInstance3D>(entity));
+        let local = local_box(world.get::<MeshInstance3D>(entity), bounds);
         let corners = (0..8).map(|i| {
             let pick = |bit: usize, axis: usize| {
                 if i & bit == 0 {
@@ -171,6 +189,7 @@ mod tests {
     use fanalor_core::egui;
     use fanalor_render::glam::Affine3A;
 
+    use super::super::bounds::no_bounds;
     use super::*;
 
     /// From 10 m back on +Z, looking at the origin, 90° high, square.
@@ -253,7 +272,7 @@ mod tests {
         // Columns 0–200 (x ≤ 0 in NDC), rows 150–250 (y within ±0.25):
         // the cube at the origin is cut through, so left out.
         let area = Rect::from_min_max(Pos2::new(0.0, 150.0), Pos2::new(200.0, 250.0));
-        let taken = within(&world, &view(), rect(), area);
+        let taken = within(&world, (&view(), rect()), area, &no_bounds);
         assert_eq!(taken, vec![far_left, left, point]);
         assert!(
             !taken.contains(&across),
@@ -261,6 +280,29 @@ mod tests {
         );
         // A box with no area takes nothing.
         let line = Rect::from_min_max(Pos2::new(10.0, 10.0), Pos2::new(10.0, 300.0));
-        assert!(within(&world, &view(), rect(), line).is_empty());
+        assert!(within(&world, (&view(), rect()), line, &no_bounds).is_empty());
+    }
+
+    #[test]
+    fn an_orthographic_box_takes_in_by_screen_place_whatever_the_depth() {
+        let mut world = World::new();
+        // 10 m above and below the centre, square: 20 points a metre.
+        let eye = Affine3A::from_translation(Vec3::new(0.0, 0.0, 10.0));
+        let view = View3D::orthographic(eye, 10.0, 1.0, 0.1, 100.0);
+        let cube = Some(BuiltinMesh::Cube);
+        let near = spawn(&mut world, Vec3::new(-4.0, 0.0, 0.0), cube);
+        // At the box's left edge 40 m out: inside, as it would not be in
+        // perspective, where depth shrinks it toward the centre.
+        let edge = spawn(&mut world, Vec3::new(-9.4, 0.0, -30.0), cube);
+        let far = spawn(&mut world, Vec3::new(-4.0, 0.0, -50.0), cube);
+        let point = spawn(&mut world, Vec3::new(-3.0, 1.0, -20.0), None);
+        // Past the far plane (105.5 m): not wholly inside.
+        let beyond = spawn(&mut world, Vec3::new(-4.0, 0.0, -95.0), cube);
+        let across = spawn(&mut world, Vec3::ZERO, cube);
+        // Columns 0–200 (x from −10 to 0), rows 150–250 (y within ±2.5).
+        let area = Rect::from_min_max(Pos2::new(0.0, 150.0), Pos2::new(200.0, 250.0));
+        let taken = within(&world, (&view, rect()), area, &no_bounds);
+        assert_eq!(taken, vec![far, edge, point, near], "furthest first");
+        assert!(!taken.contains(&beyond) && !taken.contains(&across));
     }
 }

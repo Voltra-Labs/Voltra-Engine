@@ -30,7 +30,7 @@ use fanalor_core::egui::{Response, Ui};
 use fanalor_core::{EditorView3D, Selection3D, UiFrame};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_render::render3d::{Overlay3D, View3D};
+use fanalor_render::render3d::{Outline3D, Overlay3D, View3D};
 use fanalor_scene::lighting3d::Preview3D;
 use fanalor_scene::{hierarchy, Transform3D};
 
@@ -80,11 +80,7 @@ impl Viewport3D {
                 cascade_tint: self.cascade_tint,
             },
             picks: Vec::new(),
-            selection: Selection3D::empty(fanalor_render::render3d::Outline3D {
-                primary: crate::view::selection::PRIMARY,
-                other: crate::view::selection::OTHER,
-                width: 2.0,
-            }),
+            selection: Selection3D::empty(outline()),
         }
     }
 
@@ -127,7 +123,9 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     }
     let input = NavInput::read(ui, scene);
     let target = if input.frame {
-        bounds::framed(frame.world, editor.selection.iter())
+        bounds::framed(frame.world, editor.selection.iter(), &|path| {
+            frame.mesh_bounds(path)
+        })
     } else {
         None
     };
@@ -137,9 +135,13 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     for picked in frame.take_picked_3d() {
         answered(editor, frame, &picked);
     }
-    let marks = icons::icons(frame.world, view.view_projection(), scene.rect);
-    let mut pick = None;
-    if let Some(taken) = editor.tools3d.marquee.update(scene, frame.world, &view) {
+    let marks = icons::icons(frame.world, &view, scene.rect);
+    let mut picks = Vec::new();
+    let taken = editor
+        .tools3d
+        .marquee
+        .update(scene, frame.world, &view, &|path| frame.mesh_bounds(path));
+    if let Some(taken) = taken {
         editor.selection.take(&taken.entities, taken.extend);
     }
     let modifiers = ui.input(|i| i.modifiers);
@@ -150,16 +152,22 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
                 Some(entity) => editor.selection.click(entity, click, &[]),
                 None => {
                     let share = icons::share(scene.rect, pointer);
-                    pick = Some(editor.tools3d.picking.ask(share, Asked3D::Click(click)));
+                    picks.push(editor.tools3d.picking.ask(share, Asked3D::Click(click)));
                 }
             }
         }
     }
     // A release carrying an asset is a drop, not a click.
-    if let Some(path) = drop::released(editor, ui, scene) {
-        if let Some(pointer) = ui.ctx().pointer_interact_pos() {
-            let share = icons::share(scene.rect, pointer);
-            pick = Some(editor.tools3d.picking.ask(share, Asked3D::Drop(path)));
+    if let Some(asset) = drop::released(editor, ui, scene) {
+        match ui.ctx().pointer_interact_pos() {
+            Some(pointer) => {
+                let share = icons::share(scene.rect, pointer);
+                picks.push(editor.tools3d.picking.ask(share, Asked3D::Drop(asset)));
+            }
+            None => log::warn!(
+                "{} was released over the 3D view with no pointer position; not dropped",
+                asset.path().as_str()
+            ),
         }
     }
     let selection = &editor.selection;
@@ -168,7 +176,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     let mut asked = editor
         .view3d
         .request(frame.world, editor.snap.step, editor.snap.show_grid);
-    asked.picks = pick.into_iter().collect();
+    asked.picks = picks;
     let (primary, others) = outlined(frame.world, &editor.selection);
     asked.selection.primary = primary;
     asked.selection.others = others;
@@ -184,13 +192,27 @@ fn answered(editor: &mut Editor, frame: &mut UiFrame<'_>, picked: &fanalor_core:
             None if click == Click::Replace => editor.selection.clear(),
             None => {}
         },
-        Some(Asked3D::Drop(path)) => {
+        Some(Asked3D::Drop(dropped)) => {
             let at = drop::landing(picked, editor.view3d.camera.distance());
-            drop::land(editor, frame, &path, at);
+            drop::land(editor, frame, &dropped, at);
         }
         None => {}
     }
 }
+
+/// The 3D outline: the 2D view's selection colours
+/// ([`view::selection`](crate::view::selection)), a little wider, since
+/// it edges a silhouette rather than a box.
+pub fn outline() -> Outline3D {
+    Outline3D {
+        primary: crate::view::selection::PRIMARY,
+        other: crate::view::selection::OTHER,
+        width: OUTLINE_WIDTH,
+    }
+}
+
+/// The 3D outline's width, in pixels.
+pub const OUTLINE_WIDTH: f32 = 2.0;
 
 /// What the view outlines: the primary and its 3D descendants, then every
 /// other selected entity and theirs.
