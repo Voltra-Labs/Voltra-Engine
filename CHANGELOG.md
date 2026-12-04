@@ -115,14 +115,17 @@ stages land, for the 0.5 entry.
   what is drawn under the pointer through a GPU ID pass (Ctrl toggles,
   Shift adds), lights, cameras and sound sources have clickable icons, a
   left drag draws a box that takes in what lies wholly inside it, a
-  prefab dropped from the browser lands on the surface under the pointer
-  (or the ground), and the selection is outlined. In `fanalor-render`,
+  prefab or a mesh file dropped from the browser lands on the surface
+  under the pointer (or the ground), and the selection is outlined. In `fanalor-render`,
   `SurfacePass` gains `Id`, composed surface shaders `vs_id`, `fs_id` and
   `fs_id_cutout` (`SURFACE_ENTRIES` is seven), and `Renderer` gains
-  `pick_3d`, `picked_3d` and `outline_3d` (`render3d::pick`); in
-  `fanalor-scene`, `DrawList3D` gains `entities`; in `fanalor-core`,
-  `EditorView3D` gains `pick` and `selection` (and is no longer `Copy`)
-  and `UiFrame` `take_picked_3d`.
+  `pick_3d`, `picked_3d` (a `PickLost` when a readback fails) and
+  `outline_3d` (`render3d::pick`; `SurfaceBank::id` takes the target
+  format); in `fanalor-scene`, `DrawList3D` gains `entities`; in
+  `fanalor-assets`, `Meshes::bounds_of`; in `fanalor-core`,
+  `EditorView3D` gains `picks` and `selection` (and is no longer
+  `Copy`), and `UiFrame` `take_picked_3d` (every answer come back) and
+  `mesh_bounds`.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
