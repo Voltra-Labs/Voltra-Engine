@@ -62,14 +62,17 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 return;
             }
 
-            // The 3D view: the editor's 3D camera over the 3D world, and none
-            // of the 2D tools below — picking, placing and gizmos in 3D are
-            // stages 146 and 147.
+            // The 3D view: the editor's 3D camera over the 3D world, its own
+            // picking, box and drop, and none of the 2D tools below — gizmos
+            // in 3D are stage 147.
             if editor.views.dimension() == crate::view3d::dimension::Dimension::D3 {
-                crate::prefab_mode::drop_held_tools(editor);
+                crate::prefab_mode::drop_held_2d_tools(editor);
                 crate::view3d::show(editor, ui, frame, &scene);
                 return;
             }
+            // The 2D view: a 3D box or pick left over from the 3D view is let
+            // go of.
+            editor.tools3d.cancel();
 
             // `W`, `E` and `R` pick the transform tool, `B`, `U` and `D` the
             // paint tools. Scoped the same way the camera scopes its own keys —

@@ -117,6 +117,8 @@ pub struct Editor {
     pub(crate) surface_doc: Option<crate::surface_doc::SurfaceDoc>,
     /// The 3D view's camera and toggles; see [`crate::view3d`].
     pub(crate) view3d: crate::view3d::Viewport3D,
+    /// The 3D view's pick in flight and box being drawn.
+    pub(crate) tools3d: crate::view3d::Tools3D,
     /// Whether the viewport shows the 2D or the 3D view, and each scene's.
     pub(crate) views: crate::view3d::dimension::ViewMemory,
 }

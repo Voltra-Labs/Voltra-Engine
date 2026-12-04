@@ -45,7 +45,7 @@ pub fn framed(world: &World, selected: impl IntoIterator<Item = Entity>) -> Opti
 
 /// The box a mesh instance's mesh fills about its origin; a point for no
 /// mesh.
-fn local_box(mesh: Option<&MeshInstance3D>) -> Aabb3 {
+pub fn local_box(mesh: Option<&MeshInstance3D>) -> Aabb3 {
     let half = match mesh.map(|m| &m.mesh) {
         None => return Aabb3::new(Vec3::ZERO, Vec3::ZERO),
         Some(MeshPath::Builtin(BuiltinMesh::Plane)) => Vec3::new(0.5, 0.0, 0.5),

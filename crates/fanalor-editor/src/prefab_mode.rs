@@ -259,8 +259,15 @@ pub(crate) fn leave(editor: &mut Editor, frame: &mut UiFrame<'_>) -> Result<Asse
 
 /// Lets go of every drag that names an entity of the world just replaced,
 /// or of a view no longer shown: the gizmo's, a shape handle's, the
-/// marquee and a paint stroke.
+/// marquees, a paint stroke and the 3D view's pick in flight.
 pub(crate) fn drop_held_tools(editor: &mut Editor) {
+    drop_held_2d_tools(editor);
+    editor.tools3d.cancel();
+}
+
+/// Lets go of the 2D view's drags alone — the gizmo's, a shape handle's,
+/// the marquee and a paint stroke — while the 3D view has the viewport.
+pub(crate) fn drop_held_2d_tools(editor: &mut Editor) {
     editor.gizmo.cancel_drag();
     editor.shape.cancel_drag();
     editor.marquee.cancel();
