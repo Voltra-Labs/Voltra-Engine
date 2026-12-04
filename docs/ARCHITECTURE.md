@@ -11528,7 +11528,9 @@ shadow map has no 2D twin — and changes no 2D type.
 An equirectangular Radiance `.hdr` drawn as the sky and, with the ambient
 taken from it, lighting the scene: the diffuse from its irradiance, the
 specular from its reflection blurred per roughness — image-based light,
-Filament's split sum, made at load and on hot reload, never per frame.
+Filament's split sum, made when a panorama is first drawn, on hot reload
+and when the cube size changes — and for a gradient that lights whenever
+its colours change, so one animated every frame re-filters every frame.
 
 - **The components** (`fanalor-scene`): `Background3D::Panorama { path }`
   (an `AssetPath`, so `Background3D` and `Environment3D` are no longer
@@ -11552,11 +11554,19 @@ Filament's split sum, made at load and on hot reload, never per frame.
   4096 refused from its header; one past the device's
   `max_texture_dimension_2d` (2048 on WebGL2) halved as it loads; a
   reload swaps the pixels behind the handle and bumps its revision, and
-  a reload that fails keeps the pixels there were.
+  a reload that fails keeps the pixels there were. Decoded straight into
+  the texels (`read_image` into `bytemuck::cast_slice_mut`), so the file's
+  bytes and the pixels are not held twice; a web build refuses past
+  `WEB_MAX_SIDE` (4096, twice WebGL2's limit) from the header, the page's
+  memory being the ceiling. Held as `Arc<Panorama>` and let go after
+  `UNNAMED_FRAMES_KEPT` (60) ticks without a `load` — a broken path keeps
+  only its reason, so it is said once; the next `load` reads the file
+  again under a new handle.
 - **The render half** (`render3d/sky_light/`, `renderer/sky3d.rs`):
   `EnvironmentMap3D` is the panorama uploaded with its mips
   (`Rgba16Float`, filterable everywhere), its irradiance as nine SH
-  coefficients projected on the CPU from a 128-wide copy (on the web on
+  coefficients projected on the CPU from the upload's own mip chain, at
+  its first level 128 wide or less — one chain for both (on the web on
   the main thread), and its specular cube — `radiance_size`², mips down
   to 8² (`cube_mips`), each level's roughness `mip_roughness` — drawn by
   fragment passes, 128 GGX importance samples a texel with
@@ -11570,14 +11580,24 @@ Filament's split sum, made at load and on hot reload, never per frame.
   pipeline a panorama group. A surface's specular is the cube at its
   roughness's level times `F0·A + B`, its diffuse the SH times the
   albedo, both with stage 137's `(1 − E)` energy compensation.
-- **The frame** (`fanalor-core`, `world3d/skies.rs`): `Skies` makes the
-  `Panoramas` store with the first 3D frame that names a panorama (rooted
-  at the asset root, at the device's limit) and a map per key — a
-  panorama's handle, or a gradient's colours' bits — made again when the
-  handle's revision or the cube size asked for changes, and let go after
-  4 frames undrawn (a gradient dragged in the inspector makes one a
-  frame; the texture pass and the screen pass of one frame both mark
-  it). A panorama that will not load is drawn as
+- **The frame** (`fanalor-core`, `world3d/skies.rs`, `sky_key.rs`,
+  `from_sky.rs`): `Skies` makes the `Panoramas` store with the first 3D
+  frame that draws or lights by a panorama (rooted at the asset root, at
+  the device's limit; a shot whose camera clears to its own colour and
+  whose ambient is not `FromSky` loads nothing) and a map per key — a
+  panorama's path, or a gradient's colours' bits — made again when the
+  cube size asked for changes or the watch reloads the file. A
+  gradient's map is let go after 4 frames undrawn (a gradient dragged in
+  the inspector makes one a frame; the texture pass and the screen pass
+  of one frame both mark it). A panorama's is kept however long it goes
+  undrawn — cutting between cameras or scenes on different panoramas
+  filters none again — until the undrawn ones pass 256 MiB
+  (`PANORAMA_MAPS_BUDGET`, `EnvironmentMap3D::bytes`), least recently
+  drawn first; it outlives the store's pixels, which are read again only
+  to make it again. Maps made on 3 frames running are said once (an
+  animated gradient lit by `FromSky`). `Pass3D` keeps the frame group it
+  bound before by map id, so two shots a frame on two maps swap groups
+  instead of making one each. A panorama that will not load is drawn as
   `Background3D::DAYLIGHT`, which lights in its place; the warning is the
   store's, once. `ambient: FromSky` lights by the map's SH and cube for a
   panorama, and for a gradient by a 64 × 32 panorama made from it (the
@@ -11603,13 +11623,18 @@ Filament's split sum, made at load and on hot reload, never per frame.
   on the right sides, a rough metal's blur), `brdf_table/tests.rs`,
   `irradiance.rs` (a white sky constant within 1 %), `panorama/tests.rs`
   (a 4096-wide file on a 2048 limit halved, a too-large file refused
-  with the reason); assets — `panoramas/tests.rs`; scene —
-  `environment3d/tests.rs` (`FromSky` and a panorama read back, written
-  exactly; a stage-139 colour written as the bare tuple; a bad word
-  refused), `lighting3d/tests/environment.rs` (the path and energy
+  with the reason, an odd side's last texel folded in, a web build's
+  refusal past 4096), `renderer/sky3d.rs` (256 compliant, 128 downlevel,
+  a size past the limit cut and said once); assets —
+  `panoramas/tests.rs` (a panorama unnamed for 60 ticks let go and read
+  again, a broken one's reason kept); scene — `environment3d/tests.rs`
+  (`FromSky` and a panorama read back, written exactly; a stage-139
+  colour written as the bare tuple; a bad word refused as "expected (r,
+  g, b) or FromSky"), `lighting3d/tests/environment.rs` (the path and energy
   carried, no uniform colour); core — `render_settings.rs`
   (`radiance_size` read, refused off the powers of two from 32 to 2048),
-  `world3d/clear.rs`, `world3d/skies.rs`, and
+  `world3d/clear.rs`, `world3d/sky_key.rs`, `world3d/skies.rs` (maps
+  made on frames running said once), and
   `fanalor-core/tests/sky3d.rs` through the shipped `scenes/sky3d.ron`:
   the sky and the ground at five pixels within 8 of
   255 of the panorama's texel along each ray; the chrome's top bluer
@@ -11644,8 +11669,11 @@ Filament's split sum, made at load and on hot reload, never per frame.
   sky, indoors too; the prefilter's sample count as a setting (128);
   the filtering on a worker in the browser; filtered maps cached on
   disk; occlusion of the sky's light (no SSAO); an 8-bit cube on a
-  WebGL2 device without `EXT_color_buffer_float` clips reflections at 1.
-  No bench suite: nothing here runs per frame.
+  WebGL2 device without `EXT_color_buffer_float` clips reflections at 1;
+  an animated gradient sky re-filters each frame (said once; light it by
+  a colour ambient instead) — a cheaper path would project its SH alone
+  and skip the cube. No bench suite: the per-frame cost is that re-filter,
+  which only an animated gradient lit by `FromSky` pays.
 
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 
@@ -12476,6 +12504,9 @@ Verified against the crate source, not from memory:
 | Shadow sampling | `SamplerDescriptor::compare: Option<CompareFunction>` makes a comparison sampler; `DepthBiasState { constant: i32, slope_scale: f32, clamp: f32 }` |
 | Shadow array bindings (stage 140) | `BindingType::Texture { sample_type: TextureSampleType::Depth, view_dimension: D2Array, .. }` and `BindingType::Sampler(SamplerBindingType::Comparison)` are WGSL's `texture_depth_2d_array` and `sampler_comparison`; a comparison sampler may filter linearly (four comparisons blended: hardware 2 × 2 PCF) |
 | One-layer arrays on GL | The GLES backend makes a `D2` texture of one layer a `TEXTURE_2D` (`wgpu-hal/src/gles/mod.rs`, `get_info_from_desc`), which cannot be viewed as `D2Array`: give an array at least two layers |
+| Cubes on GL (stage 141) | Any square, single-sample `D2` texture of 6 layers is made a `TEXTURE_CUBE_MAP` — whatever its views (`wgpu-hal/src/gles/mod.rs`, `get_info_from_desc`, through `TextureDescriptor::is_cube_compatible` in `wgpu-hal/src/lib.rs`: layers a multiple of 6, width = height); 12 layers would be a `TEXTURE_CUBE_MAP_ARRAY`. The sky cube is one, so it can be viewed as `Cube` on WebGL2 |
+| A cube face as a GL colour attachment (stage 141) | A `D2` view of one layer and one mip of that cube attaches with `framebuffer_texture_2d` to the face `TEXTURE_CUBE_MAP_POSITIVE_X + layer` (`wgpu-hal/src/gles/queue.rs`, `set_attachment` and `get_2d_target`; `TEXTURE_CUBE_MAP` is not a layered target, `gles/conv.rs` `is_layered_target`); it asserts one mip. This is how the prefilter draws each face and level |
+| Half floats on WebGL2 (stage 141) | `Rg16Float` and `Rgba16Float` are always filterable (`gles/adapter.rs`, `filterable` in their format features); drawing into them needs `PrivateCapabilities::COLOR_BUFFER_HALF_FLOAT`, which on WebGL2 only `EXT_color_buffer_float` sets — the half-float names checked carry the native `GL_` prefix (`gles/adapter.rs`, `color_buffer_half_float`). So the BRDF table and the panorama are uploaded, never drawn; the cube falls back to `Rgba8Unorm` without the extension |
 | A layer as an attachment | `create_view(&TextureViewDescriptor { dimension: Some(D2), base_array_layer: n, array_layer_count: Some(1), .. })` of an array is a depth attachment; `color_attachments: &[]` and `fragment: None` make a depth-only pass and pipeline — GLES links an empty fragment shader for it (`wgpu-hal/src/gles/device.rs`) |
 | Shadow lookups in GLSL ES 300 | `textureSampleCompareLevel` on a depth array becomes `textureGrad(sampler2DArrayShadow, …, vec2(0), vec2(0))` (naga `back/glsl/writer.rs`: GLSL ES has no `textureLod` for it); an `offset` or a bias would need `GL_EXT_texture_shadow_lod`. Level 0 takes no derivative, so it may follow a branch |
 | Depth readback | `copy_texture_to_buffer` with `aspect: TextureAspect::DepthOnly` and the layer in `origin.z` copies `Depth32Float` as 4 bytes a texel; the texture needs `COPY_SRC` |
@@ -12637,6 +12668,12 @@ Both differ from most training data and from every tutorial written against
 | Decode | `from_bytes` ignores trailing bytes; `take_from_bytes` returns them — check they are empty for "one message is one value" |
 | Untrusted lengths | a sequence's `size_hint` is `None` when its claimed length exceeds the bytes left, so serde preallocates nothing for a lying length |
 | `Error` | `#[non_exhaustive]`, `Clone + Eq`; `DeserializeBadEncoding` is the generic "not well encoded" |
+
+### `image` 0.25 notes
+
+| Thing | 0.25.10 |
+| --- | --- |
+| `HdrDecoder::new` reads the header only (stage 141) | `with_strictness` reads the signature, the attribute lines and the dimensions line, then returns (`codecs/hdr/decoder.rs`): `dimensions()` is known before a pixel is decoded, so a too-large file is refused there. `read_image(self, buf: &mut [u8])` asserts `buf.len() == total_bytes()` and writes `Rgb32F` texels in native byte order (`bytemuck::cast_slice` of `[f32; 3]`), so it can write straight into a `Vec<[f32; 3]>` through `bytemuck::cast_slice_mut` |
 
 ### `ron` 0.12 notes
 
