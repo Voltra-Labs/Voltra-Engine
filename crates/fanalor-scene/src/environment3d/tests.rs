@@ -83,3 +83,18 @@ fn a_panorama_lighting_from_the_sky_reads_back_and_an_older_file_is_a_colour() {
     );
     assert!(ron::from_str::<Environment3D>("(ambient: FromCloud)").is_err());
 }
+
+#[test]
+fn a_bad_ambient_says_what_it_expected() {
+    for bad in [
+        "(ambient: FromCloud)",
+        "(ambient: (0.1, 0.2))",
+        "(ambient: \"sky\")",
+    ] {
+        let e = ron::from_str::<Environment3D>(bad).expect_err(bad);
+        assert!(
+            e.to_string().contains("expected (r, g, b) or FromSky"),
+            "{bad}: {e}"
+        );
+    }
+}

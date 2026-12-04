@@ -1,13 +1,14 @@
 //! Where a 3D world's ambient light comes from: a colour, or the sky.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// The light a surface facing away from every light is lit by — Godot's
 /// `ambient_light_source`, its Color and Sky modes. Written as a colour
 /// tuple, `(0.1, 0.1, 0.1)`, as every file before stage 141 has it, or as
-/// `FromSky`.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(from = "AmbientFile", into = "AmbientFile")]
+/// `FromSky`; anything else is refused as "expected (r, g, b) or
+/// FromSky", not serde's word for an untagged enum.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(into = "AmbientFile")]
 pub enum Ambient3D {
     /// A uniform sky's light, linear RGB in the light units' energy: the
     /// diffuse it gives a white surface, before occlusion.
@@ -26,6 +27,15 @@ impl Ambient3D {
             Self::Color(c) => Some(c),
             Self::FromSky => None,
         }
+    }
+}
+
+impl<'de> Deserialize<'de> for Ambient3D {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // An untagged enum's own error names neither form: say both.
+        AmbientFile::deserialize(deserializer)
+            .map(Self::from)
+            .map_err(|_| serde::de::Error::custom("an ambient: expected (r, g, b) or FromSky"))
     }
 }
 
