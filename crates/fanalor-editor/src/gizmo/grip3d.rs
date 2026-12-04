@@ -61,6 +61,7 @@ impl Grip3D {
             Handle3D::Axis(axis) => Constraint::Line {
                 origin,
                 direction: self.frame.axis(axis),
+                facing: self.basis.forward,
             },
             Handle3D::Plane(normal) | Handle3D::Ring(normal) => Constraint::Plane {
                 origin,
