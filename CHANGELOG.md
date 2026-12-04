@@ -126,6 +126,22 @@ stages land, for the 0.5 entry.
   `EditorView3D` gains `picks` and `selection` (and is no longer
   `Copy`), and `UiFrame` `take_picked_3d` (every answer come back) and
   `mesh_bounds`.
+- **Gizmos in the 3D view** (stage 147): move (an arrow per axis, a
+  square per plane, a screen-plane centre), rotate (a ring per axis, a
+  view ring, a free trackball inside) and scale (an arm per axis, a
+  uniform centre), the same size on screen at any distance; an axis seen
+  end-on fades and cannot be grabbed. Global/Local and Pivot/Centre in
+  the toolbar; snapping as in 2D, Ctrl flipping it; a multi-selection
+  moves as a group, children through their local values, one undo a
+  drag. Selected cameras show their frustum, lights their range, cone or
+  direction, sound sources their range; a selected `Camera3D` shows its
+  picture in an inset. A turn shows its angles in the inspector as it
+  goes, and the 3D lights' fields show a mixed selection. The bridge's
+  `drag` takes 3D points with an `axis` and a `space`
+  (`fanalor-bridge::DragPoint`), and `camera_inset` answers the inset's
+  picture. In `fanalor-core`, `EditorView3D` gains `inset`
+  (`CameraInset3D`) and `UiFrame` `view_3d_inset` and
+  `capture_view_3d_inset`.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,

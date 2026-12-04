@@ -484,6 +484,7 @@ a row is added below as each stage lands.
 | 141 | Image-based light from an HDR sky: the render half and the panorama loader built; the scene, wiring, editor, docs and review to do (`docs/superpowers/STATUS.md`) | in progress |
 | 145 | The editor's 3D view I: a 2D/3D switch remembered per scene, `ViewportCamera3D` (fly, orbit, pan, dolly, F, numpad views, axis widget, orthographic), a fading ground grid, a preview sun and sky never saved, the cascade debug view; `view_camera_3d` over the bridge | done |
 | 146 | The editor's 3D view II: picking through a GPU ID pass (`Rgba32Uint` id and depth, read back a frame later), icons for lights, cameras and sounds, a box that selects by world bounds in its sub-frustum, a prefab or mesh file dropped onto the surface under the pointer, the selection outlined | done |
+| 147 | The editor's 3D view III: one gizmo for move (arms, planes, screen centre), rotate (rings, view ring, trackball) and scale (arms, uniform), a constant screen size, end-on fading, Local/Global and Pivot/Centre, snapping with Ctrl's flip, group drags as one undo; frustum, light, cone, sun and audio overlays; a selected camera's picture in an inset; a 3D `drag` and `camera_inset` over the bridge | done |
 
 ## Contributing
 
