@@ -14,8 +14,8 @@ without pushing: pickups, triggers.
 
 ## Contacts
 
-`tick.events` in `fixed_update` lists every pair that began, stayed or
-stopped touching this step:
+`tick.events` in `fixed_update` lists every pair that began or stopped
+touching this step (`tick.contacts` holds what is still touching):
 
 ```rust
 for event in tick.events {
