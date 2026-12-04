@@ -71,6 +71,11 @@ pub(super) fn tile(
 fn instantiate(editor: &mut Editor, frame: &mut UiFrame<'_>, entry: &Entry) {
     let path = entry.path.clone();
     crate::spawn::record_all(editor, frame, "Instantiate model", |frame, registry| {
-        crate::spawn::model(frame, registry, fanalor_scene::Transform3D::default(), &path)
+        crate::spawn::model(
+            frame,
+            registry,
+            fanalor_scene::Transform3D::default(),
+            &path,
+        )
     });
 }

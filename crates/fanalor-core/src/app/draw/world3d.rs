@@ -18,8 +18,8 @@ use fanalor_scene::{DrawList3D, MeshInstance3D};
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
-mod from_sky;
 mod editor_view;
+mod from_sky;
 mod inset;
 mod lights;
 mod model_previews;
@@ -36,9 +36,9 @@ mod sources;
 mod surfaces;
 
 pub(in crate::app) use clear::Picture3D;
-pub(in crate::app) use model_previews::ModelPreviews;
 pub use editor_view::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub(in crate::app) use inset::Inset3D;
+pub(in crate::app) use model_previews::ModelPreviews;
 pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub use readout::ExposureReadout;
