@@ -33,8 +33,9 @@ fn speed_down_slope(mu: f32) -> f32 {
     let ball = scene.body(up * 1.0 + along * 20.0, Collider3D::sphere(0.5), 1.0);
     scene.surface(slope, mu, 0.0);
     scene.surface(ball, mu, 0.0);
-    // Settle onto the surface before timing: the first steps are the
-    // speculative contact closing the spawn's rounding.
+    // Timed from rest at the spawn, with no settling run first: the ball
+    // starts touching the face, so the only slack is float rounding, which
+    // the speculative contact closes in the first step.
     scene.run(SECONDS);
     scene.velocity(ball).length()
 }

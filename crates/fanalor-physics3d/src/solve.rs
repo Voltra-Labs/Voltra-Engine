@@ -8,7 +8,8 @@ use crate::body::{SolverBodies, SolverBody};
 use crate::cache::{CachedImpulse, ImpulseCache};
 use crate::constraint::{ConstraintPoint, ContactConstraint, Row};
 
-/// Applies every point's carried-over impulse before the first sub-step.
+/// Applies every point's carried-over impulse; runs at the start of every
+/// sub-step, as Box2D v3's TGS Soft does.
 pub fn warm_start(constraints: &[ContactConstraint], bodies: &mut SolverBodies) {
     for constraint in constraints {
         let (body_a, body_b) = bodies.pair_mut(constraint.a, constraint.b);
