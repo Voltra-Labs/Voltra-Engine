@@ -57,7 +57,7 @@ fn a_big_step_comes_out_the_same_on_one_thread_and_on_many() {
     let threaded = Narrow::default().collide(&placed, &alone.pairs, margin, Some(&pool));
     assert_eq!(contacts, threaded, "the narrow phase's contacts");
 
-    let bodies = SolverBodies::gather(&scene.world, &placed);
+    let bodies = SolverBodies::gather(&scene.world, &placed, &mut Default::default());
     let softness = params.softness(params.sub_step(common::DT));
     let cache = ImpulseCache::default();
     let (mut one, mut many) = (Vec::new(), Vec::new());

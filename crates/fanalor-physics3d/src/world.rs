@@ -2,6 +2,7 @@
 
 use fanalor_assets::Meshes;
 use fanalor_ecs::World;
+use fanalor_jobs::JobPool;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::RigidBody3D;
 
@@ -21,6 +22,7 @@ pub struct PhysicsWorld3D {
     params: SolverParams,
     state: StepState,
     contacts: Vec<Contact3D>,
+    steps: u64,
 }
 
 impl PhysicsWorld3D {
@@ -44,6 +46,11 @@ impl PhysicsWorld3D {
         &self.contacts
     }
 
+    /// How many steps have run since the world was made or reset.
+    pub fn steps(&self) -> u64 {
+        self.steps
+    }
+
     /// Contact points currently warm-started. For tests and a debug panel.
     pub fn cached_points(&self) -> usize {
         self.state.impulses.len()
@@ -65,6 +72,7 @@ impl PhysicsWorld3D {
     pub fn reset(&mut self) {
         self.state.clear();
         self.contacts.clear();
+        self.steps = 0;
     }
 
     /// Runs one fixed step of `dt` seconds under `gravity`, mesh colliders
@@ -76,7 +84,32 @@ impl PhysicsWorld3D {
         gravity: Vec3,
         dt: f32,
     ) -> &[Contact3D] {
-        self.contacts = step(world, &mut self.state, meshes, &self.params, gravity, dt);
+        self.step_on(world, meshes, gravity, dt, None)
+    }
+
+    /// [`PhysicsWorld3D::step_once`], its parallel phases spread over
+    /// `jobs` — the engine's pool — when there is one, rather than over
+    /// threads of the world's own.
+    pub fn step_on(
+        &mut self,
+        world: &mut World,
+        meshes: &Meshes,
+        gravity: Vec3,
+        dt: f32,
+        jobs: Option<&JobPool>,
+    ) -> &[Contact3D] {
+        self.contacts = step(
+            world,
+            &mut self.state,
+            meshes,
+            &self.params,
+            gravity,
+            dt,
+            jobs,
+        );
+        if dt > 0.0 && dt.is_finite() {
+            self.steps += 1;
+        }
         &self.contacts
     }
 }

@@ -9,12 +9,13 @@ use fanalor_assets::Meshes;
 use fanalor_ecs::hash::{FastMap, FastSet};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
-use fanalor_scene::{BodyType, Collider3D, RigidBody3D, Transform3D};
+use fanalor_scene::{BodyType, Collider3D, RigidBody3D};
 use parry3d::bounding_volume::{Aabb, BoundingVolume};
 use parry3d::math::Pose;
 use parry3d::shape::SharedShape;
 
 use crate::shape::{self, ShapeError};
+use crate::usable;
 
 /// One collider as a step sees it.
 #[derive(Clone)]
@@ -79,23 +80,24 @@ impl ShapeCache {
 
     /// Every collider in `world` that can collide, placed, bounds grown by
     /// `margin`. A collider is left out — and said why, once — when its
-    /// shape cannot be built, its transform is not finite, or it is a mesh
-    /// on a dynamic body.
+    /// shape cannot be built, its transform cannot be simulated
+    /// ([`usable::world_pose`]), or it is a mesh on a dynamic body.
     pub fn place(&mut self, world: &World, meshes: &Meshes, margin: f32) -> Vec<Placed> {
         let mut seen = FastSet::default();
         let mut placed = Vec::new();
         for (entity, collider) in world.query::<Collider3D>() {
             seen.insert(entity);
-            let Some(transform) = world.get::<Transform3D>(entity) else {
-                continue;
+            let transform = match usable::world_pose(world, entity) {
+                Ok(transform) => transform,
+                Err(why) => {
+                    self.warn(entity, &why.to_string());
+                    continue;
+                }
             };
+            let transform = &transform;
             let body = world.get::<RigidBody3D>(entity);
             if let Some(problem) = collider.problem(body) {
                 self.warn(entity, problem);
-                continue;
-            }
-            if !(transform.translation.is_finite() && transform.rotation.is_finite()) {
-                self.warn(entity, "its transform is not a finite number");
                 continue;
             }
             let shape = match self.shape_of(entity, collider, transform.scale, meshes) {

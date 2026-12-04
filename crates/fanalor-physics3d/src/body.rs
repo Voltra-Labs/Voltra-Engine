@@ -16,6 +16,7 @@ use fanalor_scene::{BodyType, PhysicsMaterial, RigidBody3D, Transform3D};
 
 use crate::colliders::Placed;
 use crate::mass::{self, Mass};
+use crate::usable::{self, Unusable, Warnings};
 
 /// One body, as the solver moves it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -157,9 +158,11 @@ pub struct SolverBodies {
 }
 
 impl SolverBodies {
-    /// A body per `RigidBody3D` with a finite transform, and an immovable
-    /// one per placed collider with no body.
-    pub fn gather(world: &World, colliders: &[Placed]) -> Self {
+    /// A body per `RigidBody3D` whose transform can be simulated
+    /// ([`usable::world_pose`]), and an immovable one per placed collider
+    /// with no body. A refused body, and a velocity that is not finite —
+    /// simulated from rest — are said once through `warnings`.
+    pub fn gather(world: &World, colliders: &[Placed], warnings: &mut Warnings) -> Self {
         let by_entity: FastMap<Entity, &Placed> = colliders
             .iter()
             .map(|placed| (placed.entity, placed))
@@ -167,32 +170,43 @@ impl SolverBodies {
         let mut bodies = Vec::new();
         let mut index = FastMap::default();
         for (entity, body) in world.query::<RigidBody3D>() {
-            let Some(transform) = world.get::<Transform3D>(entity) else {
-                continue;
+            let transform = match usable::world_pose(world, entity) {
+                Ok(transform) => transform,
+                Err(why) => {
+                    warnings.say(entity, RigidBody3D::NAME, why);
+                    continue;
+                }
             };
-            if !(transform.translation.is_finite() && transform.rotation.is_finite()) {
-                continue;
+            let mut body = *body;
+            if body.velocity.is_finite() && body.angular_velocity.is_finite() {
+                warnings.clear(entity);
+            } else {
+                warnings.say(entity, RigidBody3D::NAME, Unusable::Velocity);
+                body.velocity = Vec3::ZERO;
+                body.angular_velocity = Vec3::ZERO;
             }
             index.insert(entity, bodies.len());
             let collider = by_entity.get(&entity).copied();
             bodies.push(SolverBody {
                 material: world.get::<PhysicsMaterial>(entity).copied(),
-                ..SolverBody::from_body(entity, body, transform, collider)
+                ..SolverBody::from_body(entity, &body, &transform, collider)
             });
         }
         for placed in colliders {
             if index.contains_key(&placed.entity) {
                 continue;
             }
-            let Some(transform) = world.get::<Transform3D>(placed.entity) else {
+            // Placed, so its transform passed the same check.
+            let Ok(transform) = usable::world_pose(world, placed.entity) else {
                 continue;
             };
             index.insert(placed.entity, bodies.len());
             bodies.push(SolverBody {
                 material: world.get::<PhysicsMaterial>(placed.entity).copied(),
-                ..SolverBody::immovable(placed.entity, transform)
+                ..SolverBody::immovable(placed.entity, &transform)
             });
         }
+        warnings.retain(|entity| world.get::<RigidBody3D>(entity).is_some());
         Self { bodies, index }
     }
 

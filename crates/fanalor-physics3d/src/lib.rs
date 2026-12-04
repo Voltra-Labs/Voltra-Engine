@@ -39,6 +39,7 @@ pub mod shape;
 pub mod softness;
 pub mod solve;
 pub mod step;
+pub mod usable;
 pub mod world;
 
 pub use narrow::{Contact3D, ContactPoint3D};
