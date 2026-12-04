@@ -224,3 +224,69 @@ fn uvs_that_are_not_numbers_read_as_zero_and_are_warned_about() {
         model.warnings
     );
 }
+
+/// A chain of `depth` nodes, each the only child of the one before, every
+/// one named `name`.
+fn chain(depth: usize, name: &str) -> GltfBuilder {
+    let mut builder = GltfBuilder::new();
+    for n in 0..depth {
+        let children = if n + 1 < depth {
+            format!(r#","children":[{}]"#, n + 1)
+        } else {
+            String::new()
+        };
+        builder.add_node_json(format!(r#"{{"name":"{name}"{children}}}"#));
+    }
+    builder
+}
+
+#[test]
+fn a_tree_deeper_than_its_cap_is_refused_and_one_at_it_read() {
+    let limits = Limits {
+        node_depth: 8,
+        ..Limits::DEFAULT
+    };
+    let model = read_with(chain(8, "Bone").to_gltf().as_bytes(), limits).expect("read");
+    assert_eq!(model.nodes.len(), 8);
+    let e = read_with(chain(9, "Bone").to_gltf().as_bytes(), limits).expect_err("refused");
+    assert!(
+        matches!(
+            &e,
+            GltfError::OverCap {
+                size: 9,
+                cap: 8,
+                unit: "levels",
+                ..
+            }
+        ),
+        "{e}"
+    );
+}
+
+#[test]
+fn a_node_name_longer_than_its_cap_is_refused() {
+    let limits = Limits {
+        node_name_bytes: 16,
+        ..Limits::DEFAULT
+    };
+    read_with(chain(2, &"x".repeat(16)).to_gltf().as_bytes(), limits).expect("at the cap");
+    let e = read_with(chain(2, &"x".repeat(17)).to_gltf().as_bytes(), limits).expect_err("refused");
+    over_cap(&e, "node 0's name");
+}
+
+#[test]
+fn a_rotation_with_no_direction_is_the_identity_and_warned_about() {
+    let mut builder = GltfBuilder::new();
+    builder.add_node_json(r#"{"name":"Zero","rotation":[0,0,0,0]}"#);
+    builder.add_node_json(r#"{"name":"Long","rotation":[0,0,0,2]}"#);
+    builder.add_node_json(r#"{"name":"Flat","matrix":[0,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]}"#);
+    let model = read_with(builder.to_gltf().as_bytes(), Limits::DEFAULT).expect("read");
+    assert_eq!(model.nodes[0].rotation, [0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(model.nodes[1].rotation, [0.0, 0.0, 0.0, 1.0], "made unit");
+    assert_eq!(model.nodes[2].rotation, [0.0, 0.0, 0.0, 1.0]);
+    assert!(
+        model.warnings.iter().any(|w| w.contains("not rotated")),
+        "{:?}",
+        model.warnings
+    );
+}

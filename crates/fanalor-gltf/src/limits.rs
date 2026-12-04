@@ -48,6 +48,13 @@ pub struct Limits {
     pub buffers: usize,
     /// Nodes in the tree.
     pub nodes: usize,
+    /// Levels from a top node to its deepest descendant, the top node
+    /// counted: what a walk of the tree keeps per level stays bounded. A
+    /// character's rig is tens deep.
+    pub node_depth: usize,
+    /// One node's name, in bytes. A name is part of every path through its
+    /// node (a scene's record ids); art tools write tens of bytes.
+    pub node_name_bytes: usize,
     /// Images.
     pub images: usize,
     /// Textures.
@@ -76,6 +83,8 @@ impl Limits {
         buffer_views: 262_144,
         buffers: 1_024,
         nodes: 65_536,
+        node_depth: 512,
+        node_name_bytes: 1_024,
         images: 1_024,
         textures: 4_096,
         materials: 4_096,

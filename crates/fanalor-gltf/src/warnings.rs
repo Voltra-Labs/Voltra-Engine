@@ -24,7 +24,8 @@ pub(crate) enum Ignored {
     EmptyPrimitive,
     /// A material whose textures carry different `KHR_texture_transform`s.
     MixedUvTransforms,
-    /// A node whose matrix has no rotation to recover (a zero scale).
+    /// A node with no rotation to keep: a zero or non-finite quaternion,
+    /// or a matrix with a zero scale.
     DegenerateRotation,
     /// A `TEXCOORD_0` that is not a finite number.
     NonFiniteUvs,
@@ -54,7 +55,8 @@ impl Ignored {
                  base colour texture's for every texture"
             }
             Self::DegenerateRotation => {
-                "nodes whose matrix has a zero scale have no rotation to recover: identity is used"
+                "nodes whose rotation is zero, not a finite number, or lost to a matrix's \
+                 zero scale are not rotated"
             }
             Self::NonFiniteUvs => "TEXCOORD_0 values that are not finite numbers are read as 0",
             Self::OutOfRangeFactors => {

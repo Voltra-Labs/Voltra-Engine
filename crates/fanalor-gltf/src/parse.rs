@@ -15,7 +15,7 @@ use crate::limits::Limits;
 use crate::model::Model;
 use crate::warnings::{Ignored, Warnings};
 
-pub use outline::outline;
+pub use outline::{glb_json_range, outline, GLB_HEAD_BYTES};
 
 /// The extensions this engine reads: any other one a file *requires* is
 /// refused by name. One it merely *uses* is read past, as glTF allows.
@@ -55,7 +55,7 @@ pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Mod
     let meshes = mesh::read_all(&document, &buffers, limits, &mut budget, &mut warnings)?;
     let materials = material::read_all(&document, &mut warnings);
     let images = image::read_all(&document, &buffers, &mut budget)?;
-    let (nodes, roots) = scene::read_nodes(&document, &mut warnings)?;
+    let (nodes, roots) = scene::read_nodes(&document, limits, &mut warnings)?;
     let cameras = scene::read_cameras(&document);
     let lights = scene::read_lights(&document);
     for _ in document.skins() {

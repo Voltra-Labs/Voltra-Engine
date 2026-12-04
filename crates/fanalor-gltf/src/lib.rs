@@ -31,4 +31,4 @@ pub use model::{
     AlphaMode, Camera, Image, ImageSource, Light, LightKind, Material, Mesh, MeshOutline, Model,
     Node, Outline, Primitive, PrimitiveOutline, Projection, TextureRef, UvTransform,
 };
-pub use parse::{outline, parse, Fetch, READ_EXTENSIONS};
+pub use parse::{glb_json_range, outline, parse, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS};

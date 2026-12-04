@@ -4,6 +4,7 @@
 use gltf::Document;
 
 use crate::error::GltfError;
+use crate::limits::Limits;
 use crate::model::{Camera, Light, LightKind, Node, Projection};
 use crate::warnings::{Ignored, Warnings};
 
@@ -11,9 +12,17 @@ use crate::warnings::{Ignored, Warnings};
 ///
 /// glTF requires the nodes to form disjoint trees; a file that gives a
 /// node two parents, or loops, is refused here, so whoever walks the tree
-/// later cannot recurse forever.
+/// later cannot recurse forever. A tree deeper than
+/// [`Limits::node_depth`], or a name longer than
+/// [`Limits::node_name_bytes`], is refused too: whatever is kept per node
+/// along its path (a scene's record ids, a world matrix) stays bounded.
+///
+/// Every rotation is a unit quaternion: one that is zero, not a finite
+/// number, or recovered from a matrix with a zero scale is the identity,
+/// and warned about.
 pub(super) fn read_nodes(
     document: &Document,
+    limits: &Limits,
     warnings: &mut Warnings,
 ) -> Result<(Vec<Node>, Vec<usize>), GltfError> {
     let count = document.nodes().len();
@@ -27,12 +36,18 @@ pub(super) fn read_nodes(
                 "has node {index} with a transform that is not finite"
             )));
         }
-        let rotation = if rotation.iter().all(|c| c.is_finite()) {
-            rotation
-        } else {
+        let rotation = unit_rotation(rotation).unwrap_or_else(|| {
             warnings.note(Ignored::DegenerateRotation);
             [0.0, 0.0, 0.0, 1.0]
-        };
+        });
+        if let Some(name) = node.name().filter(|n| n.len() > limits.node_name_bytes) {
+            return Err(GltfError::OverCap {
+                what: format!("node {index}'s name"),
+                size: name.len() as u64,
+                cap: limits.node_name_bytes as u64,
+                unit: "bytes",
+            });
+        }
         let children: Vec<usize> = node.children().map(|c| c.index()).collect();
         for &child in &children {
             if child == index {
@@ -62,10 +77,18 @@ pub(super) fn read_nodes(
     // parentless node reaches it.
     let parentless: Vec<usize> = (0..count).filter(|&n| parent[n].is_none()).collect();
     let mut reached = vec![false; count];
-    let mut stack = parentless.clone();
-    while let Some(n) = stack.pop() {
+    let mut stack: Vec<(usize, usize)> = parentless.iter().map(|&n| (n, 1)).collect();
+    while let Some((n, depth)) = stack.pop() {
+        if depth > limits.node_depth {
+            return Err(GltfError::OverCap {
+                what: format!("the node tree's depth, at node {n}"),
+                size: depth as u64,
+                cap: limits.node_depth as u64,
+                unit: "levels",
+            });
+        }
         reached[n] = true;
-        stack.extend(nodes[n].children.iter().copied());
+        stack.extend(nodes[n].children.iter().map(|&c| (c, depth + 1)));
     }
     if let Some(looped) = reached.iter().position(|r| !r) {
         return Err(GltfError::Nodes(format!("loops through node {looped}")));
@@ -87,6 +110,13 @@ pub(super) fn read_nodes(
         None => parentless,
     };
     Ok((nodes, roots))
+}
+
+/// `rotation` made unit length, or `None` when it has no direction to
+/// keep: zero, or not finite.
+fn unit_rotation(rotation: [f32; 4]) -> Option<[f32; 4]> {
+    let length = rotation.iter().map(|c| c * c).sum::<f32>().sqrt();
+    (length.is_finite() && length > 1e-6).then(|| rotation.map(|c| c / length))
 }
 
 pub(super) fn read_cameras(document: &Document) -> Vec<Camera> {

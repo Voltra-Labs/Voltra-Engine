@@ -107,3 +107,60 @@ fn an_outline_refuses_what_the_json_shows() {
         Err(GltfError::Nodes(_))
     ));
 }
+
+#[test]
+fn a_glbs_outline_needs_only_its_json_chunk() {
+    let glb = crate_with_lid().to_glb();
+    let range =
+        fanalor_gltf::glb_json_range(&glb[..fanalor_gltf::GLB_HEAD_BYTES], &Limits::DEFAULT)
+            .expect("a GLB header")
+            .expect("a GLB");
+    assert!(range.end < glb.len(), "the binary chunk is past it");
+    let whole = outline(&glb, &Limits::DEFAULT).expect("outlined");
+    let json_only = outline(&glb[range], &Limits::DEFAULT).expect("outlined");
+    assert_eq!(whole, json_only);
+
+    let gltf = crate_with_lid().to_gltf();
+    assert_eq!(
+        fanalor_gltf::glb_json_range(gltf.as_bytes(), &Limits::DEFAULT),
+        Ok(None),
+        "a .gltf is all JSON"
+    );
+}
+
+#[test]
+fn an_outline_is_held_to_the_json_cap() {
+    let glb = crate_with_lid().to_glb();
+    let json = u32::from_le_bytes([glb[12], glb[13], glb[14], glb[15]]) as usize;
+    let tight = Limits {
+        json_bytes: json - 1,
+        ..Limits::DEFAULT
+    };
+    for refused in [
+        fanalor_gltf::glb_json_range(&glb[..fanalor_gltf::GLB_HEAD_BYTES], &tight).map(|_| ()),
+        outline(&glb, &tight).map(|_| ()),
+        outline(
+            crate_with_lid().to_gltf().as_bytes(),
+            &Limits {
+                json_bytes: 64,
+                ..Limits::DEFAULT
+            },
+        )
+        .map(|_| ()),
+    ] {
+        assert!(
+            matches!(&refused, Err(GltfError::OverCap { what, .. }) if what == "the JSON"),
+            "{refused:?}"
+        );
+    }
+    let mut not_json = glb.clone();
+    not_json[16..20].copy_from_slice(b"BIN\0");
+    assert!(matches!(
+        fanalor_gltf::glb_json_range(&not_json[..20], &Limits::DEFAULT),
+        Err(GltfError::Malformed(_))
+    ));
+    assert!(matches!(
+        fanalor_gltf::glb_json_range(&glb[..10], &Limits::DEFAULT),
+        Err(GltfError::Malformed(_))
+    ));
+}
