@@ -196,3 +196,26 @@ fn nothing_is_laid_out_behind_the_eye() {
     let screen = looking(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
     assert!(Layout3D::new(Tool::Rotate, &screen, &frame_at(Vec3::new(0.0, 0.0, 9.0))).is_none());
 }
+
+#[test]
+fn a_part_behind_the_eye_is_left_out_and_the_rest_kept() {
+    use fanalor_render::glam::Affine3A;
+    use fanalor_scene::Projection3D;
+    // A 170° view five metres off: the Z arm, toward the eye, is some
+    // eleven metres long at this depth and reaches behind it.
+    let view = Projection3D::Perspective {
+        fov_y_degrees: 170.0,
+        near: 0.1,
+        far: None,
+    }
+    .view(
+        Affine3A::from_translation(Vec3::new(0.0, 0.0, 5.0)),
+        800.0 / 600.0,
+    );
+    let screen = Screen3D::new(view, Vec2::new(800.0, 600.0)).expect("an area");
+    let layout =
+        Layout3D::new(Tool::Translate, &screen, &frame_at(Vec3::ZERO)).expect("origin in front");
+    let arms: Vec<Axis3> = layout.arms.iter().map(|arm| arm.axis).collect();
+    assert_eq!(arms, vec![Axis3::X, Axis3::Y]);
+    assert!(layout.planes.iter().all(|square| square.normal == Axis3::Z));
+}

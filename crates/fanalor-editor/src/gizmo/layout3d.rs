@@ -104,7 +104,8 @@ pub struct Layout3D {
 
 impl Layout3D {
     /// `tool`'s gizmo over `frame` through `screen`; `None` when the origin
-    /// is behind the eye, where there is nothing to draw it at.
+    /// is behind the eye, where there is nothing to draw it at. An arm, a
+    /// square or a ring reaching behind the eye is left out on its own.
     pub fn new(tool: Tool, screen: &Screen3D, frame: &GizmoFrame3D) -> Option<Self> {
         let origin = screen.project(frame.origin)?;
         let per_point = screen.metres_per_point(frame.origin)?;
@@ -120,7 +121,11 @@ impl Layout3D {
             Tool::Translate | Tool::Scale => {
                 let length = AXIS_LENGTH * per_point;
                 for axis in Axis3::ALL {
-                    let tip = screen.project(frame.origin + frame.axis(axis) * length)?;
+                    // A part behind the eye — only under a very wide view —
+                    // is left out; the rest of the gizmo is still there.
+                    let Some(tip) = screen.project(frame.origin + frame.axis(axis) * length) else {
+                        continue;
+                    };
                     let share = tip.distance(origin) / AXIS_LENGTH;
                     layout.arms.push(Arm {
                         axis,
@@ -130,20 +135,20 @@ impl Layout3D {
                     });
                 }
                 if tool == Tool::Translate {
-                    for normal in Axis3::ALL {
-                        layout
-                            .planes
-                            .push(plane(screen, frame, normal, length, toward_eye)?);
-                    }
+                    layout.planes.extend(
+                        Axis3::ALL
+                            .into_iter()
+                            .filter_map(|normal| plane(screen, frame, normal, length, toward_eye)),
+                    );
                 }
             }
             Tool::Rotate => {
                 let radius = RING_RADIUS * per_point;
-                for axis in Axis3::ALL {
-                    layout
-                        .rings
-                        .push(ring(screen, frame, axis, radius, toward_eye)?);
-                }
+                layout.rings.extend(
+                    Axis3::ALL
+                        .into_iter()
+                        .filter_map(|axis| ring(screen, frame, axis, radius, toward_eye)),
+                );
             }
         }
         Some(layout)

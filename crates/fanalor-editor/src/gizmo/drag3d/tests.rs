@@ -376,3 +376,5 @@ fn a_free_drag_moves_by_the_difference_and_scales_by_the_ratio() {
     let factors = stretched(grown.change_at(Vec3::new(3.0, 0.0, 0.0), None));
     assert!(factors.distance(Vec3::splat(3.0)) < 1e-6, "{factors}");
 }
+
+mod limits;

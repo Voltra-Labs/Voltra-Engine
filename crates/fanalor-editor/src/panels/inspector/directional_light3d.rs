@@ -28,6 +28,9 @@ pub(super) fn show(
             // A popup, as every colour field is: see `sprite::show`.
             let popup = ui.auto_id_with("popup");
             let response = crate::panels::colour_edit::rgb(ui, &mut light.color);
+            if fields.field("color") {
+                crate::panels::colour_edit::mark_mixed(ui, &response);
+            }
             if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
                 claim = Some("Set light colour");
             }

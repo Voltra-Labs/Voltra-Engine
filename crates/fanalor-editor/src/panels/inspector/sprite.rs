@@ -31,7 +31,8 @@ pub(super) fn show(
 
     let mut claim = None;
     egui::Grid::new("sprite").num_columns(2).show(ui, |ui| {
-        // A colour button has no mixed state: the label carries it.
+        // A colour button has no mixed state: the label carries it, and a
+        // dash across the swatch.
         mixed::label(ui, "colour", mixed.field("color"));
         // The colour is edited inside a popup, so the button itself is never
         // dragged or focused while the value moves and [`active`] would report
@@ -42,6 +43,9 @@ pub(super) fn show(
         // widget will derive a line later.
         let popup = ui.auto_id_with("popup");
         let response = crate::panels::colour_edit::rgba(ui, &mut sprite.color);
+        if mixed.field("color") {
+            crate::panels::colour_edit::mark_mixed(ui, &response);
+        }
         if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
             claim = claim.or(Some("Set colour"));
         }

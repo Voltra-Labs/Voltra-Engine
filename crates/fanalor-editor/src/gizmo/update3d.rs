@@ -12,6 +12,7 @@
 use fanalor_core::egui::{Key, PointerButton, Response, Ui};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
+use fanalor_scene::Transform3D;
 
 use super::drag3d::Drag3D;
 use super::grip3d::{Basis3D, Grip3D};
@@ -140,7 +141,9 @@ impl Gizmo {
             frame: carried.frame,
             space: stance.space,
             basis,
-            start_scale: carried.primary.scale,
+            start_scale: world
+                .get::<Transform3D>(carried.primary_entity)
+                .map_or(carried.primary.scale, |local| local.scale),
         };
         // A plane seen edge-on meets the press nowhere: not a grab.
         let Some(drag) = Drag3D::begin(grip, ray) else {

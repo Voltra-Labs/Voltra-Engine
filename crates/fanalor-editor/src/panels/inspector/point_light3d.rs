@@ -52,6 +52,9 @@ pub(super) fn shared(
     mixed::label(ui, "colour", fields.field("color"));
     let popup = ui.auto_id_with("popup");
     let response = crate::panels::colour_edit::rgb(ui, color);
+    if fields.field("color") {
+        crate::panels::colour_edit::mark_mixed(ui, &response);
+    }
     if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
         claim = Some("Set light colour");
     }

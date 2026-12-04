@@ -49,7 +49,7 @@ pub struct Grip3D {
     pub space: HandleSpace,
     /// The view it was grabbed in.
     pub basis: Basis3D,
-    /// The primary's scale.
+    /// The primary's own (local) scale: what a snapped scale rounds.
     pub start_scale: Vec3,
 }
 

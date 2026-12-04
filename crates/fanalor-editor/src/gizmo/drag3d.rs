@@ -19,7 +19,7 @@ use fanalor_render::glam::{Quat, Vec3};
 
 use super::change3d::Change3D;
 use super::constraint3d::Constraint;
-use super::drag::{ratio, wrap, MIN_OFFSET};
+use super::drag::{ratio, wrap, MIN_OFFSET, MIN_SCALE};
 use super::grip3d::{Basis3D, Grip3D};
 use super::handle::{AXIS_LENGTH, RING_RADIUS};
 use super::handle3d::{GizmoFrame3D, Handle3D, HandleSpace};
@@ -45,7 +45,8 @@ pub struct Drag3D {
     pub frame: GizmoFrame3D,
     /// Global or local: what a snapped move rounds.
     pub space: HandleSpace,
-    /// The primary's scale at the grab: what a snapped scale rounds.
+    /// The primary's own (local) scale at the grab: what a snapped scale
+    /// rounds, as the inspector shows it.
     start_scale: Vec3,
     constraint: Constraint,
     basis: Basis3D,
@@ -155,7 +156,18 @@ impl Drag3D {
                         target[k] = round_to(target[k], step);
                     }
                 }
-                target - self.frame.origin
+                let snapped = target - self.frame.origin;
+                if self.handle == Handle3D::Screen && self.constraint != Constraint::Space {
+                    // The centre moves on the view plane (the bridge's free
+                    // move, met in space, moves anywhere): what the grid
+                    // put in or out of the screen comes off again, so the
+                    // entity stays at the depth it was grabbed at (on the
+                    // grid exactly on the axes across a view along one).
+                    let forward = self.basis.forward;
+                    snapped - forward * snapped.dot(forward)
+                } else {
+                    snapped
+                }
             }
             HandleSpace::Local => {
                 let mut local = self.frame.rotation.inverse() * delta;
@@ -229,7 +241,13 @@ impl Drag3D {
                 let delta = point - self.grab;
                 let grown = (delta.dot(self.basis.right) + delta.dot(self.basis.up))
                     / (AXIS_LENGTH * self.basis.per_point);
-                Vec3::splat(if grown.is_finite() { 1.0 + grown } else { 1.0 })
+                // Never through zero to a mirror image: the centre only
+                // shrinks toward nothing.
+                Vec3::splat(if grown.is_finite() {
+                    (1.0 + grown).max(MIN_SCALE)
+                } else {
+                    1.0
+                })
             }
         };
         let Some(step) = snap else {

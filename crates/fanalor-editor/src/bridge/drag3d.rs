@@ -6,7 +6,9 @@
 //! handle `axis` names (its line or plane) rather than met by a ray; with
 //! no axis a move goes by the points' difference and a scale by the ratio
 //! of their distances from the entity. The entity named is dragged alone,
-//! about its own origin, as the 2D `drag` drags it.
+//! about its own origin, as the 2D `drag` drags it. A turn goes the
+//! shorter way round from `from` to `to`, so one drag turns less than
+//! 180°; more takes two.
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec2, Vec3};
@@ -88,13 +90,18 @@ pub(super) fn drag(
         frame,
         space,
         basis,
-        start_scale: start.scale,
+        start_scale: world
+            .get::<fanalor_scene::Transform3D>(target)
+            .map_or(start.scale, |local| local.scale),
     };
     let mut drag = match handle {
         Some(_) => Drag3D::begin_at(grip, from),
         None => grip.free(from),
     };
-    // Through the middle as well, so a turn knows which way it went round.
+    // Through the middle as well, so a turn knows which way it went round:
+    // the two points are all the bridge names, so a turn is the shorter
+    // way from one to the other — less than half a turn. A turn of more
+    // is two drags.
     drag.change_at(from.lerp(to, 0.5), None);
     let change = drag.change_at(to, tools.snap.increment(tool, false));
     let mut held = Held3D::new(drag, target, vec![(target, start)], world, tools.hints);
