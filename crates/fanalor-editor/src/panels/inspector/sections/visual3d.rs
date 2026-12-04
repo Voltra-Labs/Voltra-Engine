@@ -81,7 +81,7 @@ pub(super) fn show(
     ) {
         ui.separator();
         mixed::marker(ui, multi, &[Environment3D::NAME]);
-        claim = claim.or(environment3d::show(ui, environment));
+        claim = claim.or(environment3d::show(ui, entity, environment));
     }
     claim
 }

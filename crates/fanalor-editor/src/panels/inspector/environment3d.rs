@@ -1,6 +1,7 @@
 //! The 3D world's surroundings: its ambient light, background and fog.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
+use fanalor_ecs::Entity;
 use fanalor_scene::{Ambient3D, Background3D, Environment3D, Fog3D};
 
 use super::active;
@@ -9,8 +10,13 @@ use super::path_field::{self, PathEdit};
 /// The ambient light — a colour (linear, picked in sRGB) or the sky's own
 /// — and its energy, the background — the camera's clear, a colour, a
 /// gradient sky or a panorama (a `.hdr` typed or dropped) — and the fog,
-/// on or off; what cannot be drawn, under them.
-pub(super) fn show(ui: &mut Ui, environment: &mut Environment3D) -> Option<&'static str> {
+/// on or off; what cannot be drawn, under them. `entity` is the one it is
+/// on, which a panorama chosen before its path is remembered by.
+pub(super) fn show(
+    ui: &mut Ui,
+    entity: Entity,
+    environment: &mut Environment3D,
+) -> Option<&'static str> {
     ui.label(RichText::new(Environment3D::NAME).strong()).on_hover_text(
         "on a camera, that camera's; on any other entity, the world's, for every camera without one",
     );
@@ -39,10 +45,10 @@ pub(super) fn show(ui: &mut Ui, environment: &mut Environment3D) -> Option<&'sta
 
             ui.label("background")
                 .on_hover_text("what is drawn where no mesh is");
-            claim = claim.or(background(ui, &mut environment.background));
+            claim = claim.or(background(ui, entity, &mut environment.background));
             ui.end_row();
             claim = claim.or(background_colours(ui, &mut environment.background));
-            claim = claim.or(panorama(ui, &mut environment.background));
+            claim = claim.or(panorama(ui, entity, &mut environment.background));
 
             ui.label("fog").on_hover_text(
                 "a medium filling the world, denser below its height: distant things fade into it",
@@ -112,8 +118,8 @@ fn ambient(ui: &mut Ui, ambient: &mut Ambient3D) -> Option<&'static str> {
 /// The background's kind: the camera's clear, a colour, a gradient — a
 /// new gradient starting from a daylight sky — or a panorama, which is
 /// set once its path is (the row [`panorama`] shows on choosing it).
-fn background(ui: &mut Ui, background: &mut Background3D) -> Option<&'static str> {
-    let pending = ui.id().with("environment3d_panorama_pending");
+fn background(ui: &mut Ui, entity: Entity, background: &mut Background3D) -> Option<&'static str> {
+    let pending = panorama_pending(entity);
     let shown = match background {
         Background3D::Clear => "the camera's clear",
         Background3D::Color(_) => "colour",
@@ -156,8 +162,8 @@ fn background(ui: &mut Ui, background: &mut Background3D) -> Option<&'static str
 /// The panorama's path, a row: typed, or a `.hdr` dropped from the
 /// browser. Shown for a panorama, and once one is chosen before it has a
 /// path — the background stays what it was until one is given.
-fn panorama(ui: &mut Ui, background: &mut Background3D) -> Option<&'static str> {
-    let pending = ui.id().with("environment3d_panorama_pending");
+fn panorama(ui: &mut Ui, entity: Entity, background: &mut Background3D) -> Option<&'static str> {
+    let pending = panorama_pending(entity);
     let committed = match background {
         Background3D::Panorama { path } => path.as_str().to_owned(),
         _ if ui.ctx().data(|data| data.get_temp::<bool>(pending)) == Some(true) => String::new(),
@@ -185,6 +191,13 @@ fn panorama(ui: &mut Ui, background: &mut Background3D) -> Option<&'static str> 
     ui.ctx().data_mut(|data| data.remove::<bool>(pending));
     *background = Background3D::Panorama { path };
     Some("Set background")
+}
+
+/// Where whether `entity`'s environment has a panorama chosen and no path
+/// yet is kept: by the entity, so another entity's section — or this one
+/// drawn under another parent id — never reads it.
+fn panorama_pending(entity: Entity) -> egui::Id {
+    egui::Id::new(("environment3d_panorama_pending", entity))
 }
 
 /// The background's colours, a row each.
