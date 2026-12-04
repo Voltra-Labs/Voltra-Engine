@@ -115,7 +115,7 @@ prefab::spawn(world, &registry, prefabs.get(handle), &Transform3D::default())?;
 ```
 
 An instance is one entity per node of the file, under a root named after
-the file (`car`):
+the file (`car`) and its child `Import`, which holds the import scale:
 
 - each node keeps its **name** and its **transform** (translation,
   rotation, scale) relative to its parent, so the instance is the model
@@ -125,9 +125,11 @@ the file (`car`):
   each further primitive of the mesh is a child entity of its own;
 - a node with a `KHR_lights_punctual` light gets a `DirectionalLight3D`,
   `PointLight3D` or `SpotLight3D`, its lux or candela converted to the
-  engine's energy; a light with no range gets the default 5 m;
+  engine's energy; a light with no range gets the default 5 m (the log
+  says so once per model);
 - a node with a camera gets a `Camera3D`, **inactive** — placing a model
   never takes over the game's view; turn it on from a game when wanted.
+  A field of view or plane it cannot draw becomes the default.
 
 The root's transform is the instance's placement: move, turn and scale
 the root freely.
@@ -143,8 +145,12 @@ every re-export, and Revert puts them back to the file's.
 What keeps an override attached is the node's **path**: its name and its
 parents' names from the root. Keep the names in your 3D tool and the
 overrides survive any other change — moved vertices, new materials, new
-nodes elsewhere. Two siblings with one name (`Wheel`, `Wheel`) are told
-apart by their order among themselves. **Rename a node** and it is a new
+nodes elsewhere. A node with no name is `Node`. Two siblings with one
+name (`Wheel`, `Wheel`) are told apart by their order among themselves —
+so adding a third `Wheel` before them, or swapping two, moves an override
+to whichever wheel now stands in its place: give such nodes distinct
+names when they carry overrides. Names are compared exactly, byte for
+byte. **Rename a node** and it is a new
 node to the engine: the old one's entity goes, the renamed one arrives as
 the file has it, and the log says which overrides were lost:
 
@@ -171,8 +177,10 @@ missing file means every default, and a default is not written:
 )
 ```
 
-- **`scale`**: multiplies the model's top nodes — 0.01 for a file
-  authored in centimetres. Must be a positive number.
+- **`scale`**: scales the whole model through its `Import` entity — 0.01
+  for a file authored in centimetres — and its lights' ranges and its
+  cameras' planes with it. Must be a positive number. An instance that
+  moved one of the model's nodes still takes a new scale.
 - **`materials`**: a surface material used instead of the file's, by the
   file's material name. A name the file does not have does nothing.
 - **`colliders`**: `None` (the default), `Convex` (a hull per mesh) or
@@ -181,9 +189,13 @@ missing file means every default, and a default is not written:
 
 Select an instance's root and the inspector shows them: edit, then
 **Save import settings** — the file is written and every instance of the
-model in the scene follows at once, keeping its overrides (one undo entry
-for the scene's side; the file stays written). Saving the file from a
-text editor does the same in a running game. A settings file that will
+model in the scene follows at once, keeping its overrides. Like Unity's
+import settings, a Save is not undone by Undo: the file is the model's,
+not the scene's, and edits made before it undo as before. If the file
+changes on disk while you edit — a text editor, a teammate's commit —
+the section reads it again (your edits kept, and said). Overrides a
+Save lost with nodes are listed under it. Saving the file from a text
+editor does the same in a running game. A settings file that will
 not read is said in the log, and the model is imported with the defaults
 rather than left out.
 
@@ -205,7 +217,9 @@ loaded again.
 - Dragging a model onto a surface: stage 146. A variant of a model,
   replacing a material that has no name, per-node import options.
 - Loading a large model without a hitch: its first load is parsed on the
-  frame it is first drawn.
+  frame it is first drawn (thumbnails: two a frame).
+- Telling same-named siblings apart when they are reordered; undoing a
+  Save of import settings.
 - Skins and animations: stages 154–155.
 - The file's texture samplers (wrapping, filtering), a texture reading
   `TEXCOORD_1`, a different `KHR_texture_transform` per texture (the base

@@ -141,7 +141,19 @@ stages land, for the 0.5 entry.
   `EntryKind::Model` and `ModelImport` in the asset browser, a model's
   tile drawn whole (`UiFrame::model_preview`), Instantiate at the
   origin, `t:model`, import settings in the inspector on an instance's
-  root. `GltfBuilder::add_top_level_json` in the testkit.
+  root. `GltfBuilder::add_top_level_json` in the testkit. Hardened after
+  review: record ids hash the parent's id and the segment
+  (`record_path::child_id`, `root_id`, `import_id`), an empty name is
+  `Node`, colliding records refuse the file; the import scale lives on
+  an `Import` record (`model::IMPORT_NAME`) and scales light ranges and
+  camera planes; `Limits::node_depth` (512) and `node_name_bytes` (1024);
+  rotations made unit; `glb_json_range`, `GLB_HEAD_BYTES` and
+  `fs::read_range`, so an outline reads a GLB's JSON chunk only;
+  `model::write_import` (atomic) replaces `ModelImport::write`
+  (`ModelImport::file_text`); `Models::dependencies_of`; a sync reports
+  every lost override; thumbnails two a frame, redrawn per file, their
+  models let go; the inspector's draft follows the disk, and a Save of
+  import settings is not an undo entry.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
