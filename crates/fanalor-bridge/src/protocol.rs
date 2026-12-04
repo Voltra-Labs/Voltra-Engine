@@ -395,29 +395,6 @@ pub enum Command {
     },
 }
 
-/// A point a [`Command::Drag`] names, world units: `[x, y]` in the 2D
-/// world, `[x, y, z]` in the 3D one.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum DragPoint {
-    /// A 2D world point.
-    D2([f32; 2]),
-    /// A 3D world point.
-    D3([f32; 3]),
-}
-
-impl From<[f32; 2]> for DragPoint {
-    fn from(point: [f32; 2]) -> Self {
-        Self::D2(point)
-    }
-}
-
-impl From<[f32; 3]> for DragPoint {
-    fn from(point: [f32; 3]) -> Self {
-        Self::D3(point)
-    }
-}
-
 impl Command {
     /// What an undo entry made by this command is called.
     pub fn label(&self) -> &'static str {
@@ -434,6 +411,9 @@ impl Command {
         }
     }
 }
+
+mod drag_point;
+pub use drag_point::DragPoint;
 
 #[cfg(test)]
 mod tests;
