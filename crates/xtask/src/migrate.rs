@@ -9,6 +9,10 @@
 //! hand — fields left to their defaults, keys out of order — is listed too,
 //! not only an older version.
 //!
+//! `--check` also fails on an old component name in a file that says it is
+//! a later version ([`stale`]): the load does not rename those, and a
+//! migration cannot tell them from a game's own component.
+//!
 //! A rewrite keeps no comment but the leading block: one inside the
 //! entities is dropped, as an editor save drops it.
 //!
@@ -68,6 +72,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
     let registry = ComponentRegistry::with_defaults();
     let mut outdated = Vec::new();
     let mut seen = 0;
+    let mut stale = Vec::new();
     for folder in &folders {
         if !folder.is_dir() {
             return Err(format!("{} is not a folder", folder.display()));
@@ -75,6 +80,9 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
         let (found, files) = survey(folder, &registry)?;
         seen += found;
         outdated.extend(files);
+        if check {
+            stale.extend(stale::stale_in(folder, &registry)?);
+        }
     }
     let shown = |path: &Path| {
         path.strip_prefix(workspace)
@@ -85,6 +93,16 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
     if check {
         for file in &outdated {
             println!("out of date: {} ({:?})", shown(&file.path), file.kind);
+        }
+        for line in &stale {
+            println!("old name: {line}");
+        }
+        if !stale.is_empty() {
+            return Err(format!(
+                "{} component names are from an older version than their file says; \
+                 rename them by hand (`cargo xtask migrate` cannot: the file is already current)",
+                stale.len()
+            ));
         }
         if outdated.is_empty() {
             println!("{seen} scene, prefab and clip files are up to date");
@@ -281,6 +299,8 @@ fn clip_text(text: &str) -> Result<String, String> {
     let clip: AnimationClip = ron::from_str(text).map_err(|e| e.to_string())?;
     fanalor_scene::ron_store::to_text(&clip).map_err(|e| e.to_string())
 }
+
+mod stale;
 
 #[cfg(test)]
 mod tests;
