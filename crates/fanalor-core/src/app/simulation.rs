@@ -6,7 +6,6 @@
 //! of here is what stops a game binary carrying it forever.
 
 use crate::app::App;
-use fanalor_physics3d::PhysicsWorld3D;
 
 /// The simulation switch, plus the requests that override it for one frame.
 #[derive(Debug, Default)]
@@ -88,7 +87,20 @@ impl App {
         };
 
         let step = self.physics_world.step();
-        for _ in 0..requested.saturating_add(owed) {
+        let steps = requested.saturating_add(owed);
+        // A model a mesh collider names is loaded before the first step
+        // that would build it, not by this frame's draw after the step: a
+        // level's floor that collides from its second frame on has already
+        // let its first frame's bodies through.
+        if steps > 0
+            && self
+                .world
+                .components::<fanalor_scene::Collider3D>()
+                .is_some()
+        {
+            self.resolve_models();
+        }
+        for _ in 0..steps {
             // Before the step, not after: a force the tick applies is meant to
             // act during the step that follows it, which is the whole reason
             // the hook is per step rather than per frame.
@@ -107,8 +119,9 @@ impl App {
             }
             // The 3D world after the 2D one, in the same tick: the two never
             // interact, and a world with no 3D body (every 2D game) pays
-            // nothing for it.
-            if PhysicsWorld3D::has_bodies(&self.world) {
+            // nothing for it — unless the last body just went, and what it
+            // touched must still end.
+            if self.physics_world_3d.needs_step(&self.world) {
                 let _step = fanalor_profile::scope("step 3d");
                 // A big 3D world spreads its step over the engine's pool rather
                 // than starting threads of its own.
@@ -120,13 +133,16 @@ impl App {
                 let (meshes, jobs) = self.world3d.physics_inputs(big);
                 self.physics_world_3d
                     .step_on(&mut self.world, meshes, self.gravity_3d, step, jobs);
+            } else {
+                self.physics_world_3d.skip_step();
             }
             // Where the lag-compensated colliders ended this step: the
             // server's tick, as its snapshot will say.
             self.net.record_poses(&self.world);
             // Every step's events, not just the last one's: the per-frame tick
             // gets one turn per frame and a frame can owe several steps.
-            self.pending_physics.gather(&self.physics_world);
+            self.pending_physics
+                .gather(&self.physics_world, &self.physics_world_3d);
         }
     }
 }
