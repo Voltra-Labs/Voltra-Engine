@@ -151,6 +151,31 @@ impl ImpulseCache {
         next.last = Some(pair);
     }
 
+    /// Carries the last step's impulses of every pair `resting` names into
+    /// the next one untouched — a pair asleep, not solved this step, whose
+    /// points must still be warm when it wakes (2D's `keep`). A pair this
+    /// step recorded keeps what it recorded.
+    pub fn keep(&mut self, mut resting: impl FnMut((Entity, Entity)) -> bool) {
+        let mut kept: Vec<((Entity, Entity), (usize, usize))> = self
+            .current
+            .pairs
+            .iter()
+            .filter(|(pair, _)| !self.next.pairs.contains_key(*pair) && resting(**pair))
+            .map(|(pair, range)| (*pair, *range))
+            .collect();
+        // In the order they were recorded, so the cache does not depend on
+        // the map's.
+        kept.sort_unstable_by_key(|(_, (start, _))| *start);
+        for (pair, (start, end)) in kept {
+            let at = self.next.points.len();
+            self.next
+                .points
+                .extend_from_slice(&self.current.points[start..end]);
+            self.next.pairs.insert(pair, (at, self.next.points.len()));
+        }
+        self.next.last = None;
+    }
+
     /// Ends the step: what was recorded becomes what is warm started from,
     /// and every point not recorded — its pair apart, or despawned — is
     /// forgotten.
@@ -223,6 +248,30 @@ mod tests {
         );
         cache.commit();
         assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn a_resting_pair_is_kept_warm_and_the_rest_forgotten() {
+        let mut world = World::new();
+        let (a, b, c) = (world.spawn(), world.spawn(), world.spawn());
+        let mut cache = ImpulseCache::default();
+        cache.record((a, b, [0, 0, 1, 1]), held(5.0, Vec3::ZERO));
+        cache.record((b, c, [0, 0, 1, 1]), held(7.0, Vec3::ZERO));
+        cache.commit();
+
+        // A step that solved neither pair: (a, b) is asleep, (b, c) apart.
+        cache.keep(|pair| pair == (a, b));
+        cache.commit();
+
+        assert_eq!(
+            cache.warm_start((a, b), &[point(1, Vec3::ZERO)])[0].normal,
+            5.0
+        );
+        assert_eq!(
+            cache.warm_start((b, c), &[point(1, Vec3::ZERO)])[0].normal,
+            0.0
+        );
+        assert_eq!(cache.len(), 1);
     }
 
     #[test]

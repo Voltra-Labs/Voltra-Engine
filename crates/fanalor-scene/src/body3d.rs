@@ -72,10 +72,20 @@ pub struct RigidBody3D {
     /// tip but not spin.
     #[serde(default)]
     pub lock_rotation: [bool; 3],
+    /// Whether the body may fall asleep once it and everything it rests on
+    /// have been still for a while: left out of the step until something
+    /// touches or moves it. Off for a body a game drives in ways the
+    /// simulation cannot see. On by default, as 2D's.
+    #[serde(default = "yes")]
+    pub can_sleep: bool,
 }
 
 fn one() -> f32 {
     1.0
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for RigidBody3D {
@@ -92,6 +102,7 @@ impl Default for RigidBody3D {
             angular_damping: 0.0,
             lock_translation: [false; 3],
             lock_rotation: [false; 3],
+            can_sleep: true,
         }
     }
 }
@@ -159,6 +170,7 @@ mod tests {
             gravity_scale: 0.5,
             lock_translation: [false, false, true],
             lock_rotation: [true, false, true],
+            can_sleep: false,
             ..RigidBody3D::with_density(600.0)
         };
 
@@ -174,5 +186,6 @@ mod tests {
 
         assert_eq!(body.mass, BodyMass3D::Total(1.0));
         assert_eq!(body.gravity_scale, 1.0);
+        assert!(body.can_sleep, "a 0.5 file's body may sleep");
     }
 }

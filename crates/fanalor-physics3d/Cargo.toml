@@ -19,5 +19,7 @@ log.workspace = true
 parry3d.workspace = true
 
 [dev-dependencies]
+# glTF outlines for the level test: a model's generated colliders.
+fanalor-testkit.workspace = true
 # The gate's numbers, printed with `RUST_LOG=info … --nocapture`.
 env_logger.workspace = true

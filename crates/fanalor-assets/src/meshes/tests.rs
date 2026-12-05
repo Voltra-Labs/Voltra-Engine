@@ -85,3 +85,32 @@ fn the_builtins_upload_once() {
     }
     meshes.upload(&device);
 }
+
+#[test]
+fn a_mesh_s_revision_changes_with_its_triangles_and_never_comes_back() {
+    let mut meshes = Meshes::new();
+    let path = AssetPath::new("models/level.glb#Mesh0/Primitive0").expect("a path");
+    let file = MeshPath::File(path.clone());
+    let cube = MeshPath::Builtin(BuiltinMesh::Cube);
+    let data = || BuiltinMesh::Plane.generate();
+    assert_eq!(meshes.revision_of(&file), None, "not stored");
+    assert!(meshes.data_of(&file).is_none());
+    assert_eq!(meshes.revision_of(&cube), Some(0));
+    assert!(meshes.data_of(&cube).is_some());
+
+    meshes.insert_file(&path, data()).expect("drawable");
+    let first = meshes.revision_of(&file).expect("stored");
+    meshes.insert_file(&path, data()).expect("drawable");
+    let second = meshes.revision_of(&file).expect("stored");
+    meshes.remove_file(&path);
+    meshes.insert_file(&path, data()).expect("drawable");
+    let third = meshes.revision_of(&file).expect("stored");
+
+    // Three stores, three revisions: a re-import or a reload after a let
+    // go is new triangles to whatever was built from the old ones.
+    assert!(first != second && second != third && first != third);
+    assert_eq!(
+        meshes.data_of(&file).map(|d| d.indices.len()),
+        Some(data().indices.len())
+    );
+}

@@ -42,9 +42,10 @@ pub fn resolve_parents(world: &mut World) {
         // file. Warned rather than repaired: dropping the link or the body
         // would both be edits to someone's scene, made without asking, on the
         // strength of a rule this build happens to have today.
-        if super::link::takes_part_in_physics(world, entity) {
+        if super::link::must_be_root(world, entity) {
             log::warn!(
-                "{entity:?} is parented and takes part in physics; the solver reads its transform as world space"
+                "{entity:?} is parented and is a body or a 2D collider; the solver reads its \
+                 transform as world space"
             );
         }
 

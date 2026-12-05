@@ -26,10 +26,13 @@ pub struct Sweep {
     pub tests: usize,
 }
 
-/// Every pair of `placed` whose bounds overlap and which can push each
-/// other: at least one side dynamic. Static and kinematic geometry never
-/// collides with itself. With `jobs`, [`PARALLEL_COLLIDERS`] or more are
-/// swept in parallel; the pairs come out the same.
+/// Every pair of `placed` whose bounds overlap and which can matter: at
+/// least one side dynamic or a sensor (2D's rule: static and kinematic
+/// geometry never collides with itself, a sensor still reports what it
+/// overlaps), not two colliders of one compound, and each side on a layer
+/// the other looks at ([`CollisionLayers`](fanalor_scene::CollisionLayers),
+/// symmetric). With `jobs`, [`PARALLEL_COLLIDERS`] or more are swept in
+/// parallel; the pairs come out the same.
 pub fn sweep(placed: &[Placed], jobs: Option<&JobPool>) -> Sweep {
     let axis = widest_axis(placed);
     let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
@@ -50,8 +53,11 @@ pub fn sweep(placed: &[Placed], jobs: Option<&JobPool>) -> Sweep {
                 collider.aabb.maxs[v],
             ],
             order: collider.entity.index(),
+            owner: collider.owner,
             slot,
-            dynamic: collider.dynamic,
+            moves: collider.dynamic || collider.sensor,
+            layers: collider.layers.layers,
+            mask: collider.layers.mask,
         })
         .collect();
     sorted.sort_unstable_by(|a, b| a.low.total_cmp(&b.low).then(a.order.cmp(&b.order)));
@@ -107,7 +113,10 @@ impl Run {
             let a = &sorted[i];
             for b in sorted[i + 1..].iter().take_while(|b| b.low <= a.high) {
                 self.tests += 1;
-                if (a.dynamic || b.dynamic)
+                if (a.moves || b.moves)
+                    && a.owner != b.owner
+                    && a.mask & b.layers != 0
+                    && b.mask & a.layers != 0
                     && a.across[0] <= b.across[1]
                     && a.across[1] >= b.across[0]
                     && a.across[2] <= b.across[3]
@@ -134,10 +143,17 @@ struct Entry {
     across: [f32; 4],
     /// The entity's index: ties and pairs are ordered by it.
     order: u32,
+    /// What it moves with: two colliders of one compound never pair.
+    owner: fanalor_ecs::Entity,
     /// Its index in `placed`.
     slot: usize,
-    /// Whether it has a dynamic body.
-    dynamic: bool,
+    /// Whether a pair with it is worth testing: it has a dynamic body or
+    /// is a sensor.
+    moves: bool,
+    /// The layers it is on.
+    layers: u32,
+    /// The layers it looks at.
+    mask: u32,
 }
 
 /// The axis the bounds' centres vary most along.
@@ -243,6 +259,32 @@ mod tests {
         );
 
         assert!(pairs(&world).is_empty());
+    }
+
+    #[test]
+    fn a_compound_never_pairs_with_itself_and_layers_and_sensors_filter() {
+        use fanalor_scene::{hierarchy, CollisionLayers, SceneId, Sensor};
+        let mut world = World::new();
+        let body = cube(&mut world, Vec3::ZERO, Some(RigidBody3D::new_dynamic(1.0)));
+        world.insert(body, SceneId::new());
+        let part = cube(&mut world, Vec3::new(0.5, 0.0, 0.0), None);
+        hierarchy::set_parent(&mut world, part, body).expect("a collider joins its body");
+        // Two walls overlapping each other: static, so no pair...
+        let wall = cube(&mut world, Vec3::new(0.0, 5.0, 0.0), None);
+        let trigger = cube(&mut world, Vec3::new(0.5, 5.0, 0.0), None);
+        // ...unless one is a sensor, which reports what it overlaps.
+        world.insert(trigger, Sensor);
+        // The body on layer 0 — its part follows it — and a ghost on layer
+        // 1, looking only at layer 1, touching both.
+        world.insert(body, CollisionLayers::on(0));
+        let ghost = cube(
+            &mut world,
+            Vec3::new(-0.5, 0.0, 0.0),
+            Some(RigidBody3D::new_dynamic(1.0)),
+        );
+        world.insert(ghost, CollisionLayers::on(1).looking_at(1));
+
+        assert_eq!(pairs(&world), vec![(wall, trigger)]);
     }
 
     #[test]

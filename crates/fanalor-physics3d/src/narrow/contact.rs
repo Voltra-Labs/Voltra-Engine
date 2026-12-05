@@ -29,15 +29,27 @@ pub struct ContactPoint3D {
 /// Where two colliders touch: one normal, up to [`MAX_POINTS`] points.
 ///
 /// The normal points from `a` to `b`. A pair touching across several of a
-/// mesh's triangles is several contacts, one per triangle.
+/// mesh's triangles is several contacts, one per triangle. `a` and `b` are
+/// the colliders; `body_a` and `body_b` what they move with — their
+/// compounds' bodies, or themselves when static — which is what the
+/// solver pushes and the events name.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Contact3D {
-    /// The lower entity of the pair.
+    /// The lower collider entity of the pair.
     pub a: Entity,
-    /// The higher entity of the pair.
+    /// The higher collider entity of the pair.
     pub b: Entity,
+    /// What `a` moves with: its body, or `a` itself when static.
+    pub body_a: Entity,
+    /// What `b` moves with.
+    pub body_b: Entity,
     /// Unit length, from `a` towards `b`.
     pub normal: Vec3,
+    /// The two colliders' materials mixed by
+    /// [`PhysicsMaterial::combine`](fanalor_scene::PhysicsMaterial::combine).
+    pub friction: f32,
+    /// Mixed the same way.
+    pub restitution: f32,
     points: [ContactPoint3D; MAX_POINTS],
     count: u8,
 }
@@ -117,10 +129,16 @@ pub(super) fn contact_of(
     for (slot, point) in points.iter_mut().zip(chosen) {
         *slot = *point;
     }
+    let (friction, restitution) =
+        fanalor_scene::PhysicsMaterial::combine(a.material.as_ref(), b.material.as_ref());
     Some(Contact3D {
         a: a.entity,
         b: b.entity,
+        body_a: a.owner,
+        body_b: b.owner,
         normal,
+        friction,
+        restitution,
         points,
         count: chosen.len().min(MAX_POINTS) as u8,
     })

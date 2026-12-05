@@ -4,7 +4,7 @@
 //! here, every refusal is decided here, and the result is what the broad
 //! phase bounds, the narrow phase collides and the mass is read from.
 
-use fanalor_assets::{MeshPath, Meshes};
+use fanalor_assets::{AssetPath, MeshPath, Meshes};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::{ColliderShape3D, Transform3D};
 use parry3d::shape::{SharedShape, TriMeshFlags};
@@ -23,9 +23,10 @@ pub enum ShapeError {
     Degenerate,
     /// A convex hull of points that enclose no volume.
     FlatHull,
-    /// A mesh that names a file: a model's primitive, which the physics
-    /// does not read as a collider yet.
-    MeshFile(String),
+    /// A model's primitive that is not loaded: the model is read when a
+    /// world with a renderer first draws or steps it, and a world with
+    /// none — a headless server — reads no model yet.
+    NotLoaded(AssetPath),
     /// A mesh whose triangles parry would not take.
     BadMesh(String),
 }
@@ -39,9 +40,11 @@ impl std::fmt::Display for ShapeError {
                 f,
                 "its hull points enclose no volume (four not on one plane are needed)"
             ),
-            Self::MeshFile(path) => write!(
+            Self::NotLoaded(path) => write!(
                 f,
-                "mesh {path} cannot be a collider: a model's mesh is not read by the physics yet"
+                "mesh {} is no loaded model's primitive (a world with no renderer reads no \
+                 model yet)",
+                path.as_str()
             ),
             Self::BadMesh(why) => write!(f, "its mesh is not a usable triangle mesh: {why}"),
         }
@@ -100,21 +103,32 @@ pub fn build(
             Ok(SharedShape::cylinder(half_height, radius))
         }
         ColliderShape3D::ConvexHull { points } => {
-            let scaled: Vec<Vec3> = points.iter().map(|point| *point * scale).collect();
-            if scaled.iter().any(|point| !point.is_finite()) {
-                return Err(ShapeError::NotFinite);
-            }
-            let shape = SharedShape::convex_hull(&scaled).ok_or(ShapeError::FlatHull)?;
-            // parry builds a "hull" of coplanar points without complaint;
-            // a hull with no volume has no inside to push anything out of.
-            let aabb = shape.compute_local_aabb();
-            if (aabb.maxs - aabb.mins).min_element() <= MIN_SIZE {
-                return Err(ShapeError::FlatHull);
-            }
-            Ok(shape)
+            hull(points.iter().map(|point| *point * scale).collect())
         }
-        ColliderShape3D::Mesh { mesh } => mesh_shape(mesh, scale, meshes),
+        ColliderShape3D::Mesh { mesh, convex } => {
+            let (vertices, triangles) = mesh_triangles(mesh, scale, meshes)?;
+            if *convex {
+                hull(vertices)
+            } else {
+                mesh_shape(vertices, triangles)
+            }
+        }
     }
+}
+
+/// The convex hull of `points`, already scaled.
+fn hull(points: Vec<Vec3>) -> Result<SharedShape, ShapeError> {
+    if points.iter().any(|point| !point.is_finite()) {
+        return Err(ShapeError::NotFinite);
+    }
+    let shape = SharedShape::convex_hull(&points).ok_or(ShapeError::FlatHull)?;
+    // parry builds a "hull" of coplanar points without complaint; a hull
+    // with no volume has no inside to push anything out of.
+    let aabb = shape.compute_local_aabb();
+    if (aabb.maxs - aabb.mins).min_element() <= MIN_SIZE {
+        return Err(ShapeError::FlatHull);
+    }
+    Ok(shape)
 }
 
 /// `size` if it is a usable length.
@@ -128,20 +142,17 @@ fn sized(size: f32) -> Result<f32, ShapeError> {
     }
 }
 
-/// A mesh's triangles, scaled, as a parry triangle mesh that knows its
-/// internal edges.
-///
-/// `FIX_INTERNAL_EDGES` is the flag the "seam" test is about: without it a
-/// box sliding from one triangle onto the next can meet the shared edge as
-/// if it were a step, and stop dead or hop. With it parry bends each
-/// contact normal into the cone its neighbouring faces allow.
-fn mesh_shape(path: &MeshPath, scale: Vec3, meshes: &Meshes) -> Result<SharedShape, ShapeError> {
-    let data = match path {
-        MeshPath::Builtin(mesh) => meshes
-            .data(meshes.builtin(*mesh))
-            .ok_or_else(|| ShapeError::BadMesh("the built-in mesh is not in the store".into()))?,
-        MeshPath::File(file) => return Err(ShapeError::MeshFile(file.as_str().to_owned())),
-    };
+/// A mesh's vertices, scaled, and its triangles: a built-in's, or a loaded
+/// model primitive's.
+fn mesh_triangles(
+    path: &MeshPath,
+    scale: Vec3,
+    meshes: &Meshes,
+) -> Result<(Vec<Vec3>, Vec<[u32; 3]>), ShapeError> {
+    let data = meshes.data_of(path).ok_or_else(|| match path {
+        MeshPath::Builtin(_) => ShapeError::BadMesh("the built-in mesh is not in the store".into()),
+        MeshPath::File(file) => ShapeError::NotLoaded(file.clone()),
+    })?;
     let vertices: Vec<Vec3> = data
         .vertices
         .iter()
@@ -163,6 +174,17 @@ fn mesh_shape(path: &MeshPath, scale: Vec3, meshes: &Meshes) -> Result<SharedSha
     if triangles.is_empty() {
         return Err(ShapeError::BadMesh("it has no triangle".into()));
     }
+    Ok((vertices, triangles))
+}
+
+/// Triangles, scaled, as a parry triangle mesh that knows its internal
+/// edges.
+///
+/// `FIX_INTERNAL_EDGES` is the flag the "seam" test is about: without it a
+/// box sliding from one triangle onto the next can meet the shared edge as
+/// if it were a step, and stop dead or hop. With it parry bends each
+/// contact normal into the cone its neighbouring faces allow.
+fn mesh_shape(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Result<SharedShape, ShapeError> {
     SharedShape::trimesh_with_flags(vertices, triangles, TriMeshFlags::FIX_INTERNAL_EDGES)
         .map_err(|error| ShapeError::BadMesh(error.to_string()))
 }
@@ -234,15 +256,36 @@ mod tests {
     }
 
     #[test]
-    fn a_mesh_file_is_refused_until_one_can_be_read() {
-        let mesh = ColliderShape3D::Mesh {
-            mesh: MeshPath::File(fanalor_assets::AssetPath::new("level.glb").expect("a path")),
+    fn a_model_mesh_is_refused_until_loaded_and_read_once_it_is() {
+        let path = AssetPath::new("models/rock.glb#Mesh0/Primitive0").expect("a path");
+        let mut meshes = Meshes::new();
+        let hull = ColliderShape3D::Mesh {
+            mesh: MeshPath::File(path.clone()),
+            convex: true,
+        };
+        let triangles = ColliderShape3D::Mesh {
+            mesh: MeshPath::File(path.clone()),
+            convex: false,
         };
 
-        assert!(matches!(
-            built(mesh, Vec3::ONE),
-            Err(ShapeError::MeshFile(_))
-        ));
+        assert_eq!(
+            build(&hull, Vec3::ONE, &meshes).err(),
+            Some(ShapeError::NotLoaded(path.clone()))
+        );
+        meshes
+            .insert_file(&path, fanalor_assets::BuiltinMesh::Cube.generate())
+            .expect("drawable");
+        let hull = build(&hull, Vec3::splat(2.0), &meshes).expect("a hull");
+        let mesh = build(&triangles, Vec3::ONE, &meshes).expect("a mesh");
+
+        assert!(hull.as_convex_polyhedron().is_some());
+        // The unit cube's hull, scaled twice: two metres a side.
+        let aabb = hull.compute_local_aabb();
+        assert!(
+            ((aabb.maxs - aabb.mins) - Vec3::splat(2.0)).length() < 1e-5,
+            "{aabb:?}"
+        );
+        assert!(mesh.as_trimesh().is_some());
     }
 
     #[test]

@@ -13,7 +13,7 @@ use crate::body::SolverBodies;
 /// locked axis takes none of it. A kinematic body moves exactly as told.
 pub fn integrate_velocities(bodies: &mut SolverBodies, gravity: Vec3, h: f32, max_rotation: f32) {
     for body in bodies.iter_mut() {
-        if body.body_type != BodyType::Dynamic || body.is_immovable() {
+        if body.body_type != BodyType::Dynamic || body.is_immovable() || body.asleep {
             continue;
         }
         let accelerated = body.velocity + gravity * body.gravity_scale * h;
@@ -48,7 +48,7 @@ fn clamp_spin(angular_velocity: Vec3, h: f32, max_rotation: f32) -> Vec3 {
 /// sub-steps keep each increment small.
 pub fn integrate_positions(bodies: &mut SolverBodies, h: f32) {
     for body in bodies.iter_mut() {
-        if body.body_type == BodyType::Static {
+        if body.body_type == BodyType::Static || body.asleep {
             continue;
         }
         body.delta_position += body.velocity * h;

@@ -122,11 +122,13 @@ fn a_body_may_have_children_that_are_not_physics() {
 }
 
 #[test]
-fn a_collider_cannot_be_a_child_in_either_dimension() {
-    // A collider under a body would be a compound (stage 149); under
-    // anything else, a static collider placed by the hierarchy (149 too).
+fn a_3d_collider_may_be_a_child_and_a_2d_one_or_a_body_may_not() {
+    // Stage 149: a Collider3D under a body joins its compound, under
+    // anything else it is static where the hierarchy puts it. 2D compounds
+    // are not built, and a body of either dimension is a root.
     let mut world = World::new();
     let parent = spawn(&mut world);
+    world.insert(parent, crate::RigidBody3D::new_dynamic(1.0));
     let flat = spawn(&mut world);
     world.insert(flat, Collider2D::Circle { radius: 1.0 });
     let solid = spawn(&mut world);
@@ -134,12 +136,18 @@ fn a_collider_cannot_be_a_child_in_either_dimension() {
     let body = spawn(&mut world);
     world.insert(body, crate::RigidBody3D::new_dynamic(1.0));
 
-    for child in [flat, solid, body] {
+    for child in [flat, body] {
         assert_eq!(
             can_parent(&world, child, parent),
             Err(HierarchyError::PhysicsBody)
         );
     }
+    // Both of one dimension, so only the physics rule decides.
+    for entity in [parent, solid] {
+        world.remove::<Transform2D>(entity);
+        world.insert(entity, crate::Transform3D::default());
+    }
+    assert_eq!(can_parent(&world, solid, parent), Ok(()));
 }
 
 #[test]

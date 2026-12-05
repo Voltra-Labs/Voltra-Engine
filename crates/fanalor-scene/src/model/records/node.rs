@@ -4,14 +4,14 @@
 use std::collections::HashSet;
 
 use fanalor_assets::fanalor_gltf::{Node, Outline};
-use fanalor_assets::{AssetPath, MeshPath, ModelImport, ModelLabel};
+use fanalor_assets::{AssetPath, MeshPath, ModelColliders, ModelImport, ModelLabel};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 
 use super::super::parts::{insert_camera, insert_light};
 use super::super::record_path::{child_id, display_name, primitive_segment};
 use crate::format::SceneError;
-use crate::{MeshInstance3D, Name, Parent, SceneId, Transform3D};
+use crate::{Collider3D, ColliderShape3D, MeshInstance3D, Name, Parent, SceneId, Transform3D};
 
 /// A scene file being built: what it reads, the entities made, their ids,
 /// and what is warned about once at the end.
@@ -100,8 +100,12 @@ impl Build<'_> {
                     .path(self.model),
                 ))
             };
+            let collider = self.collider(&instance.mesh);
             if n == 0 {
                 self.world.insert(entity, instance);
+                if let Some(collider) = collider {
+                    self.world.insert(entity, collider);
+                }
                 continue;
             }
             let extra = self.spawn(
@@ -111,8 +115,28 @@ impl Build<'_> {
             )?;
             self.world.insert(extra, Parent::new(id));
             self.world.insert(extra, instance);
+            if let Some(collider) = collider {
+                self.world.insert(extra, collider);
+            }
         }
         Ok(())
+    }
+
+    /// The collider the import settings make for a primitive drawn from
+    /// `mesh`, beside its `MeshInstance3D`: its hull, its triangles, or
+    /// none. Under a body the 3D world makes them its compound; with no
+    /// body above them, a static level (docs/decisions/3d-overview.md,
+    /// "Bodies, children and compounds").
+    fn collider(&self, mesh: &MeshPath) -> Option<Collider3D> {
+        let convex = match self.import.colliders {
+            ModelColliders::None => return None,
+            ModelColliders::Convex => true,
+            ModelColliders::Mesh => false,
+        };
+        Some(Collider3D::new(ColliderShape3D::Mesh {
+            mesh: mesh.clone(),
+            convex,
+        }))
     }
 
     /// The material a primitive is drawn with: the import settings' for
@@ -165,3 +189,6 @@ fn unit_rotation(rotation: [f32; 4]) -> Quat {
         Quat::IDENTITY
     }
 }
+
+#[cfg(test)]
+mod tests;

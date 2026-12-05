@@ -54,16 +54,22 @@ pub enum ColliderShape3D {
         /// ignored.
         points: Vec<Vec3>,
     },
-    /// A mesh's triangles, as they are drawn.
+    /// A mesh's triangles, as they are drawn — or, `convex`, the hull
+    /// around its vertices (Unity's `MeshCollider.convex`).
     ///
-    /// For static geometry only — floors, walls, a level — or a kinematic
-    /// body moved by code: a triangle mesh is a surface with no inside, so
-    /// it has no volume to weigh and nothing to push out of, and a dynamic
-    /// body made of one is refused with that reason. Give a moving body a
-    /// convex hull instead.
+    /// Its triangles are for static geometry only — floors, walls, a
+    /// level — or a kinematic body moved by code: a triangle mesh is a
+    /// surface with no inside, so it has no volume to weigh and nothing to
+    /// push out of, and a dynamic body made of one is refused with that
+    /// reason. Its hull can move: what a model's import settings make for
+    /// `colliders: Convex`.
     Mesh {
-        /// The mesh, as a [`MeshInstance3D`](crate::MeshInstance3D) names it.
+        /// The mesh, as a [`MeshInstance3D`](crate::MeshInstance3D) names it:
+        /// a built-in, or a model's primitive.
         mesh: MeshPath,
+        /// The hull around the mesh's vertices instead of its triangles.
+        #[serde(default)]
+        convex: bool,
     },
 }
 
@@ -135,16 +141,16 @@ impl Collider3D {
         self
     }
 
-    /// Why this collider cannot take part as it is on an entity with
-    /// `body`, if it cannot: what the inspector shows under it and the
-    /// solver warns once. `None` when nothing is wrong with the shape's
+    /// Why this collider cannot take part as it is in `body`'s compound —
+    /// the body on its entity or above it, if any — if it cannot: what the
+    /// inspector shows under it and the solver warns once. `None` when nothing is wrong with the shape's
     /// *kind*; sizes and hulls are judged where the geometry is built.
     pub fn problem(&self, body: Option<&RigidBody3D>) -> Option<&'static str> {
         let dynamic = body.is_some_and(|body| body.body_type == BodyType::Dynamic);
         match &self.shape {
-            ColliderShape3D::Mesh { .. } if dynamic => Some(
+            ColliderShape3D::Mesh { convex: false, .. } if dynamic => Some(
                 "a mesh collider cannot be on a dynamic body: a triangle mesh is a surface, not a \
-                 volume, so it has no mass and nothing to push out of; use a convex hull",
+                 volume, so it has no mass and nothing to push out of; make it convex",
             ),
             _ => None,
         }
@@ -169,6 +175,17 @@ mod tests {
     }
 
     #[test]
+    fn a_mesh_written_before_convex_existed_reads_as_triangles() {
+        let collider: Collider3D =
+            ron::from_str("(shape: Mesh(mesh: \"builtin:cube\"))").expect("reads");
+
+        assert!(matches!(
+            collider.shape,
+            ColliderShape3D::Mesh { convex: false, .. }
+        ));
+    }
+
+    #[test]
     fn every_shape_round_trips_through_ron() {
         let shapes = [
             ColliderShape3D::Sphere { radius: 0.5 },
@@ -188,6 +205,11 @@ mod tests {
             },
             ColliderShape3D::Mesh {
                 mesh: MeshPath::default(),
+                convex: false,
+            },
+            ColliderShape3D::Mesh {
+                mesh: MeshPath::default(),
+                convex: true,
             },
         ];
         for shape in shapes {
@@ -204,12 +226,18 @@ mod tests {
     fn a_mesh_on_a_dynamic_body_is_refused_and_elsewhere_is_not() {
         let mesh = Collider3D::new(ColliderShape3D::Mesh {
             mesh: MeshPath::default(),
+            convex: false,
+        });
+        let hull = Collider3D::new(ColliderShape3D::Mesh {
+            mesh: MeshPath::default(),
+            convex: true,
         });
 
         assert!(mesh.problem(Some(&RigidBody3D::new_dynamic(1.0))).is_some());
         assert!(mesh.problem(Some(&RigidBody3D::new_static())).is_none());
         assert!(mesh.problem(Some(&RigidBody3D::new_kinematic())).is_none());
         assert!(mesh.problem(None).is_none());
+        assert!(hull.problem(Some(&RigidBody3D::new_dynamic(1.0))).is_none());
         assert!(Collider3D::sphere(1.0)
             .problem(Some(&RigidBody3D::new_dynamic(1.0)))
             .is_none());

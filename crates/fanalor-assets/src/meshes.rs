@@ -45,6 +45,8 @@ struct Entry {
     bounds: Aabb3,
     gpu: Option<Mesh3D>,
     label: String,
+    /// Which triangles these are: see [`Meshes::revision_of`].
+    revision: u64,
 }
 
 /// Meshes by handle: every [`BuiltinMesh`], made once.
@@ -57,6 +59,8 @@ pub struct Meshes {
     files: HashMap<AssetPath, Handle<Entry>>,
     /// Paths already warned about, so a missing mesh is said once.
     warned: HashSet<AssetPath>,
+    /// The revision the next stored triangles get.
+    next_revision: u64,
 }
 
 impl Default for Meshes {
@@ -78,6 +82,7 @@ impl Meshes {
                 bounds,
                 gpu: None,
                 label,
+                revision: 0,
             };
             store.insert(entry)
         });
@@ -86,6 +91,7 @@ impl Meshes {
             builtins,
             files: HashMap::new(),
             warned: HashSet::new(),
+            next_revision: 1,
         }
     }
 
@@ -101,11 +107,14 @@ impl Meshes {
     ) -> Result<Handle<Mesh3D>, MeshDataError> {
         data.check()?;
         let bounds = data.bounds().ok_or(MeshDataError::Empty)?;
+        let revision = self.next_revision;
+        self.next_revision += 1;
         if let Some(&handle) = self.files.get(path) {
             if let Some(entry) = self.store.get_mut(handle) {
                 entry.data = data;
                 entry.bounds = bounds;
                 entry.gpu = None;
+                entry.revision = revision;
                 return Ok(typed(handle));
             }
         }
@@ -114,6 +123,7 @@ impl Meshes {
             bounds,
             gpu: None,
             label: path.as_str().to_owned(),
+            revision,
         });
         self.files.insert(path.clone(), handle);
         Ok(typed(handle))
@@ -174,6 +184,28 @@ impl Meshes {
             MeshPath::Builtin(mesh) => self.bounds(self.builtin(*mesh)),
             MeshPath::File(file) => self.bounds(typed(*self.files.get(file)?)),
         }
+    }
+
+    /// The triangles of the mesh `path` names, when they are stored: a
+    /// built-in's, a loaded model's primitive's. Reads only.
+    pub fn data_of(&self, path: &MeshPath) -> Option<&MeshData3D> {
+        match path {
+            MeshPath::Builtin(mesh) => self.data(self.builtin(*mesh)),
+            MeshPath::File(file) => self.data(typed(*self.files.get(file)?)),
+        }
+    }
+
+    /// Which triangles the mesh `path` names holds now, when stored: a
+    /// number that changes whenever they are replaced (a model's
+    /// re-import) or stored again after being let go, and never comes
+    /// back. What a cache of something built from a mesh — a collider's
+    /// geometry — is keyed by, so a hot reload rebuilds it.
+    pub fn revision_of(&self, path: &MeshPath) -> Option<u64> {
+        let handle = match path {
+            MeshPath::Builtin(mesh) => self.builtin(*mesh),
+            MeshPath::File(file) => typed(*self.files.get(file)?),
+        };
+        self.entry(handle).map(|entry| entry.revision)
     }
 
     /// The handle of a built-in mesh.

@@ -12,10 +12,12 @@
 use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Mat3, Quat, Vec3};
-use fanalor_scene::{BodyType, PhysicsMaterial, RigidBody3D, Transform3D};
+use fanalor_scene::{BodyType, RigidBody3D, Transform3D};
+use parry3d::math::Pose;
 
 use crate::colliders::Placed;
 use crate::mass::{self, Mass};
+use crate::sleep::Sleep;
 use crate::usable::{self, Unusable, Warnings};
 
 /// One body, as the solver moves it.
@@ -55,14 +57,15 @@ pub struct SolverBody {
     pub rotation: Quat,
     /// The centre of mass in the entity's space (scaled, unturned).
     pub local_centre: Vec3,
-    /// Its entity's material, read once here so the contacts need not
-    /// look it up per pair.
-    pub material: Option<PhysicsMaterial>,
+    /// Asleep ([`crate::sleep`]): neither integrated nor written back,
+    /// and no contact of it is solved.
+    pub asleep: bool,
 }
 
 impl SolverBody {
-    /// A body nothing moves: static geometry, or a collider with no body.
-    fn immovable(entity: Entity, transform: &Transform3D) -> Self {
+    /// A body nothing moves: static geometry, or a collider with no body,
+    /// whose frame is `frame`.
+    fn immovable(entity: Entity, frame: &Pose) -> Self {
         Self {
             entity,
             body_type: BodyType::Static,
@@ -77,19 +80,19 @@ impl SolverBody {
             gravity_scale: 0.0,
             linear_damping: 0.0,
             angular_damping: 0.0,
-            centre: transform.translation,
-            rotation: transform.rotation,
+            centre: frame.translation,
+            rotation: frame.rotation,
             local_centre: Vec3::ZERO,
-            material: None,
+            asleep: false,
         }
     }
 
-    /// `body` at `transform`, weighed from `collider` when it has one.
+    /// `body` at `transform`, weighed from its solid `colliders`.
     fn from_body(
         entity: Entity,
         body: &RigidBody3D,
         transform: &Transform3D,
-        collider: Option<&Placed>,
+        colliders: &[&Placed],
     ) -> Self {
         let linear_mask = free(body.lock_translation);
         let angular_mask = free(body.lock_rotation);
@@ -99,7 +102,7 @@ impl SolverBody {
             local_centre,
             inverse_inertia_local,
         } = match body.body_type {
-            BodyType::Dynamic => mass::of(body.mass, collider),
+            BodyType::Dynamic => mass::of(body.mass, colliders),
             _ => Mass::IMMOVABLE,
         };
         let turn = Mat3::from_quat(rotation);
@@ -126,7 +129,7 @@ impl SolverBody {
             centre: transform.translation + rotation * local_centre,
             rotation,
             local_centre,
-            material: None,
+            asleep: false,
         }
     }
 
@@ -159,14 +162,32 @@ pub struct SolverBodies {
 
 impl SolverBodies {
     /// A body per `RigidBody3D` whose transform can be simulated
-    /// ([`usable::world_pose`]), and an immovable one per placed collider
-    /// with no body. A refused body, and a velocity that is not finite —
-    /// simulated from rest — are said once through `warnings`.
-    pub fn gather(world: &World, colliders: &[Placed], warnings: &mut Warnings) -> Self {
-        let by_entity: FastMap<Entity, &Placed> = colliders
-            .iter()
-            .map(|placed| (placed.entity, placed))
-            .collect();
+    /// ([`usable::world_pose`]), weighed from its compound — every solid
+    /// collider placed with it as owner — and an immovable one per static
+    /// collider. A body `sleep` holds asleep is frozen. A refused body, and
+    /// a velocity that is not finite — simulated from rest — are said once
+    /// through `warnings`.
+    pub fn gather(
+        world: &World,
+        colliders: &[Placed],
+        sleep: &Sleep,
+        warnings: &mut Warnings,
+    ) -> Self {
+        // Each owner's solid colliders, one run each of one sorted list: a
+        // pile of a thousand bodies is not a thousand allocations a step.
+        let mut solid: Vec<&Placed> = colliders.iter().filter(|placed| !placed.sensor).collect();
+        solid.sort_by_key(|placed| placed.owner.index());
+        let mut compounds: FastMap<Entity, (usize, usize)> = FastMap::default();
+        let mut start = 0;
+        for (index, placed) in solid.iter().enumerate() {
+            if solid
+                .get(index + 1)
+                .is_none_or(|next| next.owner != placed.owner)
+            {
+                compounds.insert(placed.owner, (start, index + 1));
+                start = index + 1;
+            }
+        }
         let mut bodies = Vec::new();
         let mut index = FastMap::default();
         for (entity, body) in world.query::<RigidBody3D>() {
@@ -186,25 +207,20 @@ impl SolverBodies {
                 body.angular_velocity = Vec3::ZERO;
             }
             index.insert(entity, bodies.len());
-            let collider = by_entity.get(&entity).copied();
+            let compound = compounds
+                .get(&entity)
+                .map_or(&[][..], |&(start, end)| &solid[start..end]);
             bodies.push(SolverBody {
-                material: world.get::<PhysicsMaterial>(entity).copied(),
-                ..SolverBody::from_body(entity, &body, &transform, collider)
+                asleep: sleep.is_asleep(entity),
+                ..SolverBody::from_body(entity, &body, &transform, compound)
             });
         }
         for placed in colliders {
-            if index.contains_key(&placed.entity) {
+            if index.contains_key(&placed.owner) {
                 continue;
             }
-            // Placed, so its transform passed the same check.
-            let Ok(transform) = usable::world_pose(world, placed.entity) else {
-                continue;
-            };
-            index.insert(placed.entity, bodies.len());
-            bodies.push(SolverBody {
-                material: world.get::<PhysicsMaterial>(placed.entity).copied(),
-                ..SolverBody::immovable(placed.entity, &transform)
-            });
+            index.insert(placed.owner, bodies.len());
+            bodies.push(SolverBody::immovable(placed.owner, &placed.frame));
         }
         warnings.retain(|entity| world.get::<RigidBody3D>(entity).is_some());
         Self { bodies, index }
@@ -254,7 +270,7 @@ impl SolverBodies {
     /// origin turns about the mass, not the origin.
     pub fn scatter(self, world: &mut World) {
         for body in self.bodies {
-            if body.body_type == BodyType::Static {
+            if body.body_type == BodyType::Static || body.asleep {
                 continue;
             }
             let rotation = (body.delta_rotation * body.rotation).normalize();

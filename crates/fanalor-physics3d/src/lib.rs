@@ -16,12 +16,17 @@
 //! relaxation, restitution — with the same [`SolverParams`] names. The
 //! inertia tensor is put in world space at gather ([`body`], [`mass`]).
 //!
-//! **Not yet**, so its absence is not mistaken for a bug: sleeping,
-//! collision layers, sensors and events (149); compound colliders and
-//! static colliders under a parent (149); queries, continuous collision and
-//! characters (152); joints (153); gyroscopic torque (a long body spun
-//! about an unstable axis does not tumble as it should); rolling
-//! resistance.
+//! A body is a compound of every collider on it and under it
+//! ([`colliders`]); a collider with no body above it is static where the
+//! hierarchy puts it. Bodies at rest sleep in islands ([`sleep`]); layers
+//! and sensors filter the pairs ([`broad`], [`narrow`]); what begins and
+//! ends touching is reported once each ([`events`]).
+//!
+//! **Not yet**, so its absence is not mistaken for a bug: queries,
+//! continuous collision and characters (152); joints (153); gyroscopic
+//! torque (a long body spun about an unstable axis does not tumble as it
+//! should); rolling resistance; a model's mesh colliders where no renderer
+//! loads models (a headless server refuses them, said once).
 
 #![warn(missing_docs)]
 
@@ -30,19 +35,23 @@ pub mod broad;
 pub mod cache;
 pub mod colliders;
 pub mod constraint;
+pub mod events;
 pub mod integrate;
 pub mod mass;
 pub mod narrow;
+pub mod outline;
 pub mod params;
 mod reduce;
 pub mod shape;
+pub mod sleep;
 pub mod softness;
 pub mod solve;
 pub mod step;
 pub mod usable;
 pub mod world;
 
+pub use events::{CollisionEvent3D, Touching3D};
 pub use narrow::{Contact3D, ContactPoint3D};
-pub use params::SolverParams;
+pub use params::{SleepParams, SolverParams};
 pub use softness::Softness;
 pub use world::PhysicsWorld3D;
