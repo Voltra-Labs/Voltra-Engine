@@ -98,6 +98,7 @@ version bump is a one-line change.
 | `fanalor-player` | Player binary: a scene, a window, no editor | `main`, `args::Args`, `scene::load` |
 | `fanalor-replication` | The server's world sent to its clients: snapshots and deltas within a per-client budget, interpolation of remote entities, prediction of the owned one, the view time lag compensation rewinds to | `ReplicationServer`, `ReplicationClient`, `ReplicationConfig`, `Timeline`, `Prediction`, `NetOwner`, `LagCompensation`, `ViewTime` |
 | `fanalor-server` | A dedicated server: a scene headless at a fixed tick, hosted over UDP and WebSockets; a library a game's own server binary is built on | `Server`, `ServerOptions`, `Pacer` |
+| `fanalor-bench` | The hot paths timed headless, written as JSON, and the comparer that fails a run past each benchmark's threshold; run through `cargo xtask bench`. Never shipped | `harness::measure`, `compare::compare`, `suite`, `report`, `noise` |
 | `fanalor-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
 
 ### Planned crates
@@ -1691,7 +1692,7 @@ Rejected:
 - **Per-camera viewport rectangles and render targets** (Unity's `rect`, split
   screen). Real, and it needs a second render target and a pass per camera. The
   frame today draws one scene into one target; this is the stage that follows,
-  not a field on the component.
+  not a field on the component. (Stage 84 built it.)
 - **Drawing every camera's rectangle in the scene view.** A scene with a camera
   per section becomes a screenful of overlapping rectangles. The selected one is
   drawn, which is Unity's answer, and the active one is drawn solid so the
@@ -2010,7 +2011,7 @@ Rejected:
 - **A state machine.** Unity's `Animator` graph and Godot's `AnimationTree` are
   a subsystem of their own — transitions, conditions, blending. A game today
   changes clips by writing the component, which is what Bevy's users did for
-  years with a timer and an index.
+  years with a timer and an index. (Stage 70 added one, as its own file.)
 - **Per-frame durations.** Aseprite exports them; a second rate per frame is a
   timeline, and a timeline wants tracks, keys and an editor for them.
 - **`AtlasTexture`-per-region.** One resource per frame of every sheet, and the
@@ -2973,6 +2974,7 @@ must not be graded — the HUD, the editor overlay — is drawn after it.
   vertex index, no vertex buffer; nonsense settings are clamped to safe ones.
 - **Not yet:** effects that need more than one pass (bloom, blur) — the
   point at which a real graph of passes and transient targets earns itself.
+  (The graph and bloom landed in stage 47, below.)
 
 ### Tilemap chunks are cached between frames, and so is the batch
 
@@ -6210,7 +6212,7 @@ first turn; hooks before the game; a Step steps it), `game/stamp.rs` (each
 difference named, the compiler first), `game/plugin.rs` (a record crosses
 as its level, target and text), `game/library.rs` (a missing library says
 build it; a file that is no library is refused and leaves no copy),
-`fanalor-ecs`'s `clear`, the editor's `game/project.rs`, `game/rebuild.rs`
+`fanalor-ecs`'s `clear`, the editor's `game/project.rs`, `play.rs`'s tests
 (a game component unknown and back; a scene the game cannot read left as
 it was) and `inspector/game_components.rs`, and `games/platformer`'s
 `tests/level.rs` and `tests/plugin.rs`. Checked by hand: the editor under
@@ -6380,7 +6382,7 @@ Pinned by `ui/slice.rs` (nine pieces, corners at size, borders scaled by
 points and pixels, borders that meet, no middle, mirroring, bad numbers),
 `ui/stack/tests.rs` (columns and rows, slots over spawn order, centring
 and end, grandchildren inside a stacked parent, overflow, a despawned
-child), `ui/button/tests.rs` (a frame per state, none without frames) and
+child), `ui/controls/tests.rs` (a frame per state, none without frames) and
 `tests/headless_menu.rs`: a pause menu — a 9-sliced panel stacking a title
 and three image buttons spawned out of order — written to a scene file and
 read back, laid out in slot order, a click on a label clicking its button,
@@ -6429,7 +6431,8 @@ pad.
   one line. The text scrolls sideways to keep the caret in the box and is
   cut to it; the caret is a whole-pixel bar, not blinking. Caret stops
   come from the face's metrics (`shape::caret_stops_at`), no glyph needed.
-  No system clipboard yet: nothing in the engine reaches one.
+  No system clipboard in a game's text field yet: the runtime reaches none
+  (only the editor does, through egui-winit).
 - **Typing** is `Input::typing`: a key press's `text` (not with Ctrl or
   the logo key, not a control character) and the IME's `Commit` are typed;
   `Preedit` shows at the caret; editing keys count their repeats. The loop
@@ -7839,7 +7842,8 @@ number and put a coin beside it, and a translated string can do the same.
   the general version, deferred until a stage needs italics too.
 - **Icons**: `[icon=sprites/ui.atlas.ron/3]` is frame 3 of an atlas, drawn
   from the texture the atlas names; `[icon=sprites/coin.png]` is a whole
-  image. Atlases are named by frame index — named regions do not exist yet.
+  image. An icon names its atlas frame by index; a frame's name (stage 95)
+  is not accepted here yet.
   The icon stands on the baseline in a box as tall as its font's ascent,
   as wide as the picture's aspect makes it, and carries an object
   replacement character (U+FFFC) in the parsed string, which bidi and line

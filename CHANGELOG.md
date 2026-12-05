@@ -7,7 +7,23 @@ break the API.
 
 ## [Unreleased]
 
+### Added
+- The public site (`website/`): guide, changelog, roadmap, contributing, in
+  English and Spanish, with `platformer`, `breakout` and `dodge` playable
+  in the page; deployed to GitHub Pages at `fanalor.dev/Fanalor-Engine/`.
+- The sample games restart: `R` in `platformer` (and a respawn after a
+  fall), a new round in `dodge`, a new level in `breakout`, whose ball now
+  waits on the paddle until launched.
+
+### Changed
+- **Breaking:** the project is renamed Fanalor. Crates, binaries and
+  environment variables are `fanalor-*` / `FANALOR_*`, and the repository
+  is `github.com/Fanalor-Labs/Fanalor-Engine`.
+
 ### Fixed
+- The web player focuses its canvas on a click, and the arrow keys and
+  Space no longer scroll the page around it.
+
 Found by a pass on Windows with a real GPU (stage 132):
 - A process opening wgpu devices from several threads could deadlock in
   NVIDIA's drivers; devices now open one at a time.
@@ -208,5 +224,7 @@ ship a game with. The README's roadmap lists every stage; in short:
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 
+[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/V0.4.0...HEAD
+[0.4.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0
 [0.3.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0
 [0.1.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0
