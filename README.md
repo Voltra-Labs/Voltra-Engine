@@ -15,7 +15,7 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > can break, characters that push what they walk into, a camera that turns and
 > frames a group, editing many entities at once, prefab variants, and for
 > networked games interest management, lag compensation, a lobby and LAN
-> discovery. 0.5 adds 3D beside 2D; stages 132–148 are on `main`, unreleased
+> discovery. 0.5 adds 3D beside 2D; stages 132–149 are on `main`, unreleased
 > (the roadmap below). See [CHANGELOG.md](CHANGELOG.md).
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -499,6 +499,7 @@ a row is added below as each stage lands.
 | 146 | The editor's 3D view II: picking through a GPU ID pass (`Rgba32Uint` id and depth, read back a frame later), icons for lights, cameras and sounds, a box that selects by world bounds in its sub-frustum, a prefab or mesh file dropped onto the surface under the pointer, the selection outlined | done |
 | 147 | The editor's 3D view III: one gizmo for move (arms, planes, screen centre), rotate (rings, view ring, trackball) and scale (arms, uniform), a constant screen size, end-on fading, Local/Global and Pivot/Centre, snapping with Ctrl's flip, group drags as one undo; frustum, light, cone, sun and audio overlays; a selected camera's picture in an inset; a 3D `drag` and `camera_inset` over the bridge | done |
 | 148 | 3D physics I: `fanalor-physics3d` over `parry3d` geometry — `RigidBody3D`, `Collider3D` (sphere, box, capsule, cylinder, hull, mesh), SAP broad phase, feature-keyed warm starting, TGS Soft with two-tangent friction and restitution, stepped after 2D in the fixed tick; the stack and pile gate; `fanalor-physics` renamed `fanalor-physics2d` | done |
+| 149 | 3D physics II: a `Collider3D` under a body joins its compound (mass and inertia summed), one under no body is static where the hierarchy puts it; sleeping islands (`can_sleep`); shared `CollisionLayers` and `Sensor`; `CollisionEvent3D` once per begin and end through `Tick::events_3d`; a model's `colliders: Convex \| Mesh` makes them; the inspector, collider wireframes in the 3D view, play mode restoring 3D bodies | done |
 
 ## Contributing
 

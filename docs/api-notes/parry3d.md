@@ -1,4 +1,4 @@
-# `parry3d` 0.31 notes (stage 148)
+# `parry3d` 0.31 notes (stages 148–149)
 
 | Thing | parry3d 0.31.1 |
 | --- | --- |
@@ -7,3 +7,7 @@
 | Shapes | `SharedShape::{ball, cuboid, capsule_y, cylinder, convex_hull, trimesh_with_flags}`; `convex_hull` answers `None` for points with no volume; `TriMeshFlags::FIX_INTERNAL_EDGES` bends a mesh's contact normals so a body sliding over a shared edge does not catch |
 | Manifolds | `DefaultQueryDispatcher` through the `PersistentQueryDispatcher` trait: `contact_manifolds(&pos12, g1, g2, prediction, &mut Vec<ContactManifold<(), ()>>, &mut Option<ContactManifoldsWorkspace>)`, `Err` for an unsupported pair (mesh–mesh). Keep the vector and the workspace per pair across steps. A manifold: `local_n1` (in shape 1's frame), `points` (`local_p1`, `local_p2`, `dist`, `fid1`/`fid2` as `PackedFeatureId(u32)`), `subshape1`/`subshape2`, and `subshape_poses` when a point's frame is a triangle's, not the shape's |
 | Bounds and mass | `shape.compute_aabb(&pose)`; `BoundingVolume::loosened` (import the trait); `shape.mass_properties(density)` → `MassProperties { local_com, inv_mass, inv_principal_inertia, principal_inertia_local_frame }`, `mass()` |
+| Overlap (stage 149) | `DefaultQueryDispatcher.intersection_test(&pos12, g1, g2)` through the `QueryDispatcher` trait (import it): `Result<ShapeIntersection, Unsupported>` (`.intersecting`; `subshape1`/`subshape2` name the parts) — exact, no margin; what a sensor pair asks. Unsupported for a mesh against a mesh |
+| Compound mass (149) | `MassProperties` at density 1 is the shape's volume (`mass()`), its centre (`local_com`) and its principal inertia (`1 / inv_principal_inertia`, zero where the inverse is) about `principal_inertia_local_frame`; every quantity is linear in the density, so a compound sums them at density 1 and scales once (`mass.rs`). parry's own `Compound` shape refuses triangle meshes and would hide each part's layers and sensor mark: not used |
+| Outlines (149) | `Ball`/`Capsule`/`Cylinder::to_outline(nsubdiv)` and `Cuboid::to_outline()` → `(Vec<Vec3>, Vec<[u32; 2]>)`; a hull's edges are `ConvexPolyhedron::edges()` (`vertices: [u32; 2]` into `points()`); a `TriMesh`'s are its `indices()` triangles' sides, shared ones twice |
+| Shape identity (149) | `SharedShape(pub Arc<dyn Shape>)`: `Arc::as_ptr(&shape.0)` names one built geometry, which is how a kept pair or a sleeping body tells a rebuilt collider from the same one |

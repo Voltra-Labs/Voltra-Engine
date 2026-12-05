@@ -106,10 +106,13 @@ impl CollisionLayers {
 /// variant and in every shape added later. Godot's answer, a separate `Area2D`
 /// node, has no equivalent here: this engine has components, not nodes.
 ///
-/// A sensor still needs a [`Collider2D`] to have a shape, and its
-/// [`CollisionLayers`] still decide what it can detect.
+/// A sensor still needs a [`Collider2D`] or a [`Collider3D`] to have a shape,
+/// and its [`CollisionLayers`] still decide what it can detect. Both worlds
+/// read this one mark; in 3D a sensor under a body is its own side in the
+/// events, and never meets the body it hangs from.
 ///
 /// [`Collider2D`]: crate::Collider2D
+/// [`Collider3D`]: crate::Collider3D
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Sensor;
 

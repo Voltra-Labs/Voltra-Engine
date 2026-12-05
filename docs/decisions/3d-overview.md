@@ -36,7 +36,13 @@ bullet of "The editor in 3D", and the ID pass of "Materials"), see *The
 the CPU* under Decisions; stage 148 — the first part of "Physics:
 `parry3d` geometry, our dynamics" (bodies, colliders, the step and the
 solver; the parenting rules but compounds), see *3D bodies step through
-parry's manifolds and our TGS Soft* under Decisions. Everything else below is still a plan. Each stage that lands writes
+parry's manifolds and our TGS Soft* under Decisions; stage 149 — its
+second part (compounds and static colliders under the hierarchy, as
+"Bodies, children and compounds" below says; sleeping islands, layers,
+sensors and events; colliders from a model's import settings; the
+editor's inspector, wireframes and play-mode restore), see *A collider
+joins the nearest body above it; settled islands sleep, and events name
+bodies, not colliders* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -580,7 +586,10 @@ already draws the line: `rustybuzz` shapes text and `fontdue` rasterises
 it, the runs, fallback and layout are ours. The 2D and 3D solvers share a
 design and a vocabulary, so tuning learned in one carries to the other.
 
-**Bodies, children and compounds** — decided here, because glTF models
+**Bodies, children and compounds** — **built (stage 149)**, with one
+change of name: the rule is `hierarchy::must_be_root` (a 2D body or
+collider, or a 3D body), not a widened `takes_part_in_physics`. Decided
+here, because glTF models
 (143–144) and the sample's characters, crates and doors depend on it.
 Today `hierarchy::can_parent` refuses a physics entity as a child *and* as
 a parent (`HierarchyError::PhysicsBody`, through `takes_part_in_physics`).

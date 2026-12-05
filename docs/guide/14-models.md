@@ -184,8 +184,10 @@ missing file means every default, and a default is not written:
 - **`materials`**: a surface material used instead of the file's, by the
   file's material name. A name the file does not have does nothing.
 - **`colliders`**: `None` (the default), `Convex` (a hull per mesh) or
-  `Mesh` (the triangles, for level geometry). Stored and shown now; the
-  colliders themselves are made by the 3D physics (stage 149).
+  `Mesh` (the triangles, for level geometry): a `Collider3D` beside each
+  of the model's meshes, naming it. With no body the model is static
+  geometry; a `RigidBody3D` on an instance's root makes it one moving
+  compound of `Convex` hulls (chapter 4, "Models with colliders").
 
 Select an instance's root and the inspector shows them: edit, then
 **Save import settings** — the file is written and every instance of the

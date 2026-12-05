@@ -10,12 +10,18 @@ Each stage has its README roadmap row, its CHANGELOG notes under
 Unreleased and its decision in `docs/decisions/`; the guide's 3D chapters
 are `docs/guide/13-3d.md` and `14-models.md`.
 
-## Next: stage 149
+## Built, pending cold review: stage 149
 
-3D physics II: compounds, sleeping, events, the editor — the spec's
-"### 149". It builds on `crates/fanalor-physics3d` (stage 148) and the
-`parry3d` 0.31 notes in `docs/api-notes/parry3d.md`. Branch `feature/3d-149` off
-`main`. Then the rest of the spec in order.
+3D physics II: compounds, sleeping, events, the editor — on branch
+`feature/3d-149`, its decision
+`docs/decisions/149-a-collider-joins-the-nearest-body-above-it.md`.
+Waiting for the cold reviewer, then fixes and the merge.
+
+## Next: stage 150
+
+Fixed-step pose interpolation, both dimensions — the spec's "### 150".
+Branch `feature/3d-150` off `main` once 149 is merged. Then the rest of
+the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes
 → docs (the decision, CHANGELOG, the README and website roadmap row,
