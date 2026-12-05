@@ -268,6 +268,7 @@ fn fingerprint() -> u64 {
     component::<crate::lobby::LobbyOutcome>(&mut hasher);
     mix::<fanalor_physics2d::CollisionEvent2D>(&mut hasher);
     mix::<fanalor_physics2d::JointBroken>(&mut hasher);
+    mix::<fanalor_physics3d::CollisionEvent3D>(&mut hasher);
     mix::<fanalor_render::glam::Vec2>(&mut hasher);
     mix::<String>(&mut hasher);
     layout::<crate::Tick<'static>>(&mut hasher);

@@ -86,7 +86,7 @@ fn sizes(ui: &mut Ui, shape: &mut ColliderShape3D) -> Option<&'static str> {
             ui.end_row();
             None
         }
-        ColliderShape3D::Mesh { mesh } => {
+        ColliderShape3D::Mesh { mesh, convex } => {
             ui.label("mesh");
             let mut text = mesh.to_string();
             let response = ui.text_edit_singleline(&mut text);
@@ -96,6 +96,14 @@ fn sizes(ui: &mut Ui, shape: &mut ColliderShape3D) -> Option<&'static str> {
                     *mesh = parsed;
                     claim = Some("Set collider mesh");
                 }
+            }
+            ui.end_row();
+            ui.label("convex").on_hover_text(
+                "collide as the hull wrapped round the mesh, which a moving body can use, \
+                 rather than as its exact triangles, which only static geometry can",
+            );
+            if ui.checkbox(convex, "").changed() {
+                claim = Some("Set collider convex");
             }
             ui.end_row();
             claim
@@ -170,6 +178,7 @@ fn converted(shape: &ColliderShape3D, kind: &str) -> ColliderShape3D {
         },
         "Mesh" => ColliderShape3D::Mesh {
             mesh: MeshPath::default(),
+            convex: false,
         },
         _ => ColliderShape3D::Box { half_extents: half },
     }

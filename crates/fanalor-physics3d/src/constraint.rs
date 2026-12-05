@@ -9,7 +9,6 @@
 
 use fanalor_jobs::JobPool;
 use fanalor_render::glam::{Vec3, Vec3A};
-use fanalor_scene::PhysicsMaterial;
 
 use crate::body::{SolverBodies, SolverBody};
 use crate::cache::{ContactKey, ImpulseCache};
@@ -111,9 +110,9 @@ pub struct ContactConstraint {
     pub inverse_mass_a: Vec3,
     /// `b`'s.
     pub inverse_mass_b: Vec3,
-    /// Mixed by [`PhysicsMaterial::combine`].
+    /// The contact's, mixed from its two colliders' materials.
     pub friction: f32,
-    /// Mixed by [`PhysicsMaterial::combine`].
+    /// The contact's, mixed the same way.
     pub restitution: f32,
     /// The spring the bias uses.
     pub softness: Softness,
@@ -216,14 +215,13 @@ fn constraint_of(
     warm_starting: bool,
 ) -> Option<ContactConstraint> {
     let (dynamic, immovable) = softness;
-    let a = bodies.index_of(contact.a)?;
-    let b = bodies.index_of(contact.b)?;
+    let a = bodies.index_of(contact.body_a)?;
+    let b = bodies.index_of(contact.body_b)?;
     let (body_a, body_b) = (bodies.get(a), bodies.get(b));
     if body_a.is_immovable() && body_b.is_immovable() {
         return None;
     }
-    let (friction, restitution) =
-        PhysicsMaterial::combine(body_a.material.as_ref(), body_b.material.as_ref());
+    let (friction, restitution) = (contact.friction, contact.restitution);
     let normal = contact.normal;
     let tangents = {
         let (t1, t2) = normal.any_orthonormal_pair();

@@ -163,8 +163,35 @@ stages land, for the 0.5 entry.
   `Headless::physics_3d` reads the world. An entity whose transform cannot
   be a world pose (parented, missing, non-finite, a zero rotation) is left
   out with one warning; a non-finite velocity starts from rest.
+- **3D compounds, sleep and events** (stage 149):
+  `ColliderShape3D::Mesh` gains `convex` (serde default false: files
+  load unchanged; a struct literal or pattern names it).
+  `hierarchy::takes_part_in_physics` is `must_be_root` and lets a
+  `Collider3D` be a child; `HierarchyError::PhysicsBody` says "a body, or
+  a 2D collider, cannot be a child". `Touch` lives in `fanalor-scene`
+  (`fanalor_physics2d::Touch` and `fanalor_core::Touch` still name it),
+  and so does `SleepParams` (`fanalor_physics2d::SleepParams` and
+  `fanalor_physics3d::SleepParams` still name it).
+  In `fanalor-physics3d`: `step` returns `Stepped`, `Narrow::collide`
+  `Collided`, `SolverBodies::gather` and `mass::of` take the step's sleep
+  and a body's colliders, `Placed` loses `offset` for `owner`, `frame`,
+  `local`, `sensor`, `layers` and `material`, `Contact3D` gains `body_a`,
+  `body_b`, `friction` and `restitution`, and `ShapeError::MeshFile` is
+  `NotLoaded`. `UiFrame::mesh_bounds` is `UiFrame::meshes()`.
 
 ### Added
+- **3D compounds, sleeping, layers, sensors and events** (stage 149): a
+  `Collider3D` on a body's descendant is part of that body — mass and
+  inertia summed — and one with no body above it is static where the
+  hierarchy puts it. Bodies at rest sleep by island (`can_sleep`,
+  `SleepParams`) and wake when disturbed. `CollisionLayers` and `Sensor`
+  filter 3D pairs as they do 2D's. `Tick::events_3d` hands games
+  `CollisionEvent3D`s, once per begin and end, naming bodies, static
+  colliders and sensors. A model's `colliders: Convex | Mesh` import
+  setting gives each of its meshes a collider, loaded before the step
+  that needs it. The editor inspects it all, draws the selection's
+  colliders as wireframes in the 3D view, and play mode's Stop restores
+  a simulated 3D compound.
 - **glTF models** (stage 143): a new crate, `fanalor-gltf`, reads `.gltf`
   and `.glb` from bytes into engine-neutral model data — every accessor
   range checked, counts capped and every vertex, index, buffer byte and

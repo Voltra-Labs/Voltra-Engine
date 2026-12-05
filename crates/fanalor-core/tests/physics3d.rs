@@ -64,3 +64,92 @@ fn a_3d_collider_with_no_body_is_not_stepped() {
         Some(&Transform3D::default())
     );
 }
+
+/// Acceptance 7 of stage 149: a model whose import settings say
+/// `colliders: Convex` lands on a floor. Its prefab gives the cube's
+/// primitive a convex `Collider3D` naming the model's mesh; a body on the
+/// instance's root makes it a compound; the app loads the model before the
+/// first step that builds the collider — through a renderer, as models
+/// need one — and the hull of the mesh lands.
+#[test]
+fn acceptance_7_a_model_with_convex_colliders_lands_on_a_floor() {
+    use fanalor_assets::fanalor_gltf::Limits;
+    use fanalor_assets::{AssetPath, BuiltinMesh, ModelColliders, ModelImport};
+    use fanalor_scene::format::ComponentRegistry;
+    use fanalor_scene::prefab::{self, Prefab};
+    use fanalor_testkit::gltf::{primitive, GltfBuilder};
+
+    let root = fanalor_testkit::scratch_root();
+    let cube = BuiltinMesh::Cube.generate();
+    let mut builder = GltfBuilder::new();
+    let points: Vec<[f32; 3]> = cube.vertices.iter().map(|v| v.position).collect();
+    let indices: Vec<u16> = cube.indices.iter().map(|&i| i as u16).collect();
+    let positions = builder.add_positions(&points);
+    let indices = builder.add_indices(&indices);
+    let mesh = builder.add_mesh(
+        "Crate",
+        &[primitive(&[("POSITION", positions)], Some(indices), None)],
+    );
+    builder.add_node_json(format!(r#"{{"name":"Crate","mesh":{mesh}}}"#));
+    let gltf = builder.to_gltf();
+    std::fs::create_dir_all(root.join("models")).expect("folder");
+    std::fs::write(root.join("models/crate.gltf"), &gltf).expect("written");
+    let model = AssetPath::new("models/crate.gltf").expect("valid");
+    let import = ModelImport {
+        colliders: ModelColliders::Convex,
+        ..ModelImport::default()
+    };
+    fanalor_scene::model::write_import(root.path(), &model, &import).expect("settings saved");
+
+    let mut app = App::default().with_asset_root(root.path());
+    app.gravity_3d = Vec3::new(0.0, -9.81, 0.0);
+    let floor = app.world.spawn();
+    app.world.insert(floor, fanalor_scene::SceneId::new());
+    app.world.insert(
+        floor,
+        Transform3D::from_translation(Vec3::new(0.0, -0.5, 0.0)),
+    );
+    app.world
+        .insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    let registry = ComponentRegistry::with_defaults();
+    let outline =
+        fanalor_assets::fanalor_gltf::outline(gltf.as_bytes(), &Limits::DEFAULT).expect("outlined");
+    let file =
+        fanalor_scene::model::scene_file(&model, &outline, &import, &registry).expect("a file");
+    let instance = prefab::spawn(
+        &mut app.world,
+        &registry,
+        &Prefab::new(file).expect("current").with_source(model),
+        Transform3D::from_translation(Vec3::new(0.0, 3.0, 0.0)),
+    )
+    .expect("spawns");
+    let crate_root = instance.root().expect("a root");
+    assert_eq!(
+        app.world.query::<Collider3D>().count(),
+        2,
+        "the floor and the hull"
+    );
+    let mut headless = Headless::new(app);
+    // After the start brought the instance in step with its file, which
+    // drops a component no override record names.
+    headless
+        .world_mut()
+        .insert(crate_root, RigidBody3D::new_dynamic(1.0));
+    // A renderer, which loads models: none where there is no adapter.
+    if let Err(fanalor_core::ScreenshotError::NoDevice) = headless.screenshot(8, 8) {
+        eprintln!("no adapter: skipping");
+        return;
+    }
+
+    headless.step(120, FRAME);
+
+    let at = headless
+        .world()
+        .get::<Transform3D>(crate_root)
+        .expect("a transform")
+        .translation;
+    // The built-in cube is 1 m, centred on its origin: at rest on the
+    // floor, its centre is half a metre up.
+    assert!((at.y - 0.5).abs() < 0.02, "the crate rests at y = {}", at.y);
+    assert!(headless.physics_3d().touching().contains(crate_root, floor));
+}

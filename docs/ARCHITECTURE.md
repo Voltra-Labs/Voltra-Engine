@@ -168,7 +168,7 @@ whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
 - **One frame**: shots by camera priority, 3D before 2D at a tie; a shot
   over one of the other dimension is an overlay; the HUD last.
 
-Built so far: stages 132–148, each with its decision below.
+Built so far: stages 132–149, each with its decision below.
 
 ## Index
 
@@ -182,7 +182,7 @@ The design record is split by kind. Each entry below is one file; its
 ### Decisions
 
 File names are `NNN-slug.md`: `NNN` is the stage the title names
-(130, 132–148); a decision whose title names no stage is `dNNN-slug.md`,
+(130, 132–149); a decision whose title names no stage is `dNNN-slug.md`,
 d001–d153 in the order this file held them. A new decision takes its
 stage's number, or the next `dNNN` if it belongs to no stage, and gets
 its line here, in order.
@@ -349,6 +349,7 @@ its line here, in order.
 - [The 3D view picks through an ID pass, read back a frame later, and boxes on the CPU (stage 146)](decisions/146-the-3d-view-picks-through-an-id-pass-read-back-a.md)
 - [The 3D gizmo is the 2D one's screen-space handles, laid out in points and dragged in world space (stage 147)](decisions/147-the-3d-gizmo-is-the-2d-ones-screen-space-handles.md)
 - [3D bodies step through parry's manifolds and our TGS Soft (stage 148)](decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md)
+- [A collider joins the nearest body above it; settled islands sleep, and events name bodies, not colliders (stage 149)](decisions/149-a-collider-joins-the-nearest-body-above-it.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
@@ -378,4 +379,4 @@ covers two libraries together stays one file named for both.
 - [`ron` 0.12 notes](api-notes/ron.md)
 - [`gltf` 1.4 and `bevy_mikktspace` 1.0 notes](api-notes/gltf-mikktspace.md)
 - [`glam` 0.33 projection notes](api-notes/glam.md)
-- [`parry3d` 0.31 notes (stage 148)](api-notes/parry3d.md)
+- [`parry3d` 0.31 notes (stages 148–149)](api-notes/parry3d.md)

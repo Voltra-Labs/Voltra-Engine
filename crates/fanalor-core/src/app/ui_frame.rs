@@ -121,7 +121,7 @@ pub struct UiFrame<'a> {
     /// [`view_3d_inset`](Self::view_3d_inset) shows.
     pub(super) inset: &'a super::draw::world3d::Inset3D,
     /// The 3D meshes, once a 3D frame made them: what
-    /// [`mesh_bounds`](Self::mesh_bounds) reads.
+    /// [`meshes`](Self::meshes) hands out.
     pub(super) meshes: Option<&'a fanalor_assets::Meshes>,
     /// Loaded textures as egui knows them, for a panel that draws one.
     pub(super) thumbnails: &'a HashMap<Handle<Texture>, TextureId>,
@@ -303,14 +303,10 @@ impl<'a> UiFrame<'a> {
         })
     }
 
-    /// The bounds of the mesh `path` names about its origin, as the 3D
-    /// view draws it: `None` before the first 3D frame and for a mesh file
-    /// not stored (see [`Meshes::bounds_of`](fanalor_assets::Meshes::bounds_of)).
-    pub fn mesh_bounds(
-        &self,
-        path: &fanalor_assets::MeshPath,
-    ) -> Option<fanalor_render::render3d::Aabb3> {
-        self.meshes?.bounds_of(path)
+    /// The 3D meshes as the 3D view draws them — their bounds, their
+    /// triangles — or `None` before the first 3D frame.
+    pub fn meshes(&self) -> Option<&'a fanalor_assets::Meshes> {
+        self.meshes
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.

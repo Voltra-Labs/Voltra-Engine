@@ -30,6 +30,14 @@ impl Scene {
         }
     }
 
+    /// A scene whose bodies never sleep: for a test of the solver itself,
+    /// which a body asleep would no longer exercise.
+    pub fn sleepless() -> Self {
+        let mut scene = Self::new();
+        scene.physics.params_mut().sleep.enabled = false;
+        scene
+    }
+
     /// One fixed step.
     pub fn step(&mut self) {
         self.physics

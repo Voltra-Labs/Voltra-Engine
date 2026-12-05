@@ -61,6 +61,8 @@ pub use fanalor_physics2d::{
 // The 0.4 names, deprecated for 0.5 and gone in 0.6, as in `fanalor-physics2d`.
 #[allow(deprecated)]
 pub use fanalor_physics2d::{CollisionEvent, Contact, RayHit, Rewound, ShapeHit, Slide};
+// What `Tick::events_3d` hands a game, named without a second dependency.
+pub use fanalor_physics3d::CollisionEvent3D;
 pub use fanalor_replication as replication;
 
 // A game plays a sound through `Tick::audio` and has to be able to name what

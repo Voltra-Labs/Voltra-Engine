@@ -1,11 +1,12 @@
 //! What the 3D simulation owns between frames.
 
 use fanalor_assets::Meshes;
-use fanalor_ecs::World;
+use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::RigidBody3D;
 
+use crate::events::{CollisionEvent3D, Touching3D};
 use crate::narrow::Contact3D;
 use crate::params::SolverParams;
 use crate::step::{step, StepState};
@@ -16,12 +17,16 @@ use crate::step::{step, StepState};
 /// core's one fixed tick, 2D then 3D (docs/decisions/3d-overview.md,
 /// "Physics: `parry3d` geometry, our dynamics"), so the step length is handed in rather than
 /// kept twice. What survives a step is here: the tuning, each collider's
-/// geometry, parry's per-pair state and the impulses warm starting reads.
+/// geometry, parry's per-pair state and the impulses warm starting reads,
+/// which bodies sleep, and what touches — so the next step's events are a
+/// diff against it.
 #[derive(Debug, Default)]
 pub struct PhysicsWorld3D {
     params: SolverParams,
     state: StepState,
     contacts: Vec<Contact3D>,
+    touching: Touching3D,
+    events: Vec<CollisionEvent3D>,
     steps: u64,
 }
 
@@ -46,6 +51,34 @@ impl PhysicsWorld3D {
         &self.contacts
     }
 
+    /// What began and ended touching during the last step that ran: once
+    /// per pair per begin, once per end ([`crate::events`]).
+    pub fn events(&self) -> &[CollisionEvent3D] {
+        &self.events
+    }
+
+    /// Every pair of sides touching as of the last step.
+    pub fn touching(&self) -> &Touching3D {
+        &self.touching
+    }
+
+    /// Whether `entity` is a body asleep ([`crate::sleep`]).
+    pub fn is_asleep(&self, entity: Entity) -> bool {
+        self.state.sleep.is_asleep(entity)
+    }
+
+    /// How many bodies are asleep.
+    pub fn asleep_count(&self) -> usize {
+        self.state.sleep.asleep_count()
+    }
+
+    /// Wakes `entity` now, rather than waiting for something to disturb it
+    /// — for a game that pushes a body through a channel the step does not
+    /// see.
+    pub fn wake(&mut self, entity: Entity) {
+        self.state.sleep.wake(entity);
+    }
+
     /// How many steps have run since the world was made or reset.
     pub fn steps(&self) -> u64 {
         self.steps
@@ -67,11 +100,26 @@ impl PhysicsWorld3D {
         world.query::<RigidBody3D>().next().is_some()
     }
 
+    /// Whether this world has a step to run on `world`: a body to move, or
+    /// pairs still touching from the last step — the last body despawned
+    /// must still end what it touched.
+    pub fn needs_step(&self, world: &World) -> bool {
+        Self::has_bodies(world) || !self.touching.is_empty()
+    }
+
+    /// Notes a fixed tick that ran no step: the last step's events are not
+    /// this tick's.
+    pub fn skip_step(&mut self) {
+        self.events.clear();
+    }
+
     /// Forgets every impulse, pair and shape: for a world that is no longer
     /// the same world — a scene load, the editor's Stop.
     pub fn reset(&mut self) {
         self.state.clear();
         self.contacts.clear();
+        self.touching.clear();
+        self.events.clear();
         self.steps = 0;
     }
 
@@ -98,7 +146,12 @@ impl PhysicsWorld3D {
         dt: f32,
         jobs: Option<&JobPool>,
     ) -> &[Contact3D] {
-        self.contacts = step(
+        if !(dt > 0.0 && dt.is_finite()) {
+            // No time passed: nothing began or ended.
+            self.events.clear();
+            return &self.contacts;
+        }
+        let stepped = step(
             world,
             &mut self.state,
             meshes,
@@ -107,9 +160,9 @@ impl PhysicsWorld3D {
             dt,
             jobs,
         );
-        if dt > 0.0 && dt.is_finite() {
-            self.steps += 1;
-        }
+        self.contacts = stepped.contacts;
+        self.events = self.touching.update(stepped.touching);
+        self.steps += 1;
         &self.contacts
     }
 }

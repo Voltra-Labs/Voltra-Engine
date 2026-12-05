@@ -13,7 +13,7 @@ use fanalor_ecs::{Entity, World};
 use super::parent::Parent;
 use super::walk::is_ancestor;
 use crate::scene_id::SceneId;
-use crate::{Collider2D, Collider3D, RigidBody2D, RigidBody3D};
+use crate::{Collider2D, RigidBody2D, RigidBody3D};
 
 /// The walks, on the path 0.4 had them.
 pub use super::walk::{
@@ -37,15 +37,18 @@ pub enum HierarchyError {
     /// that loads as a root — the link would be lost at the first save, which
     /// is worse than never accepting it.
     ParentHasNoIdentity,
-    /// The child takes part in the simulation, in either dimension.
+    /// The child is a body, in either dimension, or a 2D collider.
     ///
     /// Physics reads and writes a body's transform as a world-space value: a
     /// body is a root. Parenting one would make gravity pull along the
     /// parent's rotated axes and a contact resolve in the wrong frame. The
     /// other way round is allowed (docs/decisions/3d-overview.md,
-    /// "Bodies, children and compounds"): a body's children that are not physics — a model, a
-    /// light, a camera arm — follow it, and the solver does not care. A
-    /// collider under a body is a compound, which is stage 149's.
+    /// "Bodies, children and compounds"): a body's children that are not
+    /// physics — a model, a light, a camera arm — follow it, and the
+    /// solver does not care. A `Collider3D` may be a child too: under a
+    /// body it joins the body's compound, under anything else it is static
+    /// where the hierarchy puts it. A 2D collider may not: 2D compounds are
+    /// not built.
     PhysicsBody,
     /// The link would put one dimension's transform under the other's.
     ///
@@ -70,7 +73,7 @@ impl fmt::Display for HierarchyError {
             Self::ParentHasNoIdentity => {
                 write!(f, "a parent must carry a scene identity to be saved")
             }
-            Self::PhysicsBody => write!(f, "a body or a collider cannot be a child"),
+            Self::PhysicsBody => write!(f, "a body, or a 2D collider, cannot be a child"),
             Self::MixedDimensions => {
                 write!(f, "2D and 3D entities cannot be parented to each other")
             }
@@ -114,7 +117,7 @@ pub fn can_parent(world: &World, child: Entity, parent: Entity) -> Result<(), Hi
     if child == parent {
         return Err(HierarchyError::Itself);
     }
-    if takes_part_in_physics(world, child) {
+    if must_be_root(world, child) {
         return Err(HierarchyError::PhysicsBody);
     }
     if world.get::<SceneId>(parent).is_none() {
@@ -140,13 +143,14 @@ pub fn clear_parent(world: &mut World, child: Entity) -> bool {
     world.remove::<Parent>(child).is_some()
 }
 
-/// Whether the simulation of either dimension reads this entity's transform
-/// as a world value: it is a body or a collider, 2D or 3D.
-pub(super) fn takes_part_in_physics(world: &World, entity: Entity) -> bool {
+/// Whether the simulation reads this entity's transform as a world value,
+/// so it must be a root: a body of either dimension, or a 2D collider. A
+/// `Collider3D` need not be — the 3D world composes its pose from the
+/// hierarchy, joining it to the body above it or keeping it static.
+pub(super) fn must_be_root(world: &World, entity: Entity) -> bool {
     world.get::<RigidBody2D>(entity).is_some()
         || world.get::<Collider2D>(entity).is_some()
         || world.get::<RigidBody3D>(entity).is_some()
-        || world.get::<Collider3D>(entity).is_some()
 }
 
 #[cfg(test)]

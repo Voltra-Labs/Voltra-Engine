@@ -9,69 +9,74 @@
 //! when it happens to be nearby. A pair's manifolds and parry's workspace
 //! (a mesh's per-triangle state) are kept for as long as the pair's
 //! bounds overlap, as parry expects.
+//!
+//! A pair with a sensor in it is asked only whether the two overlap
+//! (parry's intersection test, no margin): it is reported, never solved.
+//! A pair nothing about which changed since the last step — the same two
+//! poses, shapes, bodies, sensor marks and surfaces — keeps what it found then
+//! without asking parry again: parry's answer would be the same, and a
+//! settled pile, asleep, is all such pairs (Box2D keeps sleeping contacts
+//! the same way).
 
 use fanalor_ecs::Entity;
 use fanalor_jobs::JobPool;
-use fanalor_render::glam::Vec3;
+use fanalor_scene::PhysicsMaterial;
 use parry3d::math::Pose;
 use parry3d::query::{
     ContactManifold, ContactManifoldsWorkspace, DefaultQueryDispatcher, PersistentQueryDispatcher,
+    QueryDispatcher,
 };
 
 use crate::colliders::Placed;
-use crate::reduce;
 
-/// Most points a contact keeps. A box face on a box face clips to as many
-/// as eight; four spanning the patch hold it as well and cost half.
-pub const MAX_POINTS: usize = 4;
+mod contact;
 
-/// One point of a [`Contact3D`].
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct ContactPoint3D {
-    /// Where, in the world: midway between the two surfaces.
-    pub point: Vec3,
-    /// How far apart the surfaces are along the normal: negative while
-    /// they overlap, positive for a speculative point not yet touching.
-    pub separation: f32,
-    /// What it is between, for warm starting: the two sub-shapes (a mesh's
-    /// triangles) and the two features (parry's packed feature ids).
-    pub id: [u32; 4],
-}
-
-/// Where two colliders touch: one normal, up to [`MAX_POINTS`] points.
-///
-/// The normal points from `a` to `b`. A pair touching across several of a
-/// mesh's triangles is several contacts, one per triangle.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Contact3D {
-    /// The lower entity of the pair.
-    pub a: Entity,
-    /// The higher entity of the pair.
-    pub b: Entity,
-    /// Unit length, from `a` towards `b`.
-    pub normal: Vec3,
-    points: [ContactPoint3D; MAX_POINTS],
-    count: u8,
-}
-
-impl Contact3D {
-    /// The points, at least one.
-    pub fn points(&self) -> &[ContactPoint3D] {
-        &self.points[..self.count as usize]
-    }
-
-    /// The deepest point's separation: how far the pair overlaps.
-    pub fn separation(&self) -> f32 {
-        self.points()
-            .iter()
-            .map(|point| point.separation)
-            .fold(f32::INFINITY, f32::min)
-    }
-}
+use contact::contact_of;
+pub use contact::{Contact3D, ContactPoint3D, MAX_POINTS};
 
 /// How many pairs a step must have before the narrow phase is spread over
 /// threads: below it, handing chunks out costs more than it saves.
 pub const PARALLEL_PAIRS: usize = 256;
+
+/// What a step's narrow phase found.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Collided {
+    /// Solid contacts, in the broad phase's order.
+    pub contacts: Vec<Contact3D>,
+    /// Pairs with a sensor in them that overlap: indices into the placed
+    /// colliders, as the broad phase gave them.
+    pub sensors: Vec<(usize, usize)>,
+}
+
+/// Everything a pair's result is a function of, so a pair whose inputs
+/// did not change can keep its result.
+#[derive(Clone, PartialEq)]
+struct Inputs {
+    poses: [Pose; 2],
+    /// The two shapes' allocations: a rebuilt shape is a new one.
+    shapes: [usize; 2],
+    owners: (Entity, Entity),
+    sensor: bool,
+    /// The two surfaces, mixed into every contact: an edit to one must
+    /// reach a resting pair's next contacts.
+    materials: [Option<PhysicsMaterial>; 2],
+    margin: f32,
+}
+
+impl Inputs {
+    fn of(a: &Placed, b: &Placed, margin: f32) -> Self {
+        let address =
+            |placed: &Placed| std::sync::Arc::as_ptr(&placed.shape.0) as *const () as usize;
+        Self {
+            poses: [a.pose, b.pose],
+            shapes: [address(a), address(b)],
+            owners: (a.owner, b.owner),
+            sensor: a.sensor || b.sensor,
+            materials: [a.material, b.material],
+            margin,
+        }
+    }
+}
 
 /// One pair's parry state, kept between steps.
 struct PairState {
@@ -83,6 +88,10 @@ struct PairState {
     workspace: Option<ContactManifoldsWorkspace>,
     /// This step's contacts of the pair; the storage is reused.
     found: Vec<Contact3D>,
+    /// For a sensor pair, whether the two overlap.
+    overlapping: bool,
+    /// What `found` and `overlapping` were worked out from.
+    inputs: Option<Inputs>,
 }
 
 /// The pairs whose bounds overlapped last step, and what parry kept for
@@ -123,17 +132,18 @@ impl Narrow {
         self.pairs.is_empty()
     }
 
-    /// The contacts of `pairs` (indices into `placed`, sorted by entity
-    /// index as [`crate::broad::sweep`] gives them), points up to `margin`
-    /// apart included. A pair left out of `pairs` is forgotten. With
-    /// `jobs`, a step of [`PARALLEL_PAIRS`] or more is spread over them.
+    /// The contacts and sensor overlaps of `pairs` (indices into `placed`,
+    /// sorted by entity index as [`crate::broad::sweep`] gives them),
+    /// points up to `margin` apart included. A pair left out of `pairs` is
+    /// forgotten. With `jobs`, a step of [`PARALLEL_PAIRS`] or more is
+    /// spread over them.
     pub fn collide(
         &mut self,
         placed: &[Placed],
         pairs: &[(usize, usize)],
         margin: f32,
         jobs: Option<&JobPool>,
-    ) -> Vec<Contact3D> {
+    ) -> Collided {
         let mut old = std::mem::take(&mut self.pairs).into_iter().peekable();
         let mut states = Vec::with_capacity(pairs.len());
         for &(a, b) in pairs {
@@ -149,6 +159,8 @@ impl Narrow {
                     manifolds: Vec::new(),
                     workspace: None,
                     found: Vec::new(),
+                    overlapping: false,
+                    inputs: None,
                 },
             };
             state.slots = (a, b);
@@ -173,12 +185,18 @@ impl Narrow {
             }
         }
 
-        let mut contacts = Vec::with_capacity(states.len());
+        let mut collided = Collided {
+            contacts: Vec::with_capacity(states.len()),
+            sensors: Vec::new(),
+        };
         for state in &states {
-            contacts.extend_from_slice(&state.found);
+            collided.contacts.extend_from_slice(&state.found);
+            if state.overlapping {
+                collided.sensors.push(state.slots);
+            }
         }
         self.pairs = states;
-        contacts
+        collided
     }
 }
 
@@ -187,16 +205,33 @@ fn order(key: (Entity, Entity)) -> (u32, u32) {
     (key.0.index(), key.1.index())
 }
 
-/// Runs parry on one pair and fills its `found`.
+/// Runs parry on one pair and fills its `found` — or, for a sensor pair,
+/// its `overlapping` — unless nothing it depends on changed.
 fn collide_pair(
     state: &mut PairState,
     placed: &[Placed],
     margin: f32,
     scratch: &mut Vec<ContactPoint3D>,
 ) {
-    state.found.clear();
     let (a, b) = (&placed[state.slots.0], &placed[state.slots.1]);
+    let inputs = Inputs::of(a, b, margin);
+    if state.inputs.as_ref() == Some(&inputs) {
+        return;
+    }
+    state.found.clear();
+    state.overlapping = false;
     let pos12 = a.pose.inv_mul(&b.pose);
+    if inputs.sensor {
+        // Overlap, exactly: a pickup is taken when the player is in it,
+        // not two centimetres before. Every pair parry has a contact for
+        // it has an intersection test for, a mesh against a mesh aside.
+        match DefaultQueryDispatcher.intersection_test(&pos12, &*a.shape, &*b.shape) {
+            Ok(found) => state.overlapping = found.intersecting,
+            Err(_) => log::debug!("no overlap test for {:?} and {:?}", a.entity, b.entity),
+        }
+        state.inputs = Some(inputs);
+        return;
+    }
     let found = DefaultQueryDispatcher.contact_manifolds(
         &pos12,
         &*a.shape,
@@ -205,6 +240,7 @@ fn collide_pair(
         &mut state.manifolds,
         &mut state.workspace,
     );
+    state.inputs = Some(inputs);
     if found.is_err() {
         // Two shapes parry has no manifold for — a mesh against a mesh,
         // which only static and kinematic bodies can hold, and those never
@@ -217,73 +253,4 @@ fn collide_pair(
             state.found.push(contact);
         }
     }
-}
-
-/// One manifold, in world space, its points reduced to [`MAX_POINTS`].
-fn contact_of(
-    a: &Placed,
-    b: &Placed,
-    manifold: &ContactManifold<(), ()>,
-    all: &mut Vec<ContactPoint3D>,
-) -> Option<Contact3D> {
-    if manifold.points.is_empty() {
-        return None;
-    }
-    // A manifold of a mesh is in the triangle's frame, which parry gives
-    // when it is not the shape's own.
-    let (sub_a, sub_b) = match &manifold.subshape_poses {
-        Some(poses) => (
-            poses.pos1.unwrap_or(Pose::IDENTITY),
-            poses.pos2.unwrap_or(Pose::IDENTITY),
-        ),
-        None => (Pose::IDENTITY, Pose::IDENTITY),
-    };
-    let frame_a = a.pose * sub_a;
-    let frame_b = b.pose * sub_b;
-    let normal = (frame_a.rotation * manifold.local_n1).normalize_or_zero();
-    if normal == Vec3::ZERO {
-        return None;
-    }
-    all.clear();
-    all.extend(
-        manifold
-            .points
-            .iter()
-            .map(|tracked| {
-                let on_a = frame_a * tracked.local_p1;
-                let on_b = frame_b * tracked.local_p2;
-                ContactPoint3D {
-                    point: (on_a + on_b) * 0.5,
-                    separation: tracked.dist,
-                    id: [
-                        manifold.subshape1,
-                        manifold.subshape2,
-                        tracked.fid1.0,
-                        tracked.fid2.0,
-                    ],
-                }
-            })
-            .filter(|point| point.point.is_finite() && point.separation.is_finite()),
-    );
-    if all.is_empty() {
-        return None;
-    }
-    let reduced;
-    let chosen: &[ContactPoint3D] = if all.len() > MAX_POINTS {
-        reduced = reduce::to_four(all, normal);
-        &reduced
-    } else {
-        all
-    };
-    let mut points = [ContactPoint3D::default(); MAX_POINTS];
-    for (slot, point) in points.iter_mut().zip(chosen) {
-        *slot = *point;
-    }
-    Some(Contact3D {
-        a: a.entity,
-        b: b.entity,
-        normal,
-        points,
-        count: chosen.len().min(MAX_POINTS) as u8,
-    })
 }

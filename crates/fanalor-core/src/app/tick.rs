@@ -15,6 +15,7 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken};
+use fanalor_physics3d::CollisionEvent3D;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{ComponentRegistry, Prefabs};
 
@@ -64,6 +65,11 @@ pub struct Tick<'a> {
     /// `a` is always the lower entity of the pair, so
     /// [`CollisionEvent2D::other`] is how a game asks what *it* touched.
     pub events: &'a [CollisionEvent2D],
+    /// What began and ended touching in the 3D world, sensors included,
+    /// handed out as [`Tick::events`] are: each once, to each hook. A side
+    /// is a body — however many colliders of its compound touch — a static
+    /// collider, or a sensor, which is always its own side.
+    pub events_3d: &'a [CollisionEvent3D],
     /// The joints that broke under their `break_force` or `break_torque`,
     /// handed out as [`Tick::events`] are: each once, to each hook. The
     /// `Joint2D` is already gone from the entity.
@@ -155,16 +161,23 @@ impl App {
         };
         let mut game = self.game.take();
         if hook.is_some() || game.is_some() {
-            let (events, broken_joints): (&[CollisionEvent2D], &[JointBroken]) = match turn {
+            type Handed<'h> = (
+                &'h [CollisionEvent2D],
+                &'h [JointBroken],
+                &'h [CollisionEvent3D],
+            );
+            let (events, broken_joints, events_3d): Handed<'_> = match turn {
                 Turn::Frame => (
                     &self.pending_physics.collisions,
                     &self.pending_physics.broken,
+                    &self.pending_physics.collisions_3d,
                 ),
                 // The step before this one's: the step this tick precedes has
                 // not run, so there is nothing newer to hand it.
                 Turn::Fixed => (
                     self.physics_world.events(),
                     self.physics_world.broken_joints(),
+                    self.physics_world_3d.events(),
                 ),
             };
             let mut tick = Tick {
@@ -184,6 +197,7 @@ impl App {
                 gravity: self.gravity,
                 contacts: self.physics_world.contacts(),
                 events,
+                events_3d,
                 broken_joints,
                 audio: TickAudio::new(&mut self.audio, self.clips.as_ref()),
                 prefabs: super::spawning::prefab_store(
@@ -211,3 +225,5 @@ impl App {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_3d;

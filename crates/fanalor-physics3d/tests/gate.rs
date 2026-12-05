@@ -9,6 +9,8 @@
 //! default and run — by CI's `physics3d-gate` job — as
 //! `cargo test --release -p fanalor-physics3d --test gate -- --include-ignored`;
 //! `cargo xtask bench` times the same pile in its `physics3d` suite.
+//! Both run with sleep off: the gate measures the solver holding a stack
+//! and stepping a pile, which a stack asleep would pass without solving.
 //! `RUST_LOG=info` with `--nocapture` prints what was measured, and each
 //! failing assertion says its number.
 
@@ -34,7 +36,7 @@ fn angle(a: Quat, b: Quat) -> f32 {
 #[test]
 fn a_ten_box_stack_keeps_its_top_within_a_centimetre_and_a_degree() {
     logged();
-    let mut scene = Scene::new();
+    let mut scene = Scene::sleepless();
     scene.floor(10.0);
     // Not a perfect lattice: each box off the stack's axis by under half a
     // millimetre, a different way per level, as hands and float error
@@ -82,7 +84,7 @@ fn a_ten_box_stack_keeps_its_top_within_a_centimetre_and_a_degree() {
 #[ignore = "a release timing: run with --release -- --ignored"]
 fn a_thousand_body_pile_steps_in_under_four_milliseconds_median() {
     logged();
-    let mut scene = Scene::new();
+    let mut scene = Scene::sleepless();
     scene.floor(30.0);
     let mut count = 0;
     for y in 0..10 {

@@ -44,6 +44,7 @@ fn a_hull_slides_across_a_mesh_seam_without_snagging() {
         floor,
         Collider3D::new(ColliderShape3D::Mesh {
             mesh: MeshPath::Builtin(BuiltinMesh::Plane),
+            convex: false,
         }),
     );
     let corners: Vec<Vec3> = [-1.0f32, 1.0]

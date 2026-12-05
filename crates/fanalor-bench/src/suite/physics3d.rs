@@ -81,6 +81,15 @@ fn body(world: &mut World, at: Vec3, collider: Collider3D) {
     world.insert(entity, RigidBody3D::new_dynamic(1.0));
 }
 
+/// A world that never puts a body to sleep: what is timed is the solver
+/// over every body, as stage 148 timed it, not how little a settled pile
+/// costs asleep.
+fn sleepless() -> PhysicsWorld3D {
+    let mut physics = PhysicsWorld3D::new();
+    physics.params_mut().sleep.enabled = false;
+    physics
+}
+
 /// Ten one-metre boxes, each resting on the one below: every contact a
 /// face on a face from the first step.
 fn stack() -> (World, PhysicsWorld3D) {
@@ -93,12 +102,12 @@ fn stack() -> (World, PhysicsWorld3D) {
             Collider3D::cuboid(Vec3::splat(0.5)),
         );
     }
-    (world, PhysicsWorld3D::new())
+    (world, sleepless())
 }
 
 /// A thousand bodies — boxes and balls, every fourth a ball — in a 10 × 10
 /// × 10 lattice a little apart, dropped onto a floor: free fall, then
-/// impacts, then a pile in contact, all awake (sleeping is 149's). Timed
+/// impacts, then a pile in contact, all awake (sleep off). Timed
 /// only once it has settled.
 fn pile() -> (World, PhysicsWorld3D) {
     let mut world = World::new();
@@ -122,5 +131,5 @@ fn pile() -> (World, PhysicsWorld3D) {
             }
         }
     }
-    (world, PhysicsWorld3D::new())
+    (world, sleepless())
 }

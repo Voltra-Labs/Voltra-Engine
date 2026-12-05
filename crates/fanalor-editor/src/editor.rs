@@ -122,6 +122,8 @@ pub struct Editor {
     pub(crate) view3d: crate::view3d::Viewport3D,
     /// The 3D view's pick in flight and box being drawn.
     pub(crate) tools3d: crate::view3d::Tools3D,
+    /// The selection's 3D colliders' wireframes, kept between frames.
+    pub(crate) collider_wires: crate::view3d::colliders::ColliderWires,
     /// Whether the viewport shows the 2D or the 3D view, and each scene's.
     pub(crate) views: crate::view3d::dimension::ViewMemory,
 }

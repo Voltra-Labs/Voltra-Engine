@@ -1161,6 +1161,7 @@ dependencies = [
  "fanalor-core",
  "fanalor-ecs",
  "fanalor-physics2d",
+ "fanalor-physics3d",
  "fanalor-player",
  "fanalor-profile",
  "fanalor-render",
@@ -1264,6 +1265,7 @@ dependencies = [
  "fanalor-profile",
  "fanalor-render",
  "fanalor-scene",
+ "fanalor-testkit",
  "log",
  "parry3d",
 ]

@@ -36,7 +36,13 @@ bullet of "The editor in 3D", and the ID pass of "Materials"), see *The
 the CPU* under Decisions; stage 148 — the first part of "Physics:
 `parry3d` geometry, our dynamics" (bodies, colliders, the step and the
 solver; the parenting rules but compounds), see *3D bodies step through
-parry's manifolds and our TGS Soft* under Decisions. Everything else below is still a plan. Each stage that lands writes
+parry's manifolds and our TGS Soft* under Decisions; stage 149 — its
+second part (compounds and static colliders under the hierarchy, as
+"Bodies, children and compounds" below says; sleeping islands, layers,
+sensors and events; colliders from a model's import settings; the
+editor's inspector, wireframes and play-mode restore), see *A collider
+joins the nearest body above it; settled islands sleep, and events name
+bodies, not colliders* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -580,12 +586,16 @@ already draws the line: `rustybuzz` shapes text and `fontdue` rasterises
 it, the runs, fallback and layout are ours. The 2D and 3D solvers share a
 design and a vocabulary, so tuning learned in one carries to the other.
 
-**Bodies, children and compounds** — decided here, because glTF models
+**Bodies, children and compounds** — **built (stage 149)**, with one
+change of name: the rule is `hierarchy::must_be_root` (a 2D body or
+collider, or a 3D body), not a widened `takes_part_in_physics`. Decided
+here, because glTF models
 (143–144) and the sample's characters, crates and doors depend on it.
-Today `hierarchy::can_parent` refuses a physics entity as a child *and* as
-a parent (`HierarchyError::PhysicsBody`, through `takes_part_in_physics`).
-In 3D that would forbid a character with its model under it, a crate made
-of several nodes, and every import-generated collider. So, for 3D:
+Before stage 149, `hierarchy::can_parent` refused a physics entity as a
+child *and* as a parent (`HierarchyError::PhysicsBody`, through
+`takes_part_in_physics`). In 3D that would have forbidden a character with
+its model under it, a crate made of several nodes, and every
+import-generated collider. So, for 3D (and now built):
 
 - **A `RigidBody3D` (or `CharacterBody3D`) is a root.** It may not be
   parented; the solver reads and writes its `Transform3D` as world space,
@@ -600,9 +610,15 @@ of several nodes, and every import-generated collider. So, for 3D:
   composed from the hierarchy: a level model's generated mesh colliders
   stay under the level's root. Moving a static collider's ancestor
   teleports it, as moving a static body does.
-- `takes_part_in_physics` learns the 3D components and `can_parent`
-  enforces these rules per dimension; a file that breaks them is warned
-  about on load and left alone, as today.
+- `must_be_root` (the renamed `takes_part_in_physics`) names a 2D body, a
+  2D collider and a `RigidBody3D`; `can_parent` refuses only those as
+  children, and any entity may be a parent. A file that breaks the rule is
+  warned about on load and left alone; the step refuses the parented body
+  with every collider it has, the one on its own entity included.
+- A `CharacterBody3D` (stage 152) must join the owner walk
+  (`colliders/owner.rs`, which looks only for `RigidBody3D` today), or a
+  model under a character turns into static colliders that block its own
+  cast.
 - **2D gains the free half**: a 2D body may have non-physics children too
   (they follow; the solver does not care). 2D compound colliders are **Not
   yet** — they touch the 2D solver's gather, which this release does not
@@ -622,12 +638,16 @@ of several nodes, and every import-generated collider. So, for 3D:
   and a 1000-body pile must step in under 4 ms median. Then `rapier3d`
   becomes the fallback *behind the same components* (`RigidBody3D`,
   `Collider3D` live in `fanalor-scene` and do not change), the user decides,
-  and this entry records why. **Measured at stage 148: both pass**
-  on the development machine; CI's `physics3d-gate` job times it on the
-  runner, and that number is pending — see *3D bodies step through
-  parry's manifolds and our TGS Soft*.
+  and this entry records why. **Measured at stages 148 and 149: both
+  pass** on the development machine — at 149, release, alternating runs
+  on the shared build machine, the pile at 3.42–3.46 ms median against
+  148's tree's 3.30–3.43 ms (sleep off; a cold first run of each was near
+  4 ms). CI's `physics3d-gate` job times it on the runner, and that is the
+  number that counts — see *3D bodies step through parry's manifolds and
+  our TGS Soft* and decision 149.
 - The two physics worlds never interact. Both step in core's fixed tick,
-  2D then 3D, each only when it has bodies.
+  2D then 3D; the 3D world steps while it has bodies or a pair still
+  touching, so the last body despawned still ends what it touched.
 
 ## Fixed-step pose interpolation, both dimensions
 

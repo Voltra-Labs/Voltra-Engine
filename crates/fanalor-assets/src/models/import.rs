@@ -31,9 +31,9 @@ pub struct ModelImport {
     /// not written.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub materials: BTreeMap<String, AssetPath>,
-    /// The colliders to make for the model's meshes. Stored and shown
-    /// now; made by the 3D physics (stage 149). `None`, the default, is
-    /// not written.
+    /// The colliders to make for the model's meshes: a `Collider3D` beside
+    /// each primitive's `MeshInstance3D` (stage 149). `None`, the default,
+    /// is not written.
     #[serde(default, skip_serializing_if = "ModelColliders::is_none")]
     pub colliders: ModelColliders,
 }
@@ -44,9 +44,11 @@ pub enum ModelColliders {
     /// None.
     #[default]
     None,
-    /// A convex hull per mesh: cheap, and able to move.
+    /// A convex hull per primitive: cheap, and able to move — under a
+    /// body they are its compound.
     Convex,
-    /// The triangles themselves, for static level geometry.
+    /// The triangles themselves, for static level geometry: refused on a
+    /// dynamic body.
     Mesh,
 }
 

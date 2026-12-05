@@ -3,7 +3,7 @@
 //!
 //! Unity frames the selection's renderer bounds with their children, Godot
 //! its `AABB`s; both fall back to the whole scene. A mesh's box is the
-//! mesh store's bounds of what is drawn ([`UiFrame::mesh_bounds`](fanalor_core::UiFrame::mesh_bounds));
+//! mesh store's bounds of what is drawn ([`UiFrame::meshes`](fanalor_core::UiFrame::meshes));
 //! one the store has not read — a model's primitive not loaded (yet, or
 //! at all), or any mesh before the first 3D frame — falls back to its
 //! stand-in's: the built-in's shape, or the 1 m cube a file is drawn as. An entity with no
@@ -20,7 +20,7 @@ use fanalor_scene::{hierarchy, MeshInstance3D, Transform3D};
 pub const NOTHING_TO_FRAME: (Vec3, f32) = (Vec3::ZERO, 5.0);
 
 /// What reads a mesh's bounds about its origin, `None` for one not read:
-/// the frame's store, through [`UiFrame::mesh_bounds`](fanalor_core::UiFrame::mesh_bounds).
+/// the frame's store, through [`UiFrame::meshes`](fanalor_core::UiFrame::meshes).
 pub type MeshBounds<'a> = &'a dyn Fn(&MeshPath) -> Option<Aabb3>;
 
 /// The sphere round `selected`'s 3D entities and their descendants —

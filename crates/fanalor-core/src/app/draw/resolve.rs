@@ -11,21 +11,35 @@ impl App {
         if let Some(materials) = self.materials.as_mut() {
             fanalor_scene::sprite_material::resolve_world(&mut self.world, materials);
         }
+        // Models first: their materials and images are what the surfaces
+        // below resolve.
+        self.resolve_models();
         if let (Some(materials), Some(textures), Some(renderer)) = (
             self.materials.as_mut(),
             self.textures.as_mut(),
             self.renderer.as_ref(),
         ) {
-            // Models first: their materials and images are what the
-            // surfaces below resolve.
-            self.world3d.resolve_models(
+            self.world3d.resolve_surfaces(
                 &self.world,
                 materials,
                 textures,
                 renderer.context().device(),
                 renderer.context().queue(),
             );
-            self.world3d.resolve_surfaces(
+        }
+    }
+
+    /// Loads every model a 3D mesh, surface material or mesh collider names
+    /// a part of. Only with a renderer: a model's images need its device,
+    /// so a headless server's model mesh colliders wait, said once by the
+    /// step (`fanalor-physics3d`'s `ShapeError::NotLoaded`).
+    pub(in crate::app) fn resolve_models(&mut self) {
+        if let (Some(materials), Some(textures), Some(renderer)) = (
+            self.materials.as_mut(),
+            self.textures.as_mut(),
+            self.renderer.as_ref(),
+        ) {
+            self.world3d.resolve_models(
                 &self.world,
                 materials,
                 textures,

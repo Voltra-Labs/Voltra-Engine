@@ -39,7 +39,7 @@ fn a_bodys_non_physics_child_follows_it() {
 }
 
 #[test]
-fn a_body_is_refused_as_a_child() {
+fn a_body_is_refused_as_a_child_and_a_collider_is_not() {
     let mut scene = Scene::new();
     let parent = scene.spawn(Transform3D::default());
     let body = scene.spawn(Transform3D::default());
@@ -51,18 +51,11 @@ fn a_body_is_refused_as_a_child() {
         hierarchy::set_parent(&mut scene.world, body, parent),
         Err(HierarchyError::PhysicsBody)
     );
+    assert!(scene.world.get::<fanalor_scene::Parent>(body).is_none());
+    // A collider under anything is a part: of a compound under a body,
+    // static where the hierarchy puts it under no body.
     assert_eq!(
         hierarchy::set_parent(&mut scene.world, collider, parent),
-        Err(HierarchyError::PhysicsBody),
-        "a collider under a body is a compound, and those are 149's"
-    );
-    assert!(scene.world.get::<fanalor_scene::Parent>(body).is_none());
-    // Nothing moved for being refused: 0 of 2 parents written.
-    assert_eq!(
-        [body, collider]
-            .iter()
-            .filter(|&&entity| scene.world.get::<fanalor_scene::Parent>(entity).is_some())
-            .count(),
-        0
+        Ok(())
     );
 }

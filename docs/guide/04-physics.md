@@ -216,7 +216,8 @@ walls, and whether a path steps diagonally. `cargo run -p fanalor-core
 - **`Collider3D`** — `Sphere`, `Box`, `Capsule`, `Cylinder`, a
   `ConvexHull` of points, or a triangle `Mesh`, with an `offset` from the
   entity's origin. A mesh collider is for level geometry: on a dynamic
-  body it is refused, and the inspector says so under the shape.
+  body it is refused, and the inspector says so under the shape, unless
+  it is `convex` (below).
 - **`RigidBody3D`** — `Static`, `Kinematic` or `Dynamic`, as in 2D; its
   mass is a total in kilograms or a density in kg/m³, and each axis of
   travel and of turning can be locked.
@@ -230,11 +231,82 @@ world.insert(crate_box, RigidBody3D::new_dynamic(10.0));
 ```
 
 The 3D world steps in the same fixed tick, after 2D, and only while some
-entity has a `RigidBody3D`. `app.gravity_3d` is −9.81 m/s² along Y.
+entity has a `RigidBody3D` (or the last one just went and what it touched
+must end). `app.gravity_3d` is −9.81 m/s² along Y.
 
 A body may have children that take no part in physics — a model, a
-light, a camera arm — and they follow it. A body or a collider cannot be
-a child, in either dimension: the hierarchy refuses the parenting.
+light, a camera arm — and they follow it. A body cannot be a child, in
+either dimension, nor can a 2D collider: the hierarchy refuses the
+parenting.
 
-Not yet in 3D: contact events, sensors, layers, sleeping, colliders on a
-body's children, queries, continuous collision, characters and joints.
+### Compounds
+
+A `Collider3D` on a body's child — or grandchild, with no other body
+between — is part of that body: a crate of three boxes, a chair of a
+seat and four legs. The body is weighed from all of them at once (a
+total mass is spread over their volume, its centre and its resistance
+to turning summed as one shape) and moves them as one. A `Collider3D`
+with no body above it is static, where the hierarchy puts it: a level's
+walls under a `Level` entity move with it in the editor and collide
+where they are drawn.
+
+```rust
+let chair = world.spawn();
+world.insert(chair, SceneId::new());
+world.insert(chair, Transform3D::from_translation(Vec3::new(0.0, 1.0, 0.0)));
+world.insert(chair, RigidBody3D::new_dynamic(6.0));
+world.insert(chair, Collider3D::cuboid(Vec3::new(0.25, 0.03, 0.25))); // the seat
+let back = world.spawn();
+world.insert(back, SceneId::new());
+world.insert(back, Transform3D::from_translation(Vec3::new(0.0, 0.3, -0.22)));
+world.insert(back, Collider3D::cuboid(Vec3::new(0.25, 0.3, 0.03)));
+hierarchy::set_parent(&mut world, back, chair)?;
+```
+
+`CollisionLayers` and `PhysicsMaterial` on the body apply to every
+collider of it that has none of its own. A `Mesh` collider can only be
+part of a static compound, unless it is `convex: true` — the hull
+wrapped round the mesh, which a moving body can use. Select a body in
+the 3D view to see its colliders, and its children's, drawn as
+wireframes; the inspector says under each collider which body it is part
+of.
+
+### Models with colliders
+
+A model's import settings (chapter 14) make the colliders: `colliders:
+Convex` gives each of its meshes a convex `Mesh` collider, `colliders:
+Mesh` the exact triangles. With no body, a model is static level
+geometry; add a `RigidBody3D` to an instance's root and it is a compound
+of its meshes' hulls — a crate that lands and tumbles. A dedicated
+server has no renderer to load models with, so there a model's mesh
+colliders do not collide yet, and say so once.
+
+### Layers, sensors and events
+
+`CollisionLayers` and `Sensor` are the same components as 2D's. A
+sensor detects without pushing; under a body it is its own thing — a
+pickup radius on the player — and never meets the body it hangs from.
+
+`tick.events_3d` lists what began and stopped touching, as
+`tick.events` does in 2D, once per begin and once per end. A side is a
+body, however many colliders of it touch, a static collider, or a
+sensor:
+
+```rust
+for event in tick.events_3d {
+    // The coin is a sensor: the player walking into it takes it.
+    if event.touch == Touch::Began && event.other(player) == Some(coin) {
+        tick.world.despawn(coin);
+    }
+}
+```
+
+### Sleeping
+
+A body that has been still for half a second, with everything it rests
+on, stops being simulated until something disturbs it — touches it,
+moves it or what it rests on, gives it a velocity, changes its colliders
+or its `RigidBody3D`, or moves a collider into it: a settled pile costs
+almost nothing. `can_sleep: false` on a `RigidBody3D` keeps it awake.
+
+Not yet in 3D: queries, continuous collision, characters and joints.

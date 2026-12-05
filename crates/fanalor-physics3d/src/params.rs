@@ -2,6 +2,8 @@
 
 use std::f32::consts::PI;
 
+pub use fanalor_scene::SleepParams;
+
 use crate::softness::Softness;
 
 /// The 3D solver's tuning, all of it.
@@ -9,8 +11,8 @@ use crate::softness::Softness;
 /// The same names as 2D's `SolverParams`, so a value learned tuning one
 /// dimension means the same in the other, and its defaults (Box2D v3's)
 /// but one: [`SolverParams::contact_damping_ratio`].
-/// 2D's switches for sleeping, joints and continuous collision are not here
-/// yet: each arrives with the 3D code that reads it (149, 152, 153).
+/// 2D's switches for joints and continuous collision are not here yet:
+/// each arrives with the 3D code that reads it (152, 153).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SolverParams {
     /// Sub-steps per fixed step. TGS spends its budget here rather than on
@@ -51,6 +53,9 @@ pub struct SolverParams {
     /// contact from flickering off and on. Box2D's `speculativeDistance`
     /// (four linear slops, 2 cm at a metre scale).
     pub speculative_distance: f32,
+    /// When a body counts as at rest, and how long an island must rest
+    /// before it sleeps.
+    pub sleep: SleepParams,
 }
 
 impl Default for SolverParams {
@@ -64,6 +69,7 @@ impl Default for SolverParams {
             max_rotation: 0.25 * PI,
             warm_starting: true,
             speculative_distance: 0.02,
+            sleep: SleepParams::default(),
         }
     }
 }
