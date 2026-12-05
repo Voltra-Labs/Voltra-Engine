@@ -92,7 +92,11 @@ what was built and where it differs.
   had; `.gitattributes` keeps `*.ron` and `*.ron.tpl` LF on every
   checkout. The new-game template's scene is in canonical form, and a game
   just made passes `--check` (`new_game.rs` tests).
-  `--check` prints each out-of-date file and fails; CI runs it. Ran over
+  `--check` prints each out-of-date file and fails; CI runs it. It also
+  fails on a component key that is an old name in `format::migrate::RENAMES`
+  (and not registered) in a file newer than that rename (`migrate/stale.rs`):
+  a load keeps it unread, and the round trip cannot see it. A prefab part's
+  `overridden` names are not checked. Ran over
   `assets/` and `games/` in a commit of its own: every scene, prefab and
   clip is version 2 / new names, comments kept.
 - **Tests**: `format/migrate/tests.rs` (renames reach registered names, a
