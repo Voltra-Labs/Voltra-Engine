@@ -386,3 +386,70 @@ impl<'de> serde::Deserialize<'de> for Unserialisable {
         Err(D::Error::custom("this component refuses to deserialise"))
     }
 }
+
+#[test]
+fn stop_restores_a_3d_compound_the_simulation_moved_and_resets_its_world() {
+    use fanalor_assets::Meshes;
+    use fanalor_physics3d::PhysicsWorld3D;
+    use fanalor_render::glam::{Quat, Vec3};
+    use fanalor_scene::{hierarchy, Collider3D, Parent, RigidBody3D, Transform3D};
+
+    let mut host = FakeHost::new();
+    let spawn = |world: &mut World, at: Vec3| {
+        let entity = world.spawn();
+        world.insert(entity, SceneId::new());
+        world.insert(entity, Transform3D::from_translation(at));
+        entity
+    };
+    let floor = spawn(&mut host.world, Vec3::new(0.0, -0.5, 0.0));
+    host.world
+        .insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
+    let body = spawn(&mut host.world, Vec3::new(0.0, 3.0, 0.0));
+    host.world.insert(body, RigidBody3D::new_dynamic(2.0));
+    host.world
+        .insert(body, Collider3D::cuboid(Vec3::splat(0.5)));
+    if let Some(transform) = host.world.get_mut::<Transform3D>(body) {
+        transform.rotation = Quat::from_rotation_z(0.6);
+    }
+    let part = spawn(&mut host.world, Vec3::new(1.5, 0.0, 0.0));
+    host.world
+        .insert(part, Collider3D::cuboid(Vec3::splat(0.5)));
+    hierarchy::set_parent(&mut host.world, part, body).expect("a part under its body");
+    let authored = *host.world.get::<Transform3D>(body).expect("a transform");
+    let body_id = *host.world.get::<SceneId>(body).expect("an id");
+    let part_id = *host.world.get::<SceneId>(part).expect("an id");
+    let mut fixture = Fixture::new();
+    let mut play = Play::default();
+
+    play.play(fixture.ctx(), &mut host);
+    // What core's loop does while playing: the 3D world steps the scene.
+    let mut physics = PhysicsWorld3D::new();
+    let meshes = Meshes::new();
+    for _ in 0..120 {
+        physics.step_once(
+            &mut host.world,
+            &meshes,
+            Vec3::new(0.0, -9.81, 0.0),
+            1.0 / 60.0,
+        );
+    }
+    let fallen = *host.world.get::<Transform3D>(body).expect("a transform");
+    assert!(fallen.translation.y < 1.5, "it fell while playing");
+    play.stop(fixture.ctx(), &mut host);
+
+    let body = entity_with_id(&host.world, body_id).expect("the body comes back");
+    let part = entity_with_id(&host.world, part_id).expect("its part comes back");
+    assert_eq!(host.world.get::<Transform3D>(body), Some(&authored));
+    let restored = host.world.get::<RigidBody3D>(body).expect("a body");
+    assert_eq!(restored.velocity, Vec3::ZERO);
+    assert_eq!(restored.angular_velocity, Vec3::ZERO);
+    assert_eq!(
+        host.world.get::<Parent>(part).map(|parent| parent.id),
+        Some(body_id),
+        "the part is under its body again"
+    );
+    assert_eq!(
+        host.resets, 1,
+        "the worlds forget the play session's contacts and sleep"
+    );
+}

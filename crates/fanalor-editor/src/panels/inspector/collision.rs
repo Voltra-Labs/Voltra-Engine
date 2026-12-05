@@ -7,14 +7,37 @@ use fanalor_scene::{CollisionLayers, OneWay, Sensor};
 
 use super::active;
 
-/// The sensor mark and the two layer masks, for an entity that has a collider.
+/// What the widget offers beside the layers, which both dimensions share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Offer {
+    /// The sensor mark: for an entity with a collider of its own.
+    pub(super) sensor: bool,
+    /// One-way: 2D only, a platform jumped up through.
+    pub(super) one_way: bool,
+}
+
+impl Offer {
+    /// A 2D collider's: everything.
+    pub(super) const COLLIDER_2D: Self = Self {
+        sensor: true,
+        one_way: true,
+    };
+}
+
+/// The sensor mark and the two layer masks, for an entity that has a collider
+/// — or, in 3D, a body, whose layers every collider of its compound follows.
 ///
 /// Takes the world rather than a `&mut` component, because both of these are
 /// absent by default and the first edit is what writes them down. Absent means
 /// "everything, and solid", so the widget shows the defaults and only inserts
 /// a component once something is actually changed — an entity nobody has
 /// filtered keeps a scene file free of a filter that says nothing.
-pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str> {
+pub(super) fn show(
+    ui: &mut Ui,
+    world: &mut World,
+    entity: Entity,
+    offer: Offer,
+) -> Option<&'static str> {
     ui.label(RichText::new("Collision").strong());
 
     let mut claim = None;
@@ -23,10 +46,11 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
     // A checkbox is one click rather than a held interaction, so `active` —
     // which asks about dragging and focus — would never report it, exactly as
     // in the camera's widget.
-    if ui
-        .checkbox(&mut sensor, "sensor")
-        .on_hover_text("detected and reported, never solved: nothing stands on it")
-        .changed()
+    if offer.sensor
+        && ui
+            .checkbox(&mut sensor, "sensor")
+            .on_hover_text("detected and reported, never solved: nothing stands on it")
+            .changed()
     {
         if sensor {
             world.insert(entity, Sensor);
@@ -36,7 +60,9 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
         claim = Some("Toggle sensor");
     }
 
-    claim = claim.or(one_way(ui, world, entity));
+    if offer.one_way {
+        claim = claim.or(one_way(ui, world, entity));
+    }
 
     let mut layers = world
         .get::<CollisionLayers>(entity)
@@ -150,7 +176,7 @@ mod tests {
 
         let ctx = Context::default();
         let _ = ctx.run_ui(Default::default(), |ui| {
-            claim = show(ui, &mut world, entity);
+            claim = show(ui, &mut world, entity, Offer::COLLIDER_2D);
         });
 
         assert_eq!(claim, None, "nothing was interacted with");

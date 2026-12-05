@@ -18,6 +18,7 @@ pub mod axis_view;
 pub mod axis_widget;
 pub mod bounds;
 pub mod camera;
+pub mod colliders;
 pub mod dimension;
 pub mod drop;
 pub mod grid;
@@ -150,7 +151,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     let input = NavInput::read(ui, scene);
     let target = if input.frame {
         bounds::framed(frame.world, editor.selection.iter(), &|path| {
-            frame.mesh_bounds(path)
+            frame.meshes().and_then(|meshes| meshes.bounds_of(path))
         })
     } else {
         None
@@ -194,7 +195,9 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         let taken = editor
             .tools3d
             .marquee
-            .update(scene, frame.world, &view, &|path| frame.mesh_bounds(path));
+            .update(scene, frame.world, &view, &|path| {
+                frame.meshes().and_then(|meshes| meshes.bounds_of(path))
+            });
         if let Some(taken) = taken {
             editor.selection.take(&taken.entities, taken.extend);
         }
@@ -232,6 +235,10 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         let segments = overlays::segments(frame.world, entity, aspect);
         lines3d::draw(&painter, &view, scene.rect, &segments);
     }
+    let wires = editor
+        .collider_wires
+        .segments(frame.world, selection.iter(), frame.meshes());
+    lines3d::draw(&painter, &view, scene.rect, &wires);
     icons::draw(ui, scene.rect, &marks, |e| selection.contains(e));
     if let Some(screen) = &screen {
         editor

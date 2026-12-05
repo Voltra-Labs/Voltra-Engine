@@ -81,7 +81,12 @@ pub(in crate::panels::inspector) fn show(
     if (has_collider || solid_layer) && multi.editable(&filter) {
         ui.separator();
         mixed::marker(ui, multi, &filter);
-        claim = claim.or(collision::show(ui, frame.world, entity));
+        claim = claim.or(collision::show(
+            ui,
+            frame.world,
+            entity,
+            collision::Offer::COLLIDER_2D,
+        ));
     }
     let body = [fanalor_scene::CharacterBody2D::NAME];
     if multi.editable(&body) {

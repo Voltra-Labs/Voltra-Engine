@@ -11,7 +11,8 @@ pub(super) fn show(ui: &mut Ui, body: &mut RigidBody3D) -> Option<&'static str> 
     ui.label(RichText::new(RigidBody3D::NAME).strong())
         .on_hover_text(
             "simulated in the 3D world; the solver moves the entity's Transform3D as world \
-             space, so a body is never a child",
+             space, so a body is never a child. Its colliders are every Collider3D on it and \
+             under it: one compound",
         );
     let mut claim = None;
     egui::Grid::new("rigid_body3d")
@@ -71,6 +72,15 @@ pub(super) fn show(ui: &mut Ui, body: &mut RigidBody3D) -> Option<&'static str> 
 
             claim = claim.or(locks(ui, "lock move", &mut body.lock_translation));
             claim = claim.or(locks(ui, "lock turn", &mut body.lock_rotation));
+
+            ui.label("can sleep").on_hover_text(
+                "stop simulating it once it and everything it rests on have been still for a \
+                 moment; anything that touches or moves it wakes it",
+            );
+            if ui.checkbox(&mut body.can_sleep, "").changed() {
+                claim = Some("Set can sleep");
+            }
+            ui.end_row();
         });
     claim
 }

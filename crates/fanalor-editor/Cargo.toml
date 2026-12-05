@@ -12,6 +12,8 @@ fanalor-assets.workspace = true
 fanalor-core.workspace = true
 fanalor-ecs.workspace = true
 fanalor-physics2d.workspace = true
+# The 3D colliders' wireframes: the edges of the geometry the step builds.
+fanalor-physics3d.workspace = true
 fanalor-render.workspace = true
 fanalor-scene.workspace = true
 log.workspace = true
