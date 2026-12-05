@@ -2,6 +2,8 @@
 
 use std::f32::consts::PI;
 
+pub use fanalor_scene::SleepParams;
+
 use crate::softness::Softness;
 
 /// The 3D solver's tuning, all of it.
@@ -68,32 +70,6 @@ impl Default for SolverParams {
             warm_starting: true,
             speculative_distance: 0.02,
             sleep: SleepParams::default(),
-        }
-    }
-}
-
-/// When a body counts as at rest, and how long it must stay so.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SleepParams {
-    /// Off simulates everything every step.
-    pub enabled: bool,
-    /// Metres per second below which a body is at rest.
-    pub linear_tolerance: f32,
-    /// Radians per second below which a body is at rest.
-    pub angular_tolerance: f32,
-    /// Seconds an island must rest before it sleeps.
-    pub time_to_sleep: f32,
-}
-
-impl Default for SleepParams {
-    /// 2D's: 10 cm/s, 5 °/s, half a second — Unity's kinetic-energy
-    /// threshold and far below anything that reads as motion.
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            linear_tolerance: 0.1,
-            angular_tolerance: 5.0_f32.to_radians(),
-            time_to_sleep: 0.5,
         }
     }
 }
