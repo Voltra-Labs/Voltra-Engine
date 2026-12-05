@@ -10,11 +10,13 @@ use fanalor_scene::{
 use super::{Bench, Outcome};
 use crate::harness::{iter, iter_batched, measure};
 
-/// Entities in the scenes parsed: a small level, and one twice its size —
-/// small because a large one takes seconds (1 000 entities: 1.5 s).
-/// The pair shows how the cost grows with the file, which is not linearly
-/// (stage 107; docs/api-notes/ron.md: ron rescans the rest of the input for
-/// every number it reads into a `RawValue`).
+/// Entities in the scenes parsed: a small level, and one twice its size.
+/// The pair pins that the parse stays linear in the file: with `ron` 0.12.2
+/// it was not (it rescanned the rest of the input for every number read
+/// into a `RawValue`: 250 entities 80 ms, 500 entities 310 ms), and stage
+/// 108's upgrade to 0.12.3 fixed that (docs/api-notes/ron.md; d152). If the
+/// 500-entity run costs much more than twice the 250-entity one, the
+/// quadratic scan is back.
 const PARSED: [(usize, f64); 2] = [(250, 15.0), (500, 20.0)];
 
 /// Entities in the scene loaded whole.
