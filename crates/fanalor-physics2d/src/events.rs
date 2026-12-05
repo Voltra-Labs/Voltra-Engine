@@ -8,22 +8,8 @@ use fanalor_ecs::Entity;
 mod broken;
 
 pub use broken::JointBroken;
-
-/// Whether a pair started touching or stopped.
-///
-/// There is no `Stayed`: that is what [`PhysicsWorld2D::contacts`] already is,
-/// and emitting one per resting pair per step would mean a stack of crates
-/// generating events forever for standing still. Unity, Godot and Box2D all
-/// report the two edges and leave the middle to whoever wants it.
-///
-/// [`PhysicsWorld2D::contacts`]: crate::PhysicsWorld2D::contacts
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Touch {
-    /// The pair started touching during the step.
-    Began,
-    /// The pair stopped touching during the step.
-    Ended,
-}
+/// The edge an event reports, shared with the 3D world's events.
+pub use fanalor_scene::Touch;
 
 /// A pair that started or stopped overlapping during a step.
 ///
