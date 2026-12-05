@@ -163,8 +163,10 @@ fn mesh_triangles(
     }
     let triangles: Vec<[u32; 3]> = data
         .indices
-        .chunks_exact(3)
-        .map(|triangle| [triangle[0], triangle[1], triangle[2]])
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .copied()
         .filter(|triangle| {
             triangle
                 .iter()
