@@ -120,6 +120,11 @@ impl FullscreenButton {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct TouchHint;
 
+impl TouchHint {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "TouchHint";
+}
+
 /// Names every component above, each but [`WalkerMotion`] with its default
 /// as the template the editor's "Add component" starts from.
 pub fn register(registry: &mut ComponentRegistry) {
@@ -137,5 +142,7 @@ pub fn register(registry: &mut ComponentRegistry) {
     registry
         .register::<FullscreenButton>(FullscreenButton::NAME)
         .with_template();
-    registry.register::<TouchHint>("TouchHint").with_template();
+    registry
+        .register::<TouchHint>(TouchHint::NAME)
+        .with_template();
 }
