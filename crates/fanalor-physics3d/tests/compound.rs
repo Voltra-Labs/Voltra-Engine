@@ -2,8 +2,8 @@
 //! rigid shape, weighed as one and moved as one.
 //!
 //! Acceptance 1: a two-collider compound's centre of mass and inertia
-//! match the analytic values to 1e-4. Acceptance 2: a compound crate
-//! tumbles as one.
+//! match the analytic values to 1e-4 — and, with a part turned obliquely,
+//! parry's own compound. Acceptance 2: a compound crate tumbles as one.
 
 mod common;
 
@@ -11,7 +11,7 @@ use common::Scene;
 use fanalor_physics3d::colliders::ShapeCache;
 use fanalor_physics3d::mass;
 use fanalor_physics3d::SolverParams;
-use fanalor_render::glam::{Mat3, Quat, Vec3};
+use fanalor_render::glam::{EulerRot, Mat3, Quat, Vec3};
 use fanalor_scene::hierarchy;
 use fanalor_scene::{BodyMass3D, Collider3D, Sensor, Transform3D};
 
@@ -150,4 +150,69 @@ fn acceptance_2_a_compound_crate_tumbles_as_one() {
     // Neither end sank through: the child is solid, not carried along.
     assert!(lowest > 0.5 - 0.05, "a cube's centre went down to {lowest}");
     assert!(scene.velocity(crate_body).length() < 0.05);
+}
+
+#[test]
+fn an_obliquely_turned_part_weighs_as_parrys_own_compound() {
+    // A part turned about all three axes puts inertia off the diagonal; the
+    // sum is checked against parry's compound of the same two boxes.
+    use parry3d::math::Pose;
+    use parry3d::shape::SharedShape;
+
+    let mut scene = Scene::new();
+    let body = scene.body(
+        Vec3::new(-1.0, 4.0, 2.0),
+        Collider3D::cuboid(Vec3::splat(0.5)),
+        5.0,
+    );
+    let turn = Quat::from_euler(EulerRot::XYZ, 0.3, 0.7, -0.4);
+    let offset = Vec3::new(2.0, 0.5, -1.0);
+    let part = scene.spawn(Transform3D {
+        rotation: turn,
+        ..Transform3D::from_translation(offset)
+    });
+    let half = Vec3::new(1.0, 0.25, 0.5);
+    scene.world.insert(part, Collider3D::cuboid(half));
+    hierarchy::set_parent(&mut scene.world, part, body).expect("a part under its body");
+    let placed = ShapeCache::default().place(
+        &scene.world,
+        &scene.meshes,
+        SolverParams::default().margin(),
+    );
+    let parts: Vec<_> = placed.iter().filter(|c| c.owner == body).collect();
+
+    let ours = mass::of(BodyMass3D::Total(5.0), &parts);
+
+    let volume = 1.0 + 8.0 * half.x * half.y * half.z;
+    let theirs = SharedShape::compound(vec![
+        (Pose::IDENTITY, SharedShape::cuboid(0.5, 0.5, 0.5)),
+        (
+            Pose::from_parts(offset, turn),
+            SharedShape::cuboid(half.x, half.y, half.z),
+        ),
+    ])
+    .mass_properties(5.0 / volume);
+    assert!((1.0 / ours.inverse_mass - theirs.mass()).abs() < 1e-4);
+    assert!(
+        (ours.local_centre - theirs.local_com).length() < 1e-4,
+        "{:?} centre, parry's {:?}",
+        ours.local_centre,
+        theirs.local_com
+    );
+    let tensor = ours.inverse_inertia_local.inverse();
+    let expected = theirs.reconstruct_inertia_matrix();
+    assert!(
+        expected.x_axis.y.abs() > 0.05,
+        "the turn puts inertia off the diagonal: {expected:?}"
+    );
+    for (got, want) in [
+        (tensor.x_axis, expected.x_axis),
+        (tensor.y_axis, expected.y_axis),
+        (tensor.z_axis, expected.z_axis),
+    ] {
+        assert!(
+            (got - want).abs().max_element() < 1e-5 * want.abs().max_element().max(1.0),
+            "{tensor:?}, parry's {expected:?}"
+        );
+    }
 }
