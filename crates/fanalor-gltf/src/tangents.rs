@@ -20,8 +20,8 @@ pub(crate) fn flat_normals(
     let mut out_positions = Vec::with_capacity(indices.len());
     let mut out_uvs = Vec::with_capacity(indices.len());
     let mut normals = Vec::with_capacity(indices.len());
-    for triangle in indices.chunks_exact(3) {
-        let [a, b, c] = [0, 1, 2].map(|k| triangle[k] as usize);
+    for &[a, b, c] in indices.as_chunks::<3>().0 {
+        let [a, b, c] = [a, b, c].map(|v| v as usize);
         let normal = face_normal(positions[a], positions[b], positions[c]);
         for v in [a, b, c] {
             out_positions.push(positions[v]);
