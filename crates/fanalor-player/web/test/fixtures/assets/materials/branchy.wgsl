@@ -3,7 +3,7 @@
 // Tint refuses the whole module, and the engine then draws this material's
 // standard block instead of a black frame. A web-test fixture
 // (scenes/refusals.ron), not a sample: what not to write — sample first,
-// then `select` (docs/guide/11-3d.md).
+// then `select` (docs/guide/13-3d.md).
 fn surface(in: SurfaceInput) -> Surface {
     var s = standard_surface(in);
     if in.uv.x > 0.0 {

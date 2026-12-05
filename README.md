@@ -190,12 +190,12 @@ as it does in Unity and Unreal, because the bare keys belong to the tools.
 | `F` | Reset the camera |
 
 The player is what a shipped game is: a scene, a window, and no editor in the
-binary at all. It takes the scene as its one argument, simulates from the first
-frame, and draws through the `Camera2D` the scene authored — with no active
+binary at all. It takes the scene as its one argument (or, with none, runs the
+scene the `build.ron` beside it names), simulates from the first frame, and draws through the `Camera2D` the scene authored — with no active
 camera it keeps the default framing and says so in the log.
 
 ```sh
-fanalor-player [--asset-root DIR] [--title TEXT] [--size WxH] <SCENE>
+fanalor-player [--manifest FILE] [--asset-root DIR] [--title TEXT] [--size WxH] [SCENE]
 ```
 
 A game is written against the loop with two hooks. `with_update` runs once per
@@ -267,6 +267,8 @@ RUST_LOG=fanalor_render=debug    # per-crate log filtering
 Fanalor-Engine/
 ├── Cargo.toml            # virtual manifest: workspace + shared dep versions
 ├── CLAUDE.md             # instructions for AI agents working in this repo
+├── CONTRIBUTING.md       # setup, checks, branches, commits, pull requests
+├── CHANGELOG.md          # what each version added and fixed
 ├── build.ron             # the build `cargo xtask dist` packages
 ├── assets/               # runtime assets (shaders, textures, scenes)
 ├── crates/
@@ -291,6 +293,7 @@ Fanalor-Engine/
 │   ├── fanalor-bench/     # benchmarks of the hot paths and the regression check
 │   ├── fanalor-testkit/   # headless GPU scaffolding for the integration tests
 │   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide
+├── website/              # the project site (fanalor.dev/Fanalor-Engine), English and Spanish
 ├── games/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
 │   ├── breakout/, dodge/ # two more: physics events; timers, tweens, sensors
@@ -298,6 +301,8 @@ Fanalor-Engine/
 └── docs/
     ├── ARCHITECTURE.md   # layering, crate graph, planned crates
     ├── CONVENTIONS.md    # naming, file/folder rules, code style, benchmarks
+    ├── MCP.md            # the MCP server and the live editor bridge
+    ├── WEB.md            # building for and testing in the browser
     └── guide/            # the user guide, from install to a shipped game
 ```
 
@@ -308,7 +313,8 @@ privileged and plain `cargo build` covers everything.
 
 Version 0.3 closed the 2D base and added networking (stages 88–118);
 version 0.4 closes the 2D and networking gaps a game author hits first
-(stages 119–131, below).
+(stages 119–131, below). Stage 131a, a pass on Windows with a real GPU, came
+after the 0.4.0 tag; its fixes are under Unreleased in the changelog.
 
 **Version 0.5 is 3D** (stages 132–163): a parallel subsystem beside 2D in
 the same engine — its own transform, camera, physics and depth-tested
@@ -493,9 +499,11 @@ a row is added below as each stage lands.
 
 ## Contributing
 
-Branch off `main`, keep `cargo clippy -- -D warnings` clean, and follow
-[Conventional Commits](https://www.conventionalcommits.org/). Conventions are
-documented in [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md): setup, the checks a change must pass,
+the project's hard rules, branches, Conventional Commits and the pull request
+flow. Naming and file rules are in [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md);
+vulnerabilities are reported as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

@@ -31,8 +31,16 @@ fn set_velocity(world: &mut World, walker: Entity, velocity: Vec2) {
     world.insert(walker, WalkerMotion { velocity });
 }
 
-/// Sets the walker's velocity from the move actions, and jumps it if
-/// `jump` is asked for and it is standing on something. [`step`] moves it.
+/// The walker stood on something at the end of its last step.
+pub fn grounded(world: &World, walker: Entity) -> bool {
+    world
+        .get::<CharacterBody2D>(walker)
+        .is_some_and(CharacterBody2D::is_on_floor)
+}
+
+/// Sets the walker's velocity from the move actions, and jumps it when
+/// `jump` — the caller decides whether one is allowed
+/// ([`JumpTiming`](crate::jump::JumpTiming)). [`step`] moves it.
 ///
 /// Horizontal velocity is set rather than accelerated: a walker that
 /// slides to a halt is a crate pretending to be a character.
@@ -41,13 +49,9 @@ pub fn steer(tick: &mut Tick<'_>, walker: Entity, jump: bool) {
     // controls laid over it: rebinding the keys for everyone is an
     // edit to that file, picked up while the game runs.
     let direction = tick.input.action_axis("move_left", "move_right");
-    let grounded = tick
-        .world
-        .get::<CharacterBody2D>(walker)
-        .is_some_and(CharacterBody2D::is_on_floor);
     let mut velocity = velocity(tick.world, walker);
     velocity.x = direction.clamp(-1.0, 1.0) * WALK_SPEED;
-    if jump && grounded {
+    if jump {
         velocity.y = JUMP_SPEED;
     }
     set_velocity(tick.world, walker, velocity);

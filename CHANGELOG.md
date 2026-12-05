@@ -186,7 +186,7 @@ stages land, for the 0.5 entry.
   (`decode_image_within`, `TextureError::Size`), before its pixels are
   decoded. `fs::read_at_most` reads a file refused from its size first;
   `AssetWatcher::also_watch` passes on a file a model names whatever its
-  extension. Guide chapter 12.
+  extension. Guide chapter 14.
 - **Models in scenes** (stage 144): a `.gltf`/`.glb` is a prefab the
   store generates from the file (`fanalor_scene::model`): a root named
   after the file, one entity per node with its `Name`, `Transform3D`,
@@ -261,6 +261,12 @@ stages land, for the 0.5 entry.
   picture. In `fanalor-core`, `EditorView3D` gains `inset`
   (`CameraInset3D`) and `UiFrame` `view_3d_inset` and
   `capture_view_3d_inset`.
+- The public site (`website/`): guide, changelog, roadmap, contributing, in
+  English and Spanish, with `platformer`, `breakout` and `dodge` playable
+  in the page; deployed to GitHub Pages at `fanalor.dev/Fanalor-Engine/`.
+- The sample games restart: `R` in `platformer` (and a respawn after a
+  fall), a new round in `dodge`, a new level in `breakout`, whose ball now
+  waits on the paddle until launched.
 
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
@@ -271,6 +277,9 @@ stages land, for the 0.5 entry.
   discovery packets still start with the magic `VLDS`.
 
 ### Fixed
+- The web player focuses its canvas on a click, and the arrow keys and
+  Space no longer scroll the page around it.
+
 Found by a pass on Windows with a real GPU (stage 131a):
 - A process opening wgpu devices from several threads could deadlock in
   NVIDIA's drivers; devices now open one at a time.
@@ -471,5 +480,7 @@ ship a game with. The README's roadmap lists every stage; in short:
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 
+[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/V0.4.0...HEAD
+[0.4.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0
 [0.3.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0
 [0.1.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0

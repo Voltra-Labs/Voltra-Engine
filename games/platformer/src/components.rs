@@ -115,6 +115,11 @@ impl FullscreenButton {
     pub const NAME: &'static str = "FullscreenButton";
 }
 
+/// An on-screen touch control's outline: hidden until the player touches
+/// the screen ([`touch_hints`](crate::touch_hints)).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct TouchHint;
+
 /// Names every component above, each but [`WalkerMotion`] with its default
 /// as the template the editor's "Add component" starts from.
 pub fn register(registry: &mut ComponentRegistry) {
@@ -132,4 +137,5 @@ pub fn register(registry: &mut ComponentRegistry) {
     registry
         .register::<FullscreenButton>(FullscreenButton::NAME)
         .with_template();
+    registry.register::<TouchHint>("TouchHint").with_template();
 }

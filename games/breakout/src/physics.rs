@@ -5,7 +5,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{RigidBody2D, Transform2D};
 
-use crate::{first, Ball, Paddle};
+use crate::{first, Paddle};
 
 /// How far above the paddle's middle a waiting ball sits.
 const REST: f32 = 0.55;
@@ -69,9 +69,9 @@ pub(super) fn paddle_tilt(tick: &Tick<'_>, ball: Entity) -> Option<f32> {
     Some(((ball_at.x - paddle_at.x) / half.max(0.1)).clamp(-1.0, 1.0))
 }
 
-/// The ball at its speed, never flat enough or steep enough to loop, tilted
+/// The ball at `speed`, never flat enough or steep enough to loop, tilted
 /// by the paddle when it just met the paddle's top.
-pub(super) fn keep_moving(world: &mut World, ball: Entity, settings: Ball, tilt: Option<f32>) {
+pub(super) fn keep_moving(world: &mut World, ball: Entity, speed: f32, tilt: Option<f32>) {
     let Some(body) = world.get_mut::<RigidBody2D>(ball) else {
         return;
     };
@@ -79,7 +79,7 @@ pub(super) fn keep_moving(world: &mut World, ball: Entity, settings: Ball, tilt:
     if let Some(tilt) = tilt {
         velocity = Vec2::new(tilt * 1.1, 1.0);
     }
-    body.velocity = aimed(velocity) * settings.speed;
+    body.velocity = aimed(velocity) * speed;
 }
 
 /// The ball centered on the paddle, not moving.
@@ -97,10 +97,11 @@ pub(super) fn park_on_paddle(world: &mut World, ball: Entity) {
     }
 }
 
-/// Sends the parked ball up and a little to the side.
-pub(super) fn launch(world: &mut World, ball: Entity, settings: Ball) {
+/// Sends the parked ball up at `speed`, a little to the side `lean`
+/// points (the move axis): left below zero, right otherwise.
+pub(super) fn launch(world: &mut World, ball: Entity, speed: f32, lean: f32) {
     if let Some(body) = world.get_mut::<RigidBody2D>(ball) {
-        body.velocity = aimed(Vec2::new(0.35, 1.0)) * settings.speed;
+        body.velocity = aimed(Vec2::new(0.35 * sign(lean), 1.0)) * speed;
     }
 }
 

@@ -16,8 +16,11 @@ const COLOURS: [[f32; 4]; 4] = [
     [0.85, 0.55, 1.0, 1.0],
 ];
 
-fn label(peer: u32) -> String {
-    if peer == PeerId::SERVER.0 {
+/// What a player is called on the scores line: `You` for this end's own.
+fn label(peer: u32, local: Option<u32>) -> String {
+    if Some(peer) == local {
+        "You".to_owned()
+    } else if peer == PeerId::SERVER.0 {
         "Host".to_owned()
     } else {
         format!("P{peer}")
@@ -25,8 +28,9 @@ fn label(peer: u32) -> String {
 }
 
 /// Colours the players and writes the scores into the scene's `Scores`
-/// text. Per frame, on every end, from replicated state only.
-pub(crate) fn draw(world: &mut World) {
+/// text, naming `local` — this end's own player, if it has one — `You`.
+/// Per frame, on every end, from replicated state only.
+pub(crate) fn draw(world: &mut World, local: Option<u32>) {
     let mut scores: Vec<(u32, u32)> = Vec::new();
     let players: Vec<_> = world
         .query::<NetOwner>()
@@ -46,11 +50,14 @@ pub(crate) fn draw(world: &mut World) {
         .next()
         .unwrap_or_default();
     let line = match round.winner {
-        Some(peer) => format!("{} wins!", label(peer)),
+        Some(peer) if Some(peer) == local => "You win!".to_owned(),
+        Some(peer) => format!("{} wins!", label(peer, local)),
+        // The lobby, or a client not in yet: no scores to show.
+        None if scores.is_empty() => format!("Arena — first to {}", round.target),
         None => {
             let parts: Vec<String> = scores
                 .iter()
-                .map(|(peer, score)| format!("{} {score}", label(*peer)))
+                .map(|(peer, score)| format!("{} {score}", label(*peer, local)))
                 .collect();
             format!("{}   — first to {}", parts.join("   "), round.target)
         }

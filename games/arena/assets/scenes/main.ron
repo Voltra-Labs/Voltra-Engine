@@ -26,6 +26,14 @@
             },
         ),
         (
+            id: "019fe400-0000-7000-8000-0000000000a6",
+            components: {
+                "Name": "Controls",
+                "Transform": (translation:(0.0,-4.82),rotation:0.0,scale:(1.0,1.0)),
+                "Text": (content:"WASD / arrows move   Space zaps the nearest player   Take the coin to score",size:0.26,pixels_per_em:48,color:(0.8,0.83,0.9,1.0),align:Center,sort_order:3),
+            },
+        ),
+        (
             id: "019fe400-0000-7000-8000-0000000000a4",
             components: {
                 "Coin": (),

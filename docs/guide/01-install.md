@@ -36,8 +36,8 @@ cargo install wasm-bindgen-cli --version <that version>
 ## The engine
 
 ```sh
-git clone <the repository> fanalor
-cd fanalor
+git clone https://github.com/Fanalor-Labs/Fanalor-Engine.git
+cd Fanalor-Engine
 cargo build -p fanalor-editor
 cargo run -p fanalor-editor
 ```
