@@ -15,7 +15,8 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > can break, characters that push what they walk into, a camera that turns and
 > frames a group, editing many entities at once, prefab variants, and for
 > networked games interest management, lag compensation, a lobby and LAN
-> discovery. 3D comes next, not yet in the tree. See [CHANGELOG.md](CHANGELOG.md).
+> discovery. 0.5 adds 3D beside 2D; stages 132–148 are on `main`, unreleased
+> (the roadmap below). See [CHANGELOG.md](CHANGELOG.md).
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 

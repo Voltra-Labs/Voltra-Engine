@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hoja de ruta — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.4 es un motor 2D terminado. El 3D es el siguiente subsistema, y todavía no está en el árbol.">
+  <meta name="description" content="Fanalor 0.4 es un motor 2D terminado. La 0.5 añade el 3D a su lado, y sus primeras etapas ya están en main.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Hoja de ruta — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.4 es un motor 2D terminado. El 3D es el siguiente subsistema, y todavía no está en el árbol.">
+  <meta property="og:description" content="Fanalor 0.4 es un motor 2D terminado. La 0.5 añade el 3D a su lado, y sus primeras etapas ya están en main.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hoja de ruta — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.4 es un motor 2D terminado. El 3D es el siguiente subsistema, y todavía no está en el árbol.">
+  <meta name="twitter:description" content="Fanalor 0.4 es un motor 2D terminado. La 0.5 añade el 3D a su lado, y sus primeras etapas ya están en main.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,17 +58,18 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.4 es la actual: un motor 2D. El siguiente subsistema es el 3D, y no se ha empezado.</p>
+        <p class="lede">La versión 0.4 es la actual: un motor 2D. La 0.5 añade el 3D a su lado, y las etapas 132 a 148 ya están en main.</p>
       </div>
     </section>
     <article class="section prose">
       <div class="wrap">
         <h2>Ahora — 0.4, 2D</h2>
-        <p>Las etapas 1 a 132 de la <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/README.md#roadmap">hoja de ruta del README</a> están hechas. Eso incluye el editor, el reproductor, la física, la animación, la iluminación, la interfaz, el audio, la exportación nativa y web, y el multijugador por UDP y WebSocket, con sala y descubrimiento en la LAN. La etapa 132, una pasada en Windows con una GPU real, llegó después de la etiqueta 0.4.0; sus correcciones esperan en la sección Unreleased del registro de cambios. <a href="changelog.html">El registro de cambios</a> dice qué añadieron las dos últimas versiones sobre la base de la 0.1.</p>
+        <p>Las etapas 1 a 131 de la <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/README.md#roadmap">hoja de ruta del README</a> están hechas. Eso incluye el editor, el reproductor, la física, la animación, la iluminación, la interfaz, el audio, la exportación nativa y web, y el multijugador por UDP y WebSocket, con sala y descubrimiento en la LAN. La etapa 131a, una pasada en Windows con una GPU real, llegó después de la etiqueta 0.4.0; sus correcciones esperan en la sección Unreleased del registro de cambios. <a href="changelog.html">El registro de cambios</a> dice qué añadieron las dos últimas versiones sobre la base de la 0.1.</p>
         <p>El motor dibuja en orden del pintor. No hay búfer de profundidad. Una transformación es una posición 2D y la cámara es ortográfica. Eso es el producto, no un hueco a la espera.</p>
-        <h2>Después — 3D</h2>
-        <p>El 3D viene después, con un plan propio. No está en el árbol: ni un tercer eje en los componentes, ni un adjunto de profundidad, ni un frustum. Cuando se diseñe, será un subsistema propio — prueba de profundidad, selección por rayo, una cámara en perspectiva — y no una opción del renderizador 2D.</p>
-        <p>Esta página no va a inventar ese plan antes que el código. El sitio donde se anota una etapa, cuando existe, es la hoja de ruta del README y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
+        <h2>Después — 0.5, 3D</h2>
+        <p>El 3D es un segundo subsistema junto al 2D, en el mismo mundo, y no una opción del renderizador 2D. El 2D conserva su orden del pintor y sus transformaciones 2D; el 3D tiene su propia transformación, sus cámaras, su pasada con prueba de profundidad y su física. La escena, el editor, los recursos, el audio, la entrada y la red son compartidos.</p>
+        <p>Las etapas 132 a 148 están en main, todavía sin publicar: nombres 2D y 3D emparejados con una migración del formato de escena, <code>Transform3D</code>, la pasada de profundidad y un fotograma que dibuja los dos mundos, materiales de superficie, luces y sombras en cascada, luz basada en imagen desde un cielo HDR, unidades físicas de luz, modelos glTF como prefabs, la vista 3D del editor con selección y gizmos, y la primera etapa de la física 3D. La siguiente es la 149: compuestos, reposo y eventos en la física 3D. Los capítulos <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Modelos</a> de la guía describen lo que hay.</p>
+        <p>Cada etapa se anota, cuando llega, en la hoja de ruta del README y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
       </div>
     </article>
   </main>

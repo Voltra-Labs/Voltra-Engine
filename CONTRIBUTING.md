@@ -66,12 +66,20 @@ in the pull request whether yours ran on one.
 These are summarised from [CLAUDE.md](CLAUDE.md). A pull request that breaks
 one is sent back.
 
-- **The engine is 2D.** No speculative 3D: no depth buffer "for later", no
-  unused z-axis, no 2D concept named after an axis it is not (`sort_order`,
-  not `z_index`).
+- **2D and 3D are parallel subsystems.** 2D is never 3D with z = 0: the 2D
+  pass has no depth buffer and `Transform2D` is a `Vec2` and an angle. A
+  system both use is generic over both, never a 2D type widened to hold the
+  3D one. No 2D concept is named after an axis it is not (`sort_order`, not
+  `z_index`).
+- **No speculative scaffolding.** A type, field or crate lands with the code
+  that uses it: no depth attachment "for later", no unused axis.
+- **Paired names.** A component whose other-dimension twin exists ends in
+  `2D`/`3D` on both sides (`Collider2D`/`Collider3D`); a new 3D component
+  always ends in `3D`; shared ones have no suffix (`AudioSource`).
 - **Crate boundaries.** Only `fanalor-core` depends on `winit`, only
   `fanalor-render` on `wgpu`, only `fanalor-audio` on `cpal` and
-  `symphonia`. Everything else uses their re-exports.
+  `symphonia`, only `fanalor-physics3d` on `parry3d`, only `fanalor-gltf` on
+  `gltf` and `bevy_mikktspace`. Everything else uses their re-exports.
 - **No ECS, scene-graph or engine-framework crates.** Leaf libraries (math,
   serde, physics, `egui`) are fine.
 - **All dependency versions live in the root `[workspace.dependencies]`.**
