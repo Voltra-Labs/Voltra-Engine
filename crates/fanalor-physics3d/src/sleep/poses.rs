@@ -3,7 +3,7 @@
 
 use fanalor_ecs::hash::{FastMap, FastSet};
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::RigidBody3D;
+use fanalor_scene::{CollisionLayers, RigidBody3D};
 use parry3d::math::Pose;
 
 use crate::colliders::Placed;
@@ -27,6 +27,11 @@ pub(super) struct Part {
     /// Its geometry's allocation: a collider resized, or its mesh
     /// re-imported, is rebuilt as a new one.
     pub(super) shape: usize,
+    /// Whether it was a sensor: a support turned into one holds nothing up.
+    pub(super) sensor: bool,
+    /// Its layers: a support that stops looking at the sleeper holds it
+    /// up no more than a sensor does.
+    pub(super) layers: CollisionLayers,
 }
 
 impl Part {
@@ -35,6 +40,8 @@ impl Part {
             collider: placed.entity,
             pose,
             shape: std::sync::Arc::as_ptr(&placed.shape.0) as *const () as usize,
+            sensor: placed.sensor,
+            layers: placed.layers,
         }
     }
 
@@ -42,6 +49,8 @@ impl Part {
     pub(super) fn still(&self, placed: &Placed, pose: &Pose) -> bool {
         self.collider == placed.entity
             && self.shape == Self::of(placed, *pose).shape
+            && self.sensor == placed.sensor
+            && self.layers == placed.layers
             && (self.pose.translation - pose.translation).length() <= SAME_PLACE
             && 1.0 - self.pose.rotation.dot(pose.rotation).abs() <= SAME_TURN
     }
@@ -93,6 +102,13 @@ pub(super) fn rested_on(world: &World, colliders: &[&Placed]) -> Parts {
         .collect();
     parts.sort_unstable_by_key(|part| part.collider.index());
     parts
+}
+
+/// Whether `collider` is one of `parts` (sorted by entity index).
+pub(super) fn holds(parts: &[Part], collider: Entity) -> bool {
+    parts
+        .binary_search_by_key(&collider.index(), |part| part.collider.index())
+        .is_ok_and(|at| parts[at].collider == collider)
 }
 
 /// Where `placed` is now: its body's pose after the step composed with its

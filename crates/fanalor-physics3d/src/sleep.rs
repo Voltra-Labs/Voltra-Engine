@@ -11,8 +11,11 @@
 //! It wakes, with its whole island, when anything says it is no longer at
 //! rest: a velocity written by the game, a transform moved from outside the
 //! step, a collider of its compound moved, added or removed, contact with
-//! an awake body or a moving kinematic one, a collider it was resting on
-//! moved or gone, or its body changing type or opting out (`can_sleep`).
+//! an awake body or a moving kinematic one, a solid contact with a collider
+//! it was not touching (a wall or a kinematic body moved into it), a
+//! collider it was resting on moved, gone, made a sensor or given layers,
+//! or its body set differently — retyped, opted out (`can_sleep`), its
+//! mass, damping, gravity scale or locks changed.
 //!
 //! Sleep is simulation state, kept here, not on the component: a scene file
 //! does not say a crate is asleep, and a reload starts everything awake.
@@ -35,13 +38,17 @@ pub use settle::Settle;
 #[derive(Debug, Clone, PartialEq)]
 struct Rest {
     at: Transform3D,
+    /// Its body as it was, velocities zero: a change to its mass, damping,
+    /// gravity scale, locks or type is a body to simulate again.
+    body: RigidBody3D,
     /// Its own colliders, each where it sat in the body's frame: a part of
     /// the compound moved, resized, added or taken away wakes it.
     own: Parts,
     /// Every collider it was in solid contact with, and where it was in
     /// the world: a support that moves or goes wakes it rather than
     /// leaving it hanging. Compared by the partner's own pose, never by
-    /// whether the contact is still reported.
+    /// whether the contact is still reported. A solid contact with a
+    /// collider not among them — a wall moved into it — wakes it too.
     partners: Parts,
 }
 

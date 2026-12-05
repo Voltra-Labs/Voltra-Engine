@@ -4,16 +4,19 @@
 use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
-use fanalor_scene::{BodyType, RigidBody3D, Transform3D};
+use fanalor_scene::{RigidBody3D, Transform3D};
 
-use super::poses::{compounds, same_compound};
+use super::poses::{compounds, holds, same_compound};
 use super::{is_dynamic, is_moving_kinematic, Sleep};
 use crate::colliders::Placed;
+use crate::narrow::Contact3D;
 
 impl Sleep {
     /// Wakes every sleeping body whose own state says it was disturbed —
-    /// moved, given a velocity, retyped, opted out, a part of its compound
-    /// changed, or a collider it rested on moved or gone. Run after the
+    /// moved, given a velocity, its body set differently (retyped, opted
+    /// out, its mass, damping, gravity scale or locks changed), a part of
+    /// its compound changed, or a collider it rested on moved, gone, made a
+    /// sensor or given layers. Run after the
     /// colliders are placed and before the collide, against `placed`.
     pub fn wake_disturbed(&mut self, world: &World, placed: &[Placed]) {
         self.bodies
@@ -44,8 +47,14 @@ impl Sleep {
                     .get(&part.collider)
                     .is_none_or(|placed| !part.still(placed, &placed.pose))
             });
-            if body.body_type != BodyType::Dynamic
-                || !body.can_sleep
+            // Its type, `can_sleep`, mass, damping, gravity scale and locks
+            // as they were: what it was put to sleep as.
+            let resettled = RigidBody3D {
+                velocity: Vec3::ZERO,
+                angular_velocity: Vec3::ZERO,
+                ..*body
+            } != rest.body;
+            if resettled
                 || body.velocity != Vec3::ZERO
                 || body.angular_velocity != Vec3::ZERO
                 || moved
@@ -53,6 +62,30 @@ impl Sleep {
                 || lost_support
             {
                 woken.push(entity);
+            }
+        }
+        for entity in woken {
+            self.wake(entity);
+        }
+    }
+
+    /// Wakes every sleeping body in a solid contact with a collider it was
+    /// not touching when it fell asleep: a wall or a kinematic body moved
+    /// into it from outside the step, which no velocity announces. Run
+    /// after the collide, before [`Sleep::wake_islands`], so the woken
+    /// body's island follows it.
+    pub fn wake_on_new_contacts(&mut self, contacts: &[Contact3D]) {
+        let mut woken = Vec::new();
+        for contact in contacts {
+            for (body, other) in [(contact.body_a, contact.b), (contact.body_b, contact.a)] {
+                let new = self
+                    .bodies
+                    .get(&body)
+                    .and_then(|sleep| sleep.asleep.as_ref())
+                    .is_some_and(|rest| !holds(&rest.partners, other));
+                if new {
+                    woken.push(body);
+                }
             }
         }
         for entity in woken {

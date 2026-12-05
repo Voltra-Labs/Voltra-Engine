@@ -78,10 +78,12 @@ impl Sleep {
             let Some(at) = world.get::<Transform3D>(entity).copied() else {
                 continue;
             };
-            if let Some(body) = world.get_mut::<RigidBody3D>(entity) {
-                body.velocity = Vec3::ZERO;
-                body.angular_velocity = Vec3::ZERO;
-            }
+            let Some(body) = world.get_mut::<RigidBody3D>(entity) else {
+                continue;
+            };
+            body.velocity = Vec3::ZERO;
+            body.angular_velocity = Vec3::ZERO;
+            let body = *body;
             let supports: Vec<&Placed> = partners
                 .get(&entity)
                 .into_iter()
@@ -90,6 +92,7 @@ impl Sleep {
                 .collect();
             let rest = Rest {
                 at,
+                body,
                 own: own(compounds.get(&entity).map_or(&[][..], Vec::as_slice)),
                 partners: rested_on(world, &supports),
             };

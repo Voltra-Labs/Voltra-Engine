@@ -136,6 +136,7 @@ pub fn step(
     // nothing for it here.
     let resting = if state.sleep.any_asleep() {
         let links: Vec<(Entity, Entity)> = contacts.iter().map(|c| (c.body_a, c.body_b)).collect();
+        state.sleep.wake_on_new_contacts(&contacts);
         state.sleep.wake_islands(world, &links);
         // A contact with nothing awake and dynamic on it — a sleeper on the
         // floor, two sleepers in a pile — is not solved: nothing in it moves.
