@@ -3,7 +3,8 @@
 //! The loader migrates and the writer writes the current version: a file
 //! from an older release is renamed in memory and then read as if it were
 //! new, and nothing on disk changes until it is saved (or `cargo xtask
-//! migrate` rewrites it). ARCHITECTURE, "The migration: format version 2".
+//! migrate` rewrites it). docs/decisions/3d-overview.md,
+//! "The migration: format version 2".
 //!
 //! A rename reaches every place a component's name is written: the record
 //! keys, and the values that hold component names — a prefab part's

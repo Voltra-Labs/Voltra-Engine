@@ -27,7 +27,7 @@ pub const SURFACE_VIEWS: usize = 5 + CUSTOM_TEXTURES;
 /// sampled through the sRGB view so they reach the shader linear; the
 /// metallic-roughness, normal and occlusion textures are data, sampled
 /// through the raw view so their bytes arrive as written ("Data textures"
-/// in ARCHITECTURE's wgpu notes). Decoding a normal map from sRGB bends
+/// in docs/api-notes/wgpu.md). Decoding a normal map from sRGB bends
 /// every normal; nothing reports it. A custom surface's own textures say
 /// which they are ([`CustomImage::space`]).
 #[derive(Debug, Clone, Copy, Default)]

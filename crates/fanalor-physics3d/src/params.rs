@@ -23,7 +23,8 @@ pub struct SolverParams {
     /// than rings.
     ///
     /// **2, where 2D's is Box2D's 10** — the one default the dimensions do not
-    /// share, measured (stage 148's gate, ARCHITECTURE): at 10 the bias is
+    /// share, measured (stage 148's gate,
+    /// docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md): at 10 the bias is
     /// so slow (9 m/s per metre of overlap at 30 Hz) that a 3D stack's
     /// rocking about a box's edges, a mode 2D does not have, outlasts
     /// it, and a ten-box stack's top sways 1–2 cm; at 2 it holds within

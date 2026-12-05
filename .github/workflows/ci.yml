@@ -157,7 +157,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       # Every shipped scene, prefab and clip is in the current format, as
-      # the engine's own writer puts it (docs/ARCHITECTURE.md, stage 132).
+      # the engine's own writer puts it (stage 132,
+      # docs/decisions/132-2d-types-are-named-for-their-dimension-and-scene.md).
       - name: Shipped files migrated
         if: runner.os == 'Linux'
         run: cargo xtask migrate --check
@@ -218,10 +219,10 @@ jobs:
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
 
-  # Stage 148's gate (docs/ARCHITECTURE.md, "3D bodies step through parry's
-  # manifolds and our TGS Soft"), in release on the runner: a ten-box
-  # stack's top within 1 cm and 1° over 10 s, and a thousand-body pile
-  # under 4 ms median a step. Its own job, so no other build shares the
+  # Stage 148's gate
+  # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),
+  # in release on the runner: a ten-box stack's top within 1 cm and 1° over
+  # 10 s, and a thousand-body pile under 4 ms median a step. Its own job, so no other build shares the
   # runner's cores while it is timed. The log carries both numbers.
   physics3d-gate:
     name: 3D physics gate (release)
@@ -241,8 +242,9 @@ jobs:
           nproc
           cargo test --release -p fanalor-physics3d --test gate -- --include-ignored --nocapture --test-threads=1
 
-  # The benchmark suite (crates/fanalor-bench, docs/ARCHITECTURE.md stage
-  # 107), run on the base and on this commit in the same job, on the same
+  # The benchmark suite (crates/fanalor-bench, stage 107,
+  # docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md),
+  # run on the base and on this commit in the same job, on the same
   # runner, three rounds interleaved so a slow minute of the machine falls
   # on both. Each side's best run is compared; a benchmark slower than its
   # threshold (set from measured noise) fails the job. A base from before

@@ -1,6 +1,6 @@
 //! The names 0.4 used, for out-of-tree code moving to 0.5.
 //!
-//! Each compiles with a warning naming its replacement (ARCHITECTURE,
+//! Each compiles with a warning naming its replacement (docs/decisions/3d-overview.md,
 //! "The migration: format version 2"), and goes in 0.6. Nothing in the tree
 //! uses them: clippy's `-D warnings` keeps it that way. Scene files need
 //! none of this — the loader renames what a version 1 file says.

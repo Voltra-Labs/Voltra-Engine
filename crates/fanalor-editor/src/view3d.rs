@@ -1,7 +1,7 @@
 //! The viewport's 3D view: the 3D world through the editor's own camera,
 //! a grid on the ground, a preview sun and sky where the scene has none.
 //!
-//! The 2D view's twin (ARCHITECTURE "The editor in 3D"): the viewport
+//! The 2D view's twin (docs/decisions/3d-overview.md, "The editor in 3D"): the viewport
 //! shows one or the other, by [`dimension`]. Navigation is
 //! [`camera::ViewportCamera3D`]'s, scoped to the view the way the 2D
 //! camera's is ([`navigate`]); what the frame draws is asked of the core

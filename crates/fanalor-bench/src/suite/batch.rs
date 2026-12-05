@@ -16,7 +16,8 @@ use crate::harness::{iter, measure};
 const TEXTURES: usize = 8;
 
 pub(super) fn benches() -> Vec<Bench> {
-    // Thresholds from the noise measured in stage 107 (docs/ARCHITECTURE.md):
+    // Thresholds from the noise measured in stage 107
+    // (docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md):
     // 10k is short enough for a preempted slice to show.
     let mut benches: Vec<Bench> = [(10_000, 40.0), (50_000, 25.0), (100_000, 30.0)]
         .into_iter()

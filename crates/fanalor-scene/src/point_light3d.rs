@@ -9,7 +9,7 @@ use crate::light3d::{is_one, is_white, one, white};
 /// the inverse square of the distance to nothing at `range` — Godot's
 /// `OmniLight3D`, Unity's point `Light`, Filament's point light.
 ///
-/// `energy` is the light units' stored value (ARCHITECTURE "Light units"):
+/// `energy` is the light units' stored value (docs/decisions/3d-overview.md, "Light units"):
 /// the luminous intensity in candela over K = 1.2 · 2¹⁵, so at 1 m an
 /// energy of 1 lights as a `DirectionalLight3D` of energy 1 does, and a
 /// quarter of that at 2 m. The range is in metres, not scaled with the

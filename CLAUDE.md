@@ -3,13 +3,15 @@
 Fanalor Engine — a Rust game engine on `wgpu` + `winit`.
 
 On demand (do not preload every task):
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — crate boundaries, API quirks, decisions
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — principles, layers, crate boundaries, and the
+  index of `docs/decisions/` (one decision per file) and `docs/api-notes/`
+  (one file per library)
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — naming
 
 ## 2D and 3D are parallel subsystems
 
 3D is a second subsystem **beside** 2D in the same engine and the same
-`World` — Godot's shape (docs/ARCHITECTURE.md, "3D: a parallel subsystem";
+`World` — Godot's shape (docs/decisions/3d-overview.md, "3D: a parallel subsystem";
 the plan is docs/superpowers/specs/0.5-3d.md). The user decided it; do not
 reopen it.
 
@@ -37,7 +39,7 @@ Rules:
 - **No speculative scaffolding.** A type, field or crate appears in the stage
   whose code uses it: no depth attachment "ready for later", no unused axis,
   no empty crate from the plan.
-- **Names** (ARCHITECTURE "Naming"): a component whose other-dimension twin
+- **Names** (3d-overview.md, "Naming"): a component whose other-dimension twin
   exists is suffixed on both sides (`Collider2D`/`Collider3D`); a 2D
   component with no twin keeps its name until one lands (`Tilemap`); a new 3D
   component always carries `3D`; shared ones have none (`AudioSource`).
@@ -61,7 +63,7 @@ cargo run -p fanalor-editor -- --game platformer.build.ron    # the editor playi
 cargo test -p fanalor-platformer --test hot_reload -- --ignored  # hot reload end to end (slow)
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
-cargo xtask new-game my-game                                # a game crate in games/ (docs/ARCHITECTURE.md, stage 78)
+cargo xtask new-game my-game                                # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
 cargo xtask guide                                           # run docs/guide's <!-- ci --> blocks, as CI does
 cargo xtask pack-atlas <folder>                             # PNGs into one sheet + .atlas.ron (stage 95)
 cargo xtask bench [--compare FILE]                          # benchmarks in release; regression check (stage 107)
@@ -102,7 +104,7 @@ games/
                      (`cargo xtask new-game` makes more, from crates/xtask/template/)
   breakout/, dodge/  two more sample games (physics events; timers, tweens, sensors)
   arena/             networked sample: client binary + `arena-server`, native and web
-docs/                ARCHITECTURE.md, CONVENTIONS.md, MCP.md, WEB.md,
+docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md, MCP.md, WEB.md,
                      guide/ (the user guide; its <!-- ci --> blocks run in CI)
 ```
 
@@ -147,10 +149,12 @@ or audio** code:
 1. Query **Context7** (MCP), or
 2. Read vendored sources under `~/.cargo/registry/src/index.crates.io-*/`.
 
-Record lasting API findings in ARCHITECTURE.md (tables at the end). Colour
-space: sRGB can be applied in texture format, sampler, and shader — double
-conversion darkens mid-tones; rules live under "egui for the editor UI" in
-ARCHITECTURE.md and are pinned by `crates/fanalor-render/tests/headless_egui.rs`.
+Record lasting API findings in `docs/api-notes/<lib>.md` (a new library gets
+its own file and a line in ARCHITECTURE.md's index). Colour space: sRGB can
+be applied in texture format, sampler, and shader — double conversion darkens
+mid-tones; rules live in
+`docs/decisions/d003-egui-for-the-editor-ui-with-our-own-wgpu-backend.md` and
+are pinned by `crates/fanalor-render/tests/headless_egui.rs`.
 
 ## Look it up before inventing it
 
@@ -158,8 +162,11 @@ ARCHITECTURE.md and are pinned by `crates/fanalor-render/tests/headless_egui.rs`
   (GPU/UI paths above).
 - Important design already solved elsewhere (camera, hot reload, undo, gizmos,
   ECS storage, …) → check Unity / Unreal / Godot / Bevy, then adapt to our
-  layering on purpose. Say why their shape fits or does not. Lasting decisions
-  go under "Decisions" in ARCHITECTURE.md.
+  layering on purpose. Say why their shape fits or does not. A lasting
+  decision is a new file, `docs/decisions/NNN-slug.md` (`NNN` the stage's
+  number, or the next `dNNN` when it belongs to no stage), plus its line in
+  ARCHITECTURE.md's index, in order; a 3D change also edits
+  `docs/decisions/3d-overview.md`.
 
 Do **not** run a web/engine survey for routine local fixes.
 
@@ -214,17 +221,18 @@ approval gates (go spec → plan → implement; report at the end). Ask open
 questions up front when the answer changes the work. Do **not** invoke the
 full skill chain for a one-file fix.
 
-**Context7** is a lookup, not a store. Persist findings in ARCHITECTURE.md or
-a doc comment next to the code.
+**Context7** is a lookup, not a store. Persist findings in `docs/api-notes/<lib>.md`
+or a doc comment next to the code.
 
 ## Session hygiene (tokens)
 
 - Prefer short sessions: finish 1–2 plan tasks, then new chat or `/compact`.
 - Avoid `Continua` on a huge context after a session-limit hit — start fresh
   with paths + task id instead.
-- Do not preload ARCHITECTURE.md / skill files unless the task needs them.
+- Do not preload `docs/decisions/` / skill files unless the task needs them;
+  ARCHITECTURE.md's index says which file holds what.
 - Superpowers specs/plans are working files. Delete them once the feature is
-  in the tree and the decision is in ARCHITECTURE.md.
+  in the tree and the decision is in `docs/decisions/`.
 
 ## Git
 

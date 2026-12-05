@@ -59,7 +59,7 @@ pub enum Projection {
 
 /// A `KHR_lights_punctual` light, in the extension's own units: lux for
 /// a directional light, candela for a point or spot. Converting to the
-/// engine's `energy` is the importer's (ARCHITECTURE "Light units").
+/// engine's `energy` is the importer's (docs/decisions/3d-overview.md, "Light units").
 #[derive(Debug, Clone, PartialEq)]
 pub struct Light {
     /// The name the file gives it, if any.

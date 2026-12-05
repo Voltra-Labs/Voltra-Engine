@@ -54,7 +54,8 @@ pub struct Bench {
     pub name: String,
     /// How far, in percent, its median may grow before the comparer calls
     /// it a regression. Set from the run-to-run noise measured with
-    /// `fanalor-bench noise` (docs/ARCHITECTURE.md, stage 107).
+    /// `fanalor-bench noise` (stage 107,
+    /// docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md).
     pub threshold_percent: f64,
     run: Routine,
 }

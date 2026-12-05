@@ -13,7 +13,7 @@ use crate::shadows3d::Shadows3D;
 /// left out, said once with the count. One casts shadows when its
 /// `shadows` says so.
 ///
-/// `energy` is the light units' stored value (ARCHITECTURE "Light units"):
+/// `energy` is the light units' stored value (docs/decisions/3d-overview.md, "Light units"):
 /// the illuminance in lux over K = 1.2 · 2¹⁵, so 1.0 — the default — is a
 /// usable sun in simple units, and switching to physical units shows the
 /// same number as some 39 000 lux without rewriting the file.

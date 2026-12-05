@@ -4,8 +4,8 @@
 //
 //   node crates/fanalor-player/web/test/play.mjs [--skip-build] [--out DIR]
 //
-// What it pins (the web's sound and input; ARCHITECTURE.md, "In the
-// browser, sound waits for a gesture"):
+// What it pins (the web's sound and input;
+// docs/decisions/d105-in-the-browser-sound-waits-for-a-gesture-and-any.md):
 // - the canvas has the keyboard without being clicked (`app/web.rs`);
 // - an action read by a tick moves the game (`move_right` on ArrowRight);
 // - sound waits for that first key (the autoplay policy is on), then starts

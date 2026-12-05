@@ -12,7 +12,8 @@ use super::{Bench, Outcome};
 use crate::harness::{iter, measure};
 
 /// Instances of a two-entity coin, and plain entities beside them: a busy
-/// level (docs/ARCHITECTURE.md, stage 126).
+/// level (stage 126,
+/// docs/decisions/d086-an-instance-follows-its-file-but-for-what-it.md).
 const INSTANCES: usize = 3_000;
 const FILLER: usize = 20_000;
 

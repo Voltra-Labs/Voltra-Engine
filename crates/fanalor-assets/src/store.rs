@@ -64,7 +64,8 @@ impl<T> Assets<T> {
     /// Takes the asset out and frees its slot for reuse.
     ///
     /// The slot is cleared *before* its generation is bumped. Reversing those
-    /// two is the mistake `World::despawn` documents in ARCHITECTURE.md: bump
+    /// two is the mistake `World::despawn` documents in
+    /// docs/decisions/d001-no-ecs-crate-hecs-bevy-ecs.md: bump
     /// first and the value stays in the arena with no handle able to reach it,
     /// which leaks one asset per removal forever.
     pub fn remove(&mut self, handle: Handle<T>) -> Option<T> {

@@ -72,7 +72,7 @@ fn decoded_mb(width: u32, height: u32) -> u64 {
 /// down — the equirectangular projection `.hdr` skies are made in.
 ///
 /// **Linear radiance**, in the light units' energy — a luminance over K,
-/// as a gradient sky's colours are (ARCHITECTURE "Light units"); no sRGB
+/// as a gradient sky's colours are (docs/decisions/3d-overview.md, "Light units"); no sRGB
 /// anywhere. Its centre looks down −Z, the world's forward, and +X is to
 /// its right; the top row is straight up ([`direction`](Self::direction)).
 /// Every texel is finite and within `0..=`[`MAX_RADIANCE`](Self::MAX_RADIANCE),

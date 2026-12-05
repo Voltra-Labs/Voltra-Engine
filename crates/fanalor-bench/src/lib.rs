@@ -9,7 +9,8 @@
 //! needed is small: warm up, size a sample, take N of them, keep the median
 //! and the median absolute deviation, write JSON ([`harness`], [`stats`],
 //! [`report`]); then match two reports by name and fail past each
-//! benchmark's threshold ([`compare`]). docs/ARCHITECTURE.md, stage 107,
+//! benchmark's threshold ([`compare`]). Stage 107's decision,
+//! docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md,
 //! has the reasoning and the noise the thresholds come from.
 //!
 //! [`suite`] holds the benchmarks. `cargo xtask bench` builds this crate in

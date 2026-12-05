@@ -4,8 +4,9 @@
 //
 //   node crates/fanalor-player/web/test/fullscreen.mjs [--skip-build] [--out DIR]
 //
-// What it pins (ARCHITECTURE.md, "A game's window requests are carried out
-// between frames"): `tick.window.set_fullscreen` reaches the Fullscreen API
+// What it pins
+// (docs/decisions/d121-a-games-window-requests-are-carried-out-between.md):
+// `tick.window.set_fullscreen` reaches the Fullscreen API
 // through winit, a frame after the click — within the transient activation
 // the click gave the page, which is what the browser asks before it grants
 // fullscreen.

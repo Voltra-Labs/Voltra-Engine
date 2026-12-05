@@ -13,7 +13,7 @@ use crate::harness::{iter, iter_batched, measure};
 /// Entities in the scenes parsed: a small level, and one twice its size —
 /// small because a large one takes seconds (1 000 entities: 1.5 s).
 /// The pair shows how the cost grows with the file, which is not linearly
-/// (docs/ARCHITECTURE.md, stage 107: ron rescans the rest of the input for
+/// (stage 107; docs/api-notes/ron.md: ron rescans the rest of the input for
 /// every number it reads into a `RawValue`).
 const PARSED: [(usize, f64); 2] = [(250, 15.0), (500, 20.0)];
 

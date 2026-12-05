@@ -1,6 +1,7 @@
 //! A 3D grab in progress, and the change it makes.
 //!
-//! The 2D drag's rules (ARCHITECTURE "The gizmo is a persistent tool"),
+//! The 2D drag's rules
+//! (docs/decisions/d019-the-gizmo-is-a-persistent-tool-and-it-hit-tests.md),
 //! with depth: the grab and the frame are stored in **world** space when
 //! the drag begins and every frame is worked out from them, never from
 //! the last frame. What a pointer means in a 3D world is a ray, so each

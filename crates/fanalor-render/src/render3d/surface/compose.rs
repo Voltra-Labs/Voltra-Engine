@@ -23,7 +23,7 @@ pub const SURFACE_ENTRY: &str = "surface";
 /// How many named textures a custom surface may sample, beside the
 /// standard five: WebGL2 gives a fragment stage 16, and the plan keeps 12
 /// (five standard, four custom, the shadow array, the specular cube and
-/// the BRDF table — ARCHITECTURE "Materials").
+/// the BRDF table — docs/decisions/3d-overview.md, "Materials").
 pub const CUSTOM_TEXTURES: usize = 4;
 
 /// Whether the engine lights what a material's `surface()` returns.

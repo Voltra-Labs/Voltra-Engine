@@ -4,7 +4,8 @@
 //! A front for the `fanalor-bench` binary rather than a copy of it: the
 //! suite, the JSON and the comparer are that crate's, and CI runs the
 //! binary directly because it builds two of them, the base's and the
-//! head's (docs/ARCHITECTURE.md, stage 107).
+//! head's (stage 107,
+//! docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

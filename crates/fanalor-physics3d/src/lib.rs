@@ -2,7 +2,7 @@
 //! solver that resolves them.
 //!
 //! The 3D twin of `fanalor-physics2d`, with one decision of its own
-//! (ARCHITECTURE, "Physics: `parry3d` geometry, our dynamics"): the
+//! (docs/decisions/3d-overview.md, "Physics: `parry3d` geometry, our dynamics"): the
 //! numerical geometry — shapes, contact manifolds with feature ids, mass
 //! properties, a mesh's internal edges — is parry's, and everything that is
 //! engine is ours. Bodies stay in the `World` as `RigidBody3D` and

@@ -7,14 +7,14 @@ spec once 0.5 lands.
 
 Stages 132–148 — built, cold-reviewed and fixed, merged with PR #168.
 Each stage has its README roadmap row, its CHANGELOG notes under
-Unreleased and its decision in ARCHITECTURE.md; the guide's 3D chapters
+Unreleased and its decision in `docs/decisions/`; the guide's 3D chapters
 are `docs/guide/13-3d.md` and `14-models.md`.
 
 ## Next: stage 149
 
 3D physics II: compounds, sleeping, events, the editor — the spec's
 "### 149". It builds on `crates/fanalor-physics3d` (stage 148) and the
-`parry3d` 0.31 notes in ARCHITECTURE.md. Branch `feature/3d-149` off
+`parry3d` 0.31 notes in `docs/api-notes/parry3d.md`. Branch `feature/3d-149` off
 `main`. Then the rest of the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes

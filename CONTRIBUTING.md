@@ -3,7 +3,8 @@
 Thanks for wanting to help. This file is the short version of how work gets
 into the tree. The full rules are in [CLAUDE.md](CLAUDE.md) (written for AI
 agents, binding on everyone) and [docs/CONVENTIONS.md](docs/CONVENTIONS.md);
-the reasons behind the design are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+the reasons behind the design are in [docs/decisions/](docs/decisions/), indexed in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
@@ -96,11 +97,12 @@ one is sent back.
 - **Verify GPU, UI and audio APIs.** `wgpu` 30, `winit` 0.30, `egui` 0.35,
   `cpal` 0.18 and `symphonia` 0.6 differ from most tutorials. Read the
   vendored source or current docs, and record lasting findings in
-  ARCHITECTURE.md.
+  `docs/api-notes/<lib>.md`.
 
 When a design question has been solved by Unity, Unreal, Godot or Bevy, look
 there first, and say in the pull request why their shape fits or does not.
-Lasting decisions go under "Decisions" in ARCHITECTURE.md.
+A lasting decision is a new file in `docs/decisions/` with its line in
+ARCHITECTURE.md's index.
 
 ## Branches and commits
 

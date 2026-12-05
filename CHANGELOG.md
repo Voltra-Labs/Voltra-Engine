@@ -275,6 +275,9 @@ stages land, for the 0.5 entry.
   are `FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and
   `FANALOR_BLESS`. The git tag `v0-cpp-final` is unchanged, and LAN
   discovery packets still start with the magic `VLDS`.
+- `docs/ARCHITECTURE.md` is split: it keeps the principles, layers and
+  frame and indexes `docs/decisions/` (one decision per file, the 3D design
+  in `3d-overview.md`) and `docs/api-notes/` (one file per library).
 
 ### Fixed
 - The web player focuses its canvas on a click, and the arrow keys and
@@ -294,10 +297,10 @@ Found by a pass on Windows with a real GPU (stage 131a):
 
 ## [0.4.0] — 2026-11-27
 
-0.4 closes, stage by stage (119–131), the gaps `docs/ARCHITECTURE.md`
-listed under each subsystem's "Not yet" that a game author hits first.
+0.4 closes, stage by stage (119–131), the gaps the decisions
+(`docs/decisions/`) listed under each subsystem's "Not yet" that a game author hits first.
 Every stage is a row in the README's roadmap and a decision in
-`docs/ARCHITECTURE.md`; the guide (`docs/guide/`) covers each from a
+`docs/decisions/`; the guide (`docs/guide/`) covers each from a
 user's side. 3D is not part of it: it comes next, with a plan of its own.
 
 ### 2D
@@ -387,7 +390,7 @@ user's side. 3D is not part of it: it comes next, with a plan of its own.
 The plan split this into 0.2 (2D polish, stages 88–110) and 0.3
 (networking, 111–118); both landed together, so they ship as one release.
 Every stage is a row in the README's roadmap and a decision in
-`docs/ARCHITECTURE.md`; the guide (`docs/guide/`) covers each from a
+`docs/decisions/`; the guide (`docs/guide/`) covers each from a
 user's side.
 
 ### 2D polish

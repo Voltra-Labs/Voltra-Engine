@@ -6,8 +6,9 @@
 //! the pointer is over it, the keys only while it is hovered **and** no
 //! widget wants the keyboard — and [`ViewportCamera3D::navigate`] applies
 //! it. Keys need the second check because egui fills `keys_down` from the
-//! raw key events whatever holds focus (ARCHITECTURE, "The editor owns the
-//! editor camera"): without it, typing "wasd" into the inspector would fly
+//! raw key events whatever holds focus
+//! (docs/decisions/d004-the-editor-owns-the-editor-camera.md):
+//! without it, typing "wasd" into the inspector would fly
 //! the view.
 //!
 //! The bindings are Unity's and Unreal's for flying (right mouse held,

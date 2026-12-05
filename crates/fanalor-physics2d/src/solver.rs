@@ -1,6 +1,7 @@
 //! Turning contacts into velocities: TGS Soft.
 //!
-//! The solver was chosen in 11b-1 and recorded in `docs/ARCHITECTURE.md` so it
+//! The solver was chosen in 11b-1 and recorded in
+//! `docs/decisions/d024-the-solver-is-tgs-soft-sub-step-relax-then.md` so it
 //! would not be re-argued: **TGS Soft**, which Erin Catto took for Box2D v3
 //! after comparing eight solvers in [Solver2D]. Sub-stepping instead of
 //! iterations, warm starting, soft constraints, relaxation — all four, because

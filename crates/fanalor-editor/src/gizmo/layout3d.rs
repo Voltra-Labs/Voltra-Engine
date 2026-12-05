@@ -1,7 +1,8 @@
 //! The 3D gizmo laid out on screen, and which handle a point is over.
 //!
-//! The 2D rule carried over (ARCHITECTURE "The gizmo is a persistent
-//! tool, and it hit-tests in screen space"): every handle is sized in
+//! The 2D rule carried over
+//! (docs/decisions/d019-the-gizmo-is-a-persistent-tool-and-it-hit-tests.md):
+//! every handle is sized in
 //! **points** — [`AXIS_LENGTH`] for an arm, [`RING_RADIUS`] for a ring —
 //! turned into metres at the gizmo's depth ([`Screen3D::metres_per_point`])
 //! only to be projected back, and the hit test runs on the projected
