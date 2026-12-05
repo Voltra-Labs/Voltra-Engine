@@ -1,16 +1,12 @@
 //! The frame paths: the world drawn, graded, and the HUD over it — into the
 //! window or into an editor target.
 
-use super::{aspect_of, Layer, Renderer};
-use crate::bloom::BloomPass;
+use super::post_chain::{record_post, Chain};
+use super::{Layer, Renderer};
 use crate::camera::screen_projection;
-use crate::context::GpuContext;
-use crate::graph::{RenderGraph, Slot, TexturePool};
-use crate::lights::{LightPass, Lighting};
-use crate::mesh::Mesh;
+use crate::mesh::Mesh2D;
 use crate::pass;
-use crate::post::PostPass;
-use crate::post::PostSettings;
+use crate::post::{Grade, PostSettings};
 use crate::scene_draw::{self, SceneDraw};
 use crate::target::RenderTarget;
 
@@ -23,7 +19,7 @@ impl Renderer {
     /// the frame.
     pub fn render_mesh(
         &mut self,
-        mesh: Option<&Mesh>,
+        mesh: Option<&Mesh2D>,
         draws: &[SceneDraw<'_>],
         ui: Layer<'_>,
         post: &PostSettings,
@@ -54,7 +50,7 @@ impl Renderer {
         let scope = self.gpu_timer.begin(&mut encoder, "scene");
         {
             let target = self.frame_target.as_ref().expect("made just above");
-            self.record_scene(&mut encoder, target.view(), mesh, draws);
+            self.record_scene(&mut encoder, target.view(), mesh, draws, self.clear_color);
         }
         self.gpu_timer.end(&mut encoder, scope);
         let scope = self.gpu_timer.begin(&mut encoder, "normals");
@@ -83,6 +79,8 @@ impl Renderer {
                     .as_ref()
                     .filter(|_| layers)
                     .map(RenderTarget::view),
+                mode: Grade::Picture,
+                exposure: crate::post::Exposed::SIMPLE,
             },
             &mut self.transients,
             &mut self.gpu_timer,
@@ -112,10 +110,29 @@ impl Renderer {
         &mut self,
         target: &RenderTarget,
         output: &RenderTarget,
-        mesh: Option<&Mesh>,
+        mesh: Option<&Mesh2D>,
         draws: &[SceneDraw<'_>],
         ui: Layer<'_>,
         post: &PostSettings,
+    ) {
+        self.render_scene_as(target, output, mesh, draws, ui, post, Grade::Picture);
+    }
+
+    /// [`render_scene`](Self::render_scene), graded as `grade` says. A
+    /// [`Grade::Overlay`] clears `target` transparent rather than to
+    /// [`clear_color`](Self::clear_color) — a 2D shot over another
+    /// dimension's picture — so its light map lights only what it draws,
+    /// and grades it unpremultiplied.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_scene_as(
+        &mut self,
+        target: &RenderTarget,
+        output: &RenderTarget,
+        mesh: Option<&Mesh2D>,
+        draws: &[SceneDraw<'_>],
+        ui: Layer<'_>,
+        post: &PostSettings,
+        grade: Grade,
     ) {
         let mut encoder =
             self.ctx
@@ -124,8 +141,12 @@ impl Renderer {
                     label: Some("scene-encoder"),
                 });
 
+        let clear = match grade {
+            Grade::Overlay => wgpu::Color::TRANSPARENT,
+            _ => self.clear_color,
+        };
         let scope = self.gpu_timer.begin(&mut encoder, "scene");
-        self.record_scene(&mut encoder, target.view(), mesh, draws);
+        self.record_scene(&mut encoder, target.view(), mesh, draws, clear);
         self.gpu_timer.end(&mut encoder, scope);
         let size = (target.width(), target.height());
         let scope = self.gpu_timer.begin(&mut encoder, "normals");
@@ -153,6 +174,8 @@ impl Renderer {
                     .as_ref()
                     .filter(|_| layers)
                     .map(RenderTarget::view),
+                mode: grade,
+                exposure: crate::post::Exposed::SIMPLE,
             },
             &mut self.transients,
             &mut self.gpu_timer,
@@ -177,7 +200,7 @@ impl Renderer {
     }
 
     /// The screen-space layer, over the scene, in the target's pixels.
-    fn record_ui(
+    pub(super) fn record_ui(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -206,8 +229,9 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        mesh: Option<&Mesh>,
+        mesh: Option<&Mesh2D>,
         draws: &[SceneDraw<'_>],
+        clear: wgpu::Color,
     ) {
         // Uploaded every frame rather than on change: one 64-byte write is
         // cheaper than tracking whether the camera moved.
@@ -221,80 +245,7 @@ impl Renderer {
             self.camera_binding.bind_group(),
             mesh,
             draws,
-            self.clear_color,
+            clear,
         );
-    }
-}
-
-/// The passes the frame's graph is built from, and what lights it.
-struct Chain<'a> {
-    lights: &'a LightPass,
-    bloom: &'a BloomPass,
-    grade: &'a PostPass,
-    /// The world camera, which the lights are drawn through.
-    camera: &'a wgpu::BindGroup,
-    lighting: &'a Lighting,
-    /// The scene's normals, when they were drawn this frame.
-    normals: Option<&'a wgpu::TextureView>,
-    /// The scene's light layers, when they were drawn this frame.
-    layers: Option<&'a wgpu::TextureView>,
-}
-
-/// The frame's render graph: the scene lit when the frame is, bloom over
-/// that when it is on, then the grade into `frame`. A graph that will not
-/// validate is a bug in the passes above; it is logged and the frame is
-/// left as it was rather than recorded half-built.
-#[allow(clippy::too_many_arguments)]
-fn record_post(
-    ctx: &GpuContext,
-    chain: Chain<'_>,
-    transients: &mut TexturePool,
-    timer: &mut crate::gpu_timer::GpuTimer,
-    encoder: &mut wgpu::CommandEncoder,
-    scene: &wgpu::TextureView,
-    frame: &wgpu::TextureView,
-    (width, height): (u32, u32),
-    post: &PostSettings,
-) {
-    let (device, queue) = (ctx.device(), ctx.queue());
-    let grade = chain.grade;
-    let mut graph = RenderGraph::new();
-    graph.time_with(timer);
-    let drawn = graph.import(scene);
-    let frame = graph.import_output(frame);
-    let scene = chain
-        .lights
-        .add(
-            &mut graph,
-            device,
-            ctx.frame_buffers(),
-            chain.camera,
-            drawn,
-            width,
-            height,
-            chain.lighting,
-            chain.normals,
-            chain.layers,
-        )
-        .unwrap_or(drawn);
-    let glow = chain
-        .bloom
-        .add(&mut graph, device, queue, scene, width, height, &post.bloom);
-    let reads: Vec<Slot> = std::iter::once(scene).chain(glow).collect();
-    let aspect = aspect_of(width, height);
-    graph.add_pass("grade", &reads, &[frame], move |encoder, views| {
-        grade.record(
-            device,
-            queue,
-            encoder,
-            views.get(scene),
-            glow.map(|glow| views.get(glow)),
-            views.get(frame),
-            post,
-            aspect,
-        );
-    });
-    if let Err(e) = graph.run(device, encoder, transients) {
-        log::error!("{e}; frame not post-processed");
     }
 }

@@ -1,6 +1,6 @@
 mod atlas_doc;
 mod bridge;
-mod camera;
+mod camera2d;
 mod clipboard;
 mod console;
 mod delete;
@@ -8,12 +8,14 @@ mod document;
 mod drag;
 mod edit_keys;
 mod editor;
+mod euler_hint;
 mod game;
 mod gizmo;
 mod grab;
 mod icons;
 mod instance;
 mod joints;
+mod light_units;
 mod marquee;
 mod multi_edit;
 mod netplay;
@@ -33,17 +35,19 @@ mod selection;
 mod shape_edit;
 mod snap;
 mod spawn;
+mod surface_doc;
 mod timeline;
 mod tool;
 mod undo;
 mod view;
+mod view3d;
 mod weight_paint;
 
 use editor::Editor;
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, WindowConfig};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{SceneId, Sprite, Transform};
+use fanalor_scene::{SceneId, Sprite2D, Transform2D};
 
 /// The sample texture this repository ships, under the asset root.
 const CHECKER: &str = "sprites/checker.png";
@@ -163,11 +167,11 @@ fn spawn_demo_scene(app: &mut App) {
         app.world.insert(entity, SceneId::new());
         app.world.insert(
             entity,
-            Transform::from_translation(position)
+            Transform2D::from_translation(position)
                 .with_scale(Vec2::splat(0.4))
                 .with_rotation(rotation),
         );
-        let mut sprite = Sprite::new(color);
+        let mut sprite = Sprite2D::new(color);
         // Only the path. The handle is `None` until `resumed` resolves it,
         // because there is no device to upload with until a window exists.
         sprite.texture = Some(AssetPath::new(CHECKER).expect("a valid asset path"));

@@ -24,6 +24,11 @@ From a clean machine to a game in a browser. Read in order the first time; each 
     grading and bloom, sprite materials in WGSL.
 12. [Working with an AI client](12-ai-tools.md) — the MCP server on the
     project's files, and on a running editor.
+13. [3D](13-3d.md) — begun in 0.5: the 3D world's coordinates, `Transform3D`,
+    parenting in two dimensions, cameras and meshes, one frame of both
+    worlds, surface materials, lights, sky and fog.
+14. [Models](14-models.md) — begun in 0.5: glTF files, naming a model's
+    meshes and materials, what is read and what is refused.
 
 Three sample games sit beside the engine in `games/`: `platformer`
 (a walker, coins, crates to push, a goal), `breakout` (physics and

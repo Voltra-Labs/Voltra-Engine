@@ -30,7 +30,7 @@ use crate::atlas::is_atlas;
 /// shape too. It also means the scene format's atomic save — `demo.ron.tmp`,
 /// renamed over `demo.ron` — is ignored without a rule about our own temporary
 /// files.
-pub const TEXTURE_EXTENSIONS: &[&str] = &["png"];
+pub const TEXTURE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 
 /// Whether a file name ends in an extension this engine can load as a texture.
 ///
@@ -38,6 +38,41 @@ pub const TEXTURE_EXTENSIONS: &[&str] = &["png"];
 /// and a second copy of the match would drift from it.
 pub fn is_texture(name: &str) -> bool {
     has_extension(name, TEXTURE_EXTENSIONS)
+}
+
+/// File extensions that can become a [`ModelAsset`](crate::ModelAsset),
+/// lowercase, without the dot: glTF 2.0 as JSON and as binary.
+pub const MODEL_EXTENSIONS: &[&str] = &["gltf", "glb"];
+
+/// Whether a file name is something [`Models`](crate::Models) loads.
+pub fn is_model(name: &str) -> bool {
+    has_extension(name, MODEL_EXTENSIONS)
+}
+
+/// Whether a file name is a model's import settings — `crate.glb.import.ron`
+/// beside `crate.glb` ([`ModelImport`](crate::ModelImport)): what a scene's
+/// instances of the model are made with, so saving one re-syncs them.
+pub fn is_model_import(name: &str) -> bool {
+    name.to_ascii_lowercase()
+        .strip_suffix(".import.ron")
+        .is_some_and(is_model)
+}
+
+/// Whether a file name is a buffer a `.gltf` usually keeps beside it:
+/// `.bin`, which [`Models::reload`](crate::Models::reload) reloads every
+/// model naming. A buffer under any other name is passed on once its model
+/// names it ([`AssetWatcher::also_watch`]).
+pub fn is_model_buffer(name: &str) -> bool {
+    has_extension(name, &["bin"])
+}
+
+/// File extensions that can become a sky's panorama, lowercase, without the
+/// dot: Radiance `.hdr`, the one HDR format the workspace's `image` decodes.
+pub const PANORAMA_EXTENSIONS: &[&str] = &["hdr"];
+
+/// Whether a file name is something [`Panoramas`](crate::Panoramas) loads.
+pub fn is_panorama(name: &str) -> bool {
+    has_extension(name, PANORAMA_EXTENSIONS)
 }
 
 /// File extensions that can become a [`Clip`](fanalor_audio::Clip), lowercase,
@@ -69,6 +104,18 @@ pub fn is_font(name: &str) -> bool {
     has_extension(name, FONT_EXTENSIONS)
 }
 
+/// File extensions a material's shader is written in, lowercase, without
+/// the dot: a sprite material's fragment function and a surface material's
+/// `surface()` alike.
+pub const SHADER_EXTENSIONS: &[&str] = &["wgsl"];
+
+/// Whether a file name is a material's shader, which
+/// [`Materials::reload`](crate::Materials::reload) reloads every material
+/// naming.
+pub fn is_shader(name: &str) -> bool {
+    has_extension(name, SHADER_EXTENSIONS)
+}
+
 /// Whether a file name is an input map: `*.input.ron`, the suffix that
 /// keeps it out of the scene list the way `*.atlas.ron` keeps a slicing out.
 pub fn is_input_map(name: &str) -> bool {
@@ -85,6 +132,12 @@ pub fn is_bus_layout(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".buses.ron")
 }
 
+/// Whether a file name is a project's render settings: `*.render.ron`
+/// (`default.render.ron`, its MSAA and later its shadow and light units).
+pub fn is_render_settings(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".render.ron")
+}
+
 /// Whether a file name is a property-animation clip: `*.anim.ron`.
 pub fn is_animation(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".anim.ron")
@@ -97,8 +150,8 @@ pub fn is_animator(name: &str) -> bool {
 
 /// Whether a file name is a scene, which is also what a prefab is.
 ///
-/// Any `.ron` that is not a slicing, an input map, a layer list, a clip
-/// or a state machine. The atomic save's
+/// Any `.ron` that is not a slicing, an input map, a layer list, a clip,
+/// a state machine or a model's import settings. The atomic save's
 /// `demo.ron.tmp` does not match, so a save is seen once, as the rename
 /// lands.
 pub fn is_scene(name: &str) -> bool {
@@ -108,8 +161,10 @@ pub fn is_scene(name: &str) -> bool {
         && !is_input_map(name)
         && !is_sorting_layers(name)
         && !is_bus_layout(name)
+        && !is_render_settings(name)
         && !is_animation(name)
         && !is_animator(name)
+        && !is_model_import(name)
 }
 
 fn has_extension(name: &str, extensions: &[&str]) -> bool {

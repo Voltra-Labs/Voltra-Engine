@@ -28,7 +28,7 @@ use std::collections::HashSet;
 
 use fanalor_assets::AssetPath;
 use fanalor_ecs::Entity;
-use fanalor_scene::{hierarchy, prefab, Persistent, Transform};
+use fanalor_scene::{hierarchy, prefab, Persistent, Transform2D};
 
 use super::budget::FrameBudget;
 use super::build::{Replicas, SceneBuild, Step};
@@ -219,6 +219,8 @@ impl App {
                     change.build.entities().len()
                 );
                 loading.status = Some(SceneChangeStatus::Finished);
+                // The old level's models go with it.
+                self.world3d.forget_unused_models(&self.world);
             }
             Step::Failed => {
                 self.take_down(&change.screen);
@@ -258,7 +260,7 @@ impl App {
             &mut self.world,
             &self.registry,
             prefabs.get(handle),
-            &Transform::default(),
+            Transform2D::default(),
         ) {
             Ok(instance) => {
                 self.spawned.extend_from_slice(&instance.entities);

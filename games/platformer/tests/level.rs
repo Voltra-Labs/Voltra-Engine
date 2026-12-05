@@ -7,7 +7,7 @@ use fanalor_ecs::World;
 use fanalor_platformer::components::{Coin, CoinCounter};
 use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Text, Transform};
+use fanalor_scene::{Text, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -115,7 +115,7 @@ fn falling_out_of_the_level_returns_to_the_start() {
     session.step(3, FRAME);
     let at = session
         .world()
-        .get::<Transform>(me)
+        .get::<Transform2D>(me)
         .expect("placed")
         .translation;
     assert!(at.y > -1.0 && at.x.abs() < 0.5, "back near the start: {at}");
@@ -156,7 +156,7 @@ fn the_goals_lead_to_level_two_then_a_win_and_r_starts_again() {
     let coin_returned = session.world().query::<Coin>().any(|(entity, _)| {
         session
             .world()
-            .get::<Transform>(entity)
+            .get::<Transform2D>(entity)
             .is_some_and(|transform| (transform.translation.x - 2.0).abs() < 0.05)
     });
     assert!(coin_returned, "the first level is back");

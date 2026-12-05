@@ -1,4 +1,4 @@
-//! The whole chain, in pixels: a `Sprite`'s path becomes a handle, the handle
+//! The whole chain, in pixels: a `Sprite2D`'s path becomes a handle, the handle
 //! becomes a bind group, the batch's ranges become draw calls, and the right
 //! texels land in the right half of the frame.
 //!
@@ -13,12 +13,12 @@
 use std::path::Path;
 
 use fanalor_assets::{AssetPath, Textures};
-use fanalor_render::camera::{Camera2D, CameraBinding};
+use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::pass::{self, MeshDraw};
 use fanalor_render::{pipeline, texture, wgpu, Texture};
 use fanalor_scene::sprite::sheets::Sheets;
-use fanalor_scene::{Sprite, SpriteBatch, Transform};
+use fanalor_scene::{Sprite2D, SpriteBatch, Transform2D};
 use fanalor_testkit::{headless_device, read_texture, scratch_root, Rgba, CLEAR};
 
 const SIZE: u32 = 64;
@@ -64,7 +64,7 @@ fn render_batch(
     queue: &wgpu::Queue,
     batch: &SpriteBatch,
     textures: &Textures,
-    camera: &Camera2D,
+    camera: &View2D,
 ) -> Vec<Rgba> {
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("headless-sprite-target"),
@@ -128,7 +128,7 @@ fn at(pixels: &[Rgba], x: u32, y: u32) -> Rgba {
 
 /// A camera wide enough that two sprites a unit apart land in opposite halves.
 ///
-/// Built through `Camera2D::new`: `zoom` is a private field with a clamping
+/// Built through `View2D::new`: `zoom` is a private field with a clamping
 /// setter, precisely so nobody writes a zero into it.
 ///
 /// Zoom 0.25 (the plan's original value) makes the visible region 8 world
@@ -137,13 +137,13 @@ fn at(pixels: &[Rgba], x: u32, y: u32) -> Rgba {
 /// nothing lands there. 0.4 shrinks the visible region enough that both
 /// sprites' quads straddle their sampled column while still leaving a clear
 /// gap between them at the centre.
-fn wide_camera() -> Camera2D {
-    Camera2D::new(Vec2::ZERO, 0.4, 1.0)
+fn wide_camera() -> View2D {
+    View2D::new(Vec2::ZERO, 0.4, 1.0)
 }
 
 /// Tight enough that one sprite at the origin fills most of the frame.
-fn close_camera() -> Camera2D {
-    Camera2D::new(Vec2::ZERO, 0.5, 1.0)
+fn close_camera() -> View2D {
+    View2D::new(Vec2::ZERO, 0.5, 1.0)
 }
 
 /// A sprite at `x`, optionally naming `path`, resolved through `textures`.
@@ -153,8 +153,8 @@ fn sprite_at(
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-) -> (Transform, Sprite) {
-    let mut sprite = Sprite::default();
+) -> (Transform2D, Sprite2D) {
+    let mut sprite = Sprite2D::default();
     if let Some(path) = path {
         sprite.set_texture(
             Some(AssetPath::new(path).expect("a valid asset path")),
@@ -163,7 +163,7 @@ fn sprite_at(
             queue,
         );
     }
-    (Transform::from_translation(Vec2::new(x, 0.0)), sprite)
+    (Transform2D::from_translation(Vec2::new(x, 0.0)), sprite)
 }
 
 #[test]
@@ -304,11 +304,11 @@ fn an_untextured_sprite_still_tints_through_white() {
     let root = scratch_root();
 
     let textures = Textures::new(&device, &queue, &layout, &root);
-    let sprite = Sprite::new([0.9, 0.2, 0.2, 1.0]);
+    let sprite = Sprite2D::new([0.9, 0.2, 0.2, 1.0]);
     assert!(sprite.texture_handle.is_none());
 
     let mut batch = SpriteBatch::default();
-    batch.push(Transform::default().matrix(), &sprite, Sheets::default());
+    batch.push(Transform2D::default().matrix(), &sprite, Sheets::default());
     assert_eq!(batch.ranges.len(), 1);
     assert!(
         batch.ranges[0].texture.is_none(),
@@ -393,7 +393,7 @@ fn the_frame_a_sprite_names_is_the_cell_that_reaches_the_screen() {
     let layout = texture::bind_group_layout(&device);
     let mut textures = Textures::new(&device, &queue, &layout, root.to_path_buf());
     let mut atlases = fanalor_assets::Atlases::new(&root);
-    let mut sprite = Sprite::default();
+    let mut sprite = Sprite2D::default();
     sprite.set_texture(
         Some(AssetPath::new("strip.png").expect("valid")),
         &mut textures,
@@ -410,7 +410,7 @@ fn the_frame_a_sprite_names_is_the_cell_that_reaches_the_screen() {
         sprite.frame = frame;
         let mut batch = SpriteBatch::default();
         batch.push(
-            Transform::default().matrix(),
+            Transform2D::default().matrix(),
             &sprite,
             Sheets::new(&atlases, &textures),
         );

@@ -2,7 +2,7 @@
 
 use fanalor_core::{App, Headless, ScreenshotError, WindowConfig};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Name, SceneId, Transform};
+use fanalor_scene::{Name, SceneId, Transform2D};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -188,7 +188,7 @@ fn summary(world: &fanalor_ecs::World) -> Value {
         .filter_map(|(entity, name)| {
             let id = world.get::<SceneId>(entity)?;
             let at = world
-                .get::<Transform>(entity)
+                .get::<Transform2D>(entity)
                 .map(|t| [t.translation.x, t.translation.y]);
             Some(json!({ "id": id.0.to_string(), "name": name.as_str(), "position": at }))
         })

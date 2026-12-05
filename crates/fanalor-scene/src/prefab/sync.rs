@@ -15,9 +15,12 @@
 //! a file is pretty-printed and a world's record is not, and text that
 //! differs only in its spaces is the same value.
 //!
-//! **The root's `Transform` is always the instance's own**: it is where the
-//! instance was put. So are the structure components — `Parent`, the link
-//! and the part — which a sync rebuilds rather than copies.
+//! **The root's transform is always the instance's own**, in either
+//! dimension ([`super::Placement`]): it is where the instance was put. So
+//! are the structure components — `Parent`, the link and the part — which a
+//! sync rebuilds rather than copies. An instance whose root is of the other
+//! dimension than its file's is left alone and reported
+//! ([`SyncReport::other_dimension`]).
 //!
 //! **An instance saved before parts existed is adopted** on its first sync:
 //! its root is matched to the file's root of the same name (or the first),
@@ -34,18 +37,22 @@
 //! to the inner file reaches it without the outer one being saved again.
 //! An instance root under another is left to its outer one.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+mod gained;
+mod lost;
+
+use std::collections::{HashMap, HashSet};
 
 use fanalor_ecs::{Entity, World};
-use ron::value::RawValue;
 
 use super::adopt::adopt;
-use super::compare::{canonical, differences, ids_to_records, parent_record, subtree, STRUCTURE};
+use super::compare::{canonical, children_of, differences, ids_to_records, reachable, subtree};
 use super::membership::{members, Children};
-use super::{Prefab, PrefabInstance, PrefabPart};
+use super::{placement, Prefab, PrefabInstance, PrefabPart};
 use crate::format::{ComponentRegistry, EntityRecord, SceneError};
-use crate::hierarchy::{self, Parent};
+use crate::hierarchy;
 use crate::scene_id::SceneId;
+use gained::gained;
+pub use lost::LostOverride;
 
 /// What a sync did.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -62,6 +69,15 @@ pub struct SyncReport {
     /// its assets looked up again, since a component read from a file has
     /// no handles.
     pub touched: Vec<Entity>,
+    /// Instance roots of one dimension whose file's root is of the other —
+    /// an Apply from an instance whose root changed dimension, say. A root's
+    /// transform is its placement, which a sync never touches, and its parts
+    /// taking the other dimension's would mix the two: such an instance is
+    /// left as it is, named here, and warned about.
+    pub other_dimension: Vec<Entity>,
+    /// What the parts it despawned had overridden: an edit to the file
+    /// that renamed or removed a record an instance had changed.
+    pub lost: Vec<LostOverride>,
 }
 
 impl SyncReport {
@@ -76,6 +92,8 @@ impl SyncReport {
         self.despawned += other.despawned;
         self.adopted += other.adopted;
         self.touched.extend(other.touched);
+        self.other_dimension.extend(other.other_dimension);
+        self.lost.extend(other.lost);
     }
 }
 
@@ -122,6 +140,25 @@ pub(super) fn sync_with(
         log::warn!("an instance's root names a record its prefab no longer has; left as it is");
         return Ok((report, Vec::new()));
     }
+    if let Some(file_root) = records.iter().find(|record| record.id == top) {
+        let theirs = placement::record_dimensions(file_root);
+        let ours = hierarchy::Dimension::of(world, root);
+        if !theirs.is_empty() && !ours.is_empty() && theirs != ours {
+            // Not synced at all: its parts would take the file's transforms
+            // of the other dimension under a root that keeps its own, and
+            // the instance would mix the two.
+            log::warn!(
+                "{root:?} is an instance of {}, whose root is now of the other dimension; \
+                 the instance is left as it is: replace it (an Apply from it would convert \
+                 the prefab back, and its other instances with it)",
+                prefab
+                    .source()
+                    .map_or("an unsaved prefab", |path| path.as_str())
+            );
+            report.other_dimension.push(root);
+            return Ok((report, Vec::new()));
+        }
+    }
     let removed: HashSet<SceneId> = world
         .get::<PrefabInstance>(root)
         .map(|link| link.removed.iter().copied().collect())
@@ -138,24 +175,9 @@ pub(super) fn sync_with(
     }
 
     // What the instance should hold: every record but those it deleted and
-    // what was under them.
-    let by_id: HashMap<SceneId, &EntityRecord> = records.iter().map(|r| (r.id, *r)).collect();
-    let wanted = |record: &EntityRecord| {
-        let mut at = Some(record.id);
-        for _ in 0..=records.len() {
-            let Some(id) = at else {
-                return true;
-            };
-            if removed.contains(&id) {
-                return false;
-            }
-            if id == top {
-                return true;
-            }
-            at = by_id.get(&id).and_then(|r| parent_record(r));
-        }
-        false
-    };
+    // what was under them — found once, top down, not walked up per record.
+    let kept = reachable(&children_of(records.iter().copied()), top, &removed);
+    let wanted = |record: &EntityRecord| kept.contains(&record.id);
 
     // Every part put back, but for what it overrides. A value naming other
     // entities is compared in the file's ids and put back in the instance's.
@@ -198,87 +220,38 @@ pub(super) fn sync_with(
     }
 
     // What the file gained.
-    let mut spawned = Vec::new();
-    // A record an instance added here already stands for — its parts as an
-    // Apply writes them into this file, `SceneId::derived` from its root and
-    // the record each names — is not spawned a second time beside it: an
-    // Apply undone leaves the added instance as it was and the file written.
-    let mut covered: HashSet<SceneId> = HashSet::new();
-    let mut holders = added.clone();
-    let mut seen_holders = HashSet::new();
-    while let Some(at) = holders.pop() {
-        if !seen_holders.insert(at) {
-            continue;
-        }
-        let Some(&holder) = world.get::<SceneId>(at) else {
-            continue;
-        };
-        let (inside, deeper) = super::membership::members(world, at, children);
-        for entity in inside {
-            if let Some(part) = world.get::<PrefabPart>(entity) {
-                covered.insert(SceneId::derived(holder, part.record));
-            }
-        }
-        holders.extend(deeper);
-    }
-    let missing: Vec<&EntityRecord> = records
-        .iter()
-        .copied()
-        .filter(|r| wanted(r) && !parts.contains_key(&r.id) && !covered.contains(&r.id))
-        .collect();
-    let mut ids = fresh_ids(world, root, !missing.is_empty());
-    for record in missing {
-        let entity = world.spawn();
-        world.insert(entity, ids(record.id));
-        let components: BTreeMap<String, Box<RawValue>> = record
-            .components
-            .iter()
-            .filter(|(name, _)| !STRUCTURE.contains(&name.as_str()))
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect();
-        match crate::format::record::insert_components(world, registry, entity, &components) {
-            Ok(unknown) if !unknown.0.is_empty() => {
-                world.insert(entity, unknown);
-            }
-            Ok(_) => {}
-            Err(error) => {
-                world.despawn(entity);
-                return Err(error);
-            }
-        }
-        world.insert(entity, PrefabPart::new(record.id));
-        parts.insert(record.id, entity);
-        report.touched.push(entity);
-        spawned.push((entity, record));
-    }
-    for (entity, record) in &spawned {
-        let parent = parent_record(record).and_then(|id| parts.get(&id).copied());
-        if let Some(id) = parent.and_then(|p| world.get::<SceneId>(p).copied()) {
-            world.insert(*entity, Parent { id, entity: None });
-        }
-    }
-    report.spawned = spawned.len();
-    // A spawned reference names records; now that every record has its
-    // entity, it names those.
-    if !spawned.is_empty() {
-        let to_instance: HashMap<SceneId, SceneId> = parts
-            .iter()
-            .filter_map(|(record, &e)| Some((*record, *world.get::<SceneId>(e)?)))
-            .collect();
-        for (entity, _) in &spawned {
-            registry.remap_refs(world, *entity, &|id| to_instance.get(&id).copied());
-        }
-    }
+    gained(
+        world,
+        registry,
+        root,
+        &records,
+        &wanted,
+        &mut parts,
+        &added,
+        children,
+        &mut report,
+    )?;
 
     // What the file lost: a part whose record is gone. What was added under
-    // it goes with it, as a deleted parent's children do.
+    // it goes with it, as a deleted parent's children do. Every lost
+    // override is read before anything is despawned — a lost part under
+    // another lost part would be gone with it, its overrides unsaid — in
+    // record order, so a report reads the same each run.
     let present: HashSet<SceneId> = records.iter().map(|r| r.id).collect();
-    let lost: Vec<Entity> = parts
+    let mut lost: Vec<(SceneId, Entity)> = parts
         .iter()
         .filter(|(record, _)| !present.contains(record))
-        .map(|(_, &entity)| entity)
+        .map(|(&record, &entity)| (record, entity))
         .collect();
-    for entity in lost {
+    lost.sort_unstable_by_key(|&(record, _)| record);
+    let source = prefab
+        .source()
+        .map_or("an unsaved prefab", |path| path.as_str());
+    report.lost.extend(
+        lost.iter()
+            .filter_map(|&(_, entity)| lost::lost(world, entity, source)),
+    );
+    for (_, entity) in lost {
         if world.is_alive(entity) {
             report.despawned += hierarchy::despawn_recursive(world, entity).len().max(1);
         }
@@ -290,32 +263,6 @@ pub(super) fn sync_with(
     report.touched.retain(|&entity| world.is_alive(entity));
     let added = added.into_iter().filter(|&e| world.is_alive(e)).collect();
     Ok((report, added))
-}
-
-/// The id an entity spawned for `record` in the instance at `root` gets:
-/// derived from the two ([`SceneId::derived`]), so a prefab read by the
-/// store and the same file opened in prefab mode add an entity under one
-/// id — but fresh where the world already holds that id (a part moved out
-/// of its instance and spawned back). `needed` is whether any will be
-/// asked for, so a sync that adds nothing does not gather the world's ids.
-fn fresh_ids(world: &World, root: Entity, needed: bool) -> impl FnMut(SceneId) -> SceneId {
-    let within = world.get::<SceneId>(root).copied();
-    let mut taken: HashSet<SceneId> = if needed && within.is_some() {
-        world.query::<SceneId>().map(|(_, id)| *id).collect()
-    } else {
-        HashSet::new()
-    };
-    move |record| {
-        let id = match within {
-            Some(within) => SceneId::derived(within, record),
-            None => SceneId::new(),
-        };
-        if taken.insert(id) {
-            id
-        } else {
-            SceneId::new()
-        }
-    }
 }
 
 #[cfg(test)]

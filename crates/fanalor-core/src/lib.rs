@@ -19,11 +19,15 @@ pub mod time;
 pub mod ui;
 pub mod window;
 
+pub use app::draw::render_settings::{
+    parse_render_settings, read_render_settings, RenderSettings, DEFAULT_RENDER_SETTINGS,
+};
+pub use app::draw::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub use app::headless::{Headless, HeadlessError, Screenshot, ScreenshotError};
 pub use app::{
-    parse_bus_layout, parse_sorting_layers, App, LoadStats, Net, SceneChangeStatus, SceneLoad,
-    StreamingStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT, DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET,
-    DEFAULT_SORTING_LAYERS, NET_COUNTERS,
+    parse_bus_layout, parse_sorting_layers, App, ExposureReadout, LoadStats, Net,
+    SceneChangeStatus, SceneLoad, StreamingStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT,
+    DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET, DEFAULT_SORTING_LAYERS, NET_COUNTERS,
 };
 pub use game::Game;
 pub use input::{
@@ -41,7 +45,7 @@ pub use winit::keyboard::KeyCode;
 
 // A game reads `Tick::contacts` and `Tick::events`, asks the world a question
 // with `query`, and has to be able to name what comes back. The types belong to
-// `fanalor-physics`; re-exporting them here means a game that only asks "am I
+// `fanalor-physics2d`; re-exporting them here means a game that only asks "am I
 // standing on something" needs one dependency, not two.
 // Navigation, the same way: a game asks for a path and needs no second
 // dependency to hold the answer.
@@ -50,10 +54,13 @@ pub use fanalor_nav as nav;
 // channels, peers and events, named without a second dependency.
 pub use fanalor_net as net;
 // What the server sends its clients, and the prediction a game steps.
-pub use fanalor_physics::{
-    character, move_and_slide, query, rewind, CollisionEvent, Contact, JointBroken, QueryFilter,
-    RayHit, Rewound, ShapeHit, Slide, Touch,
+pub use fanalor_physics2d::{
+    character, move_and_slide, query, rewind, CollisionEvent2D, Contact2D, JointBroken,
+    QueryFilter, RayHit2D, Rewound2D, ShapeHit2D, Slide2D, Touch,
 };
+// The 0.4 names, deprecated for 0.5 and gone in 0.6, as in `fanalor-physics2d`.
+#[allow(deprecated)]
+pub use fanalor_physics2d::{CollisionEvent, Contact, RayHit, Rewound, ShapeHit, Slide};
 pub use fanalor_replication as replication;
 
 // A game plays a sound through `Tick::audio` and has to be able to name what

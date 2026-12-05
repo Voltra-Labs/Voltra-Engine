@@ -2,11 +2,11 @@
 
 use fanalor_assets::Handle;
 use fanalor_render::glam::{Mat3, Vec2};
-use fanalor_render::{MeshBuffers, Primitives, QuadInstance, Texture, Vertex};
+use fanalor_render::{MeshBuffers, Primitives, QuadInstance, Texture, Vertex2D};
 
 use crate::sprite::quad::quad;
 use crate::sprite::sheets::Sheets;
-use crate::sprite::Sprite;
+use crate::sprite::Sprite2D;
 use crate::text::{shape, Text};
 
 pub use material_use::MaterialUse;
@@ -78,7 +78,7 @@ pub struct SpriteBatch {
     /// One instance per quad, in draw order.
     pub quads: Vec<QuadInstance>,
     /// The corners of triangle meshes, in draw order.
-    pub vertices: Vec<Vertex>,
+    pub vertices: Vec<Vertex2D>,
     /// Triangle indices into `vertices`, three a triangle.
     pub indices: Vec<u32>,
     /// Draw-order runs of same-surface quads or triangles, covering all of
@@ -101,7 +101,7 @@ pub struct SpriteBatch {
     pub materials: Vec<MaterialUse>,
     /// The world's matrices as last composed, kept so the next build
     /// composes into the same storage.
-    transforms: crate::hierarchy::WorldTransforms,
+    transforms: crate::hierarchy::WorldTransforms2D,
     /// How many drawables the last build sorted: the next one's list is
     /// made that large up front.
     drawn_hint: usize,
@@ -110,10 +110,10 @@ pub struct SpriteBatch {
 impl SpriteBatch {
     /// Appends one quad, extending or starting a [`SpriteRange`] to match.
     ///
-    /// Takes the sprite's **world** matrix, not its [`Transform`]: a parented
+    /// Takes the sprite's **world** matrix, not its [`Transform2D`]: a parented
     /// entity's transform is local to its parent, and composing the chain is
-    /// [`WorldTransforms`](crate::hierarchy::WorldTransforms)'s job. Passing a matrix rather than a composed
-    /// `Transform` also keeps the shear a chain of parents can produce, which
+    /// [`WorldTransforms2D`](crate::hierarchy::WorldTransforms2D)'s job. Passing a matrix rather than a composed
+    /// `Transform2D` also keeps the shear a chain of parents can produce, which
     /// three fields cannot hold.
     ///
     /// Grows the last range when this sprite's handle matches it, so two
@@ -122,7 +122,7 @@ impl SpriteBatch {
     /// texture that reappears later still gets its own run — the same
     /// painter's-order-over-batching rule `from_world`'s sort already commits
     /// to.
-    pub fn push(&mut self, matrix: Mat3, sprite: &Sprite, sheets: Sheets<'_>) {
+    pub fn push(&mut self, matrix: Mat3, sprite: &Sprite2D, sheets: Sheets<'_>) {
         // One `quad` call, shared with `pick::sprite_at`. A second opinion
         // about where a sprite's corners are is a click that misses the pixels
         // it lands on, and nothing reports it.
@@ -233,7 +233,7 @@ impl SpriteBatch {
     }
 
     /// Appends four corners as two triangles.
-    fn append_corners(&mut self, vertices: [Vertex; 4], surface: Surface) {
+    fn append_corners(&mut self, vertices: [Vertex2D; 4], surface: Surface) {
         // Every quad's indices are relative to its own first vertex; without
         // this offset each one would redraw the first. `u32` because a
         // batch holds a world, not one object's geometry.
@@ -312,11 +312,11 @@ impl SpriteBatch {
     /// nothing to draw. For a one-off draw — a screenshot, a test; a draw
     /// path building a batch every frame writes it into kept buffers with
     /// [`upload_into`](Self::upload_into) instead.
-    pub fn upload(&self, device: &fanalor_render::wgpu::Device) -> Option<fanalor_render::Mesh> {
+    pub fn upload(&self, device: &fanalor_render::wgpu::Device) -> Option<fanalor_render::Mesh2D> {
         if self.is_empty() {
             return None;
         }
-        Some(fanalor_render::Mesh::batch(
+        Some(fanalor_render::Mesh2D::batch(
             device,
             "sprite-batch",
             &self.vertices,
@@ -333,7 +333,7 @@ impl SpriteBatch {
         device: &fanalor_render::wgpu::Device,
         queue: &fanalor_render::wgpu::Queue,
         buffers: &'b mut MeshBuffers,
-    ) -> Option<&'b fanalor_render::Mesh> {
+    ) -> Option<&'b fanalor_render::Mesh2D> {
         buffers.write(device, queue, &self.vertices, &self.indices, &self.quads)
     }
 
@@ -345,7 +345,7 @@ impl SpriteBatch {
 
     /// Every quad's four corners as vertices, in draw order: what the
     /// vertex shader makes of [`quads`](Self::quads), for asserting on.
-    pub fn quad_vertices(&self) -> Vec<Vertex> {
+    pub fn quad_vertices(&self) -> Vec<Vertex2D> {
         self.quads.iter().flat_map(QuadInstance::corners).collect()
     }
 }

@@ -12,12 +12,13 @@ use crate::hierarchy::Parent;
 use crate::scene_id::SceneId;
 
 /// The components a sync rebuilds rather than copies.
-pub(super) const STRUCTURE: [&str; 3] = ["Parent", PrefabInstance::NAME, PrefabPart::NAME];
+pub(super) const STRUCTURE: [&str; 3] = [Parent::NAME, PrefabInstance::NAME, PrefabPart::NAME];
 
 /// Whether a sync keeps `name` in step on an entity: not structure, and not
-/// the instance root's placement.
+/// the instance root's placement — its transform of either dimension, which
+/// is therefore never an override.
 pub(super) fn tracked(name: &str, is_root: bool) -> bool {
-    !STRUCTURE.contains(&name) && !(is_root && name == "Transform")
+    !STRUCTURE.contains(&name) && !(is_root && super::Placement::names(name))
 }
 
 /// A record's components as their types write them, structure left out and
@@ -95,25 +96,50 @@ pub(super) fn ids_to_records(world: &World, members: &[Entity]) -> HashMap<Scene
 
 /// The parent record a record names, if it carries one.
 pub(super) fn parent_record(record: &EntityRecord) -> Option<SceneId> {
-    let raw = record.components.get("Parent")?;
+    let raw = record.components.get(Parent::NAME)?;
     raw.into_rust::<Parent>().ok().map(|parent| parent.id)
 }
 
 /// `top` and every record under it in `records`, in file order.
 pub(super) fn subtree(records: &[EntityRecord], top: SceneId) -> Vec<&EntityRecord> {
-    let mut inside: HashSet<SceneId> = HashSet::from([top]);
-    // Passes until nothing joins: a child can come before its parent in a
-    // file. Bounded by the record count, so a cycle ends.
-    for _ in 0..=records.len() {
-        let before = inside.len();
-        for record in records {
-            if parent_record(record).is_some_and(|parent| inside.contains(&parent)) {
-                inside.insert(record.id);
-            }
-        }
-        if inside.len() == before {
-            break;
+    let children = children_of(records.iter());
+    let inside = reachable(&children, top, &HashSet::new());
+    records.iter().filter(|r| inside.contains(&r.id)).collect()
+}
+
+/// Each record's children, by its id: whatever order the file lists them.
+pub(super) fn children_of<'a>(
+    records: impl Iterator<Item = &'a EntityRecord>,
+) -> HashMap<SceneId, Vec<SceneId>> {
+    let mut children: HashMap<SceneId, Vec<SceneId>> = HashMap::new();
+    for record in records {
+        if let Some(parent) = parent_record(record) {
+            children.entry(parent).or_default().push(record.id);
         }
     }
-    records.iter().filter(|r| inside.contains(&r.id)).collect()
+    children
+}
+
+/// `top` and every record under it through `children`, but for those in
+/// `cut` and what is under them: each visited once, so a cycle ends, and
+/// the whole is linear in the records however deep they nest.
+pub(super) fn reachable(
+    children: &HashMap<SceneId, Vec<SceneId>>,
+    top: SceneId,
+    cut: &HashSet<SceneId>,
+) -> HashSet<SceneId> {
+    let mut inside = HashSet::new();
+    if cut.contains(&top) {
+        return inside;
+    }
+    inside.insert(top);
+    let mut stack = vec![top];
+    while let Some(id) = stack.pop() {
+        for &child in children.get(&id).into_iter().flatten() {
+            if !cut.contains(&child) && inside.insert(child) {
+                stack.push(child);
+            }
+        }
+    }
+    inside
 }

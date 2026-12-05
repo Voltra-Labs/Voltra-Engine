@@ -18,6 +18,7 @@ impl App {
         ) else {
             return;
         };
+        renderer.begin_frame();
         // Before the batch, not after: the frame about to be recorded has to be
         // the one the scene's camera describes. `aspect` is the window's and
         // stays the window's — `Renderer::resize` owns it.
@@ -37,7 +38,47 @@ impl App {
             renderer.context().device(),
             renderer.context().queue(),
         );
-        let frame_shots = fanalor_scene::camera::shots(&self.world);
+        let config = renderer.context().config();
+        let frame = fanalor_scene::camera::frame_shots(&self.world, (config.width, config.height));
+        let plan = frame::plan(&frame);
+        if plan != frame::Plan::Flat {
+            let config = renderer.context().config();
+            let screen = (config.width, config.height);
+            let root = self
+                .asset_root
+                .clone()
+                .unwrap_or_else(fanalor_assets::default_root);
+            renderer.set_gpu_timing(fanalor_profile::is_enabled());
+            frame::FrameDraw {
+                shots: shots::ShotDraw {
+                    world: &self.world,
+                    renderer,
+                    textures,
+                    atlases,
+                    fonts,
+                    silhouettes: self.silhouettes.as_mut(),
+                    sorting_layers: &self.sorting_layers,
+                    batch: &mut self.frame_batch,
+                    tile_meshes: &mut self.tile_meshes,
+                    gpu_rings: &self.gpu_rings,
+                    skins: &self.skinned_meshes,
+                    materials: self.materials.as_ref(),
+                    material_bank: &mut self.material_bank,
+                    pool: &mut self.camera_pool,
+                    elapsed: self.elapsed,
+                },
+                world3d: &mut self.world3d,
+                root: &root,
+                scale,
+            }
+            .draw(&frame, plan, None, screen);
+            if let Some(renderer) = self.renderer.as_mut() {
+                record_gpu_timings(renderer);
+            }
+            return;
+        }
+        self.world3d.warn_cycles(&frame);
+        let frame_shots = frame::flat_shots(&frame);
         if shots::needs_shots(&frame_shots) {
             let config = renderer.context().config();
             let screen = (config.width, config.height);

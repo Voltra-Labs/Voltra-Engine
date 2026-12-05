@@ -6,7 +6,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
 use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::Transform;
+use fanalor_scene::Transform2D;
 use std::path::PathBuf;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -27,7 +27,7 @@ fn at(session: &Headless) -> Vec2 {
     let me = walker::find(session.world()).expect("a walker");
     session
         .world()
-        .get::<Transform>(me)
+        .get::<Transform2D>(me)
         .expect("placed")
         .translation
 }

@@ -20,18 +20,18 @@ pub mod regions;
 pub mod selection;
 
 use fanalor_ecs::World;
-use fanalor_render::Camera2D;
+use fanalor_render::View2D;
 use fanalor_scene::camera;
 
 /// Which camera the viewport shows the scene through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewMode {
-    /// The editor's own camera, driven by [`crate::camera::ViewportCamera`].
+    /// The editor's own camera, driven by [`crate::camera2d::ViewportCamera2D`].
     #[default]
     Scene,
-    /// The scene's active [`Camera`], as a running game would frame it.
+    /// The scene's active [`Camera2D`], as a running game would frame it.
     ///
-    /// [`Camera`]: fanalor_scene::Camera
+    /// [`Camera2D`]: fanalor_scene::Camera2D
     Game,
 }
 
@@ -61,7 +61,7 @@ impl ViewMode {
 #[derive(Debug, Default)]
 pub struct View {
     mode: ViewMode,
-    parked: Option<Camera2D>,
+    parked: Option<View2D>,
 }
 
 impl View {
@@ -78,7 +78,7 @@ impl View {
     /// Idempotent: setting the mode already in effect parks nothing, so two
     /// clicks on the same button cannot overwrite the parked camera with the
     /// game one.
-    pub fn set_mode(&mut self, mode: ViewMode, camera: &mut Camera2D) {
+    pub fn set_mode(&mut self, mode: ViewMode, camera: &mut View2D) {
         if mode == self.mode {
             return;
         }
@@ -105,7 +105,7 @@ impl View {
     /// Returns whether there was one. `false` leaves `camera` untouched: the
     /// last framing on screen is more use than a black rectangle while the
     /// author works out which camera to enable, and the panel says so in words.
-    pub fn show_game_camera(&self, world: &World, camera: &mut Camera2D) -> bool {
+    pub fn show_game_camera(&self, world: &World, camera: &mut View2D) -> bool {
         let Some(view) = camera::active_view(world, camera.aspect) else {
             return false;
         };
@@ -118,17 +118,17 @@ impl View {
 mod tests {
     use super::*;
     use fanalor_render::glam::Vec2;
-    use fanalor_scene::{Camera, Transform};
+    use fanalor_scene::{Camera2D, Transform2D};
 
-    fn editor_camera() -> Camera2D {
-        Camera2D::new(Vec2::new(7.0, -3.0), 4.0, 1.5)
+    fn editor_camera() -> View2D {
+        View2D::new(Vec2::new(7.0, -3.0), 4.0, 1.5)
     }
 
     fn scene_with_camera(at: Vec2, size: f32) -> World {
         let mut world = World::new();
         let entity = world.spawn();
-        world.insert(entity, Transform::from_translation(at));
-        world.insert(entity, Camera::new(size));
+        world.insert(entity, Transform2D::from_translation(at));
+        world.insert(entity, Camera2D::new(size));
         world
     }
 
@@ -217,7 +217,7 @@ mod tests {
     fn an_inactive_camera_does_not_frame_the_game_view() {
         let view = View::default();
         let mut world = scene_with_camera(Vec2::new(2.0, 5.0), 3.0);
-        for (_, camera) in world.query_mut::<Camera>() {
+        for (_, camera) in world.query_mut::<Camera2D>() {
             camera.active = false;
         }
         let mut camera = editor_camera();

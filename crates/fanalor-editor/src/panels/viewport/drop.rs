@@ -3,6 +3,7 @@
 use fanalor_assets::AssetPath;
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
+use fanalor_scene::Transform2D;
 
 use crate::drag;
 use crate::editor::Editor;
@@ -62,7 +63,7 @@ pub(super) fn drop_asset(
     // A scene is a prefab: the drop spawns a copy of everything in it.
     if fanalor_assets::watch::is_scene(path.as_str()) {
         spawn::record_all(editor, frame, "Add prefab", |frame, registry| {
-            spawn::prefab(frame, registry, at, &path)
+            spawn::prefab(frame, registry, Transform2D::from_translation(at), &path)
         });
         return;
     }

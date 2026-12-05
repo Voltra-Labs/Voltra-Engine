@@ -2,7 +2,7 @@
 //! way back to the scene it was opened from.
 //!
 //! Unity's Prefab Mode, in isolation: the scene is set aside — its world
-//! written out, its file, history, selection and camera parked — and the
+//! written out, its file, history, selection, cameras and view parked — and the
 //! prefab's file is read into the world in its place. Every tool edits it as
 //! it would a scene; Save writes the prefab's file. Back puts the scene
 //! back, and its instances follow the prefab as it was last saved through
@@ -23,7 +23,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_render::Camera2D;
+use fanalor_render::View2D;
 use fanalor_scene::format::SceneFile;
 use fanalor_scene::{prefab, PrefabInstance, SceneId};
 
@@ -34,6 +34,8 @@ use crate::editor::Editor;
 use crate::scene_file;
 use crate::selection::Selection;
 use crate::undo::{History, SceneView};
+use crate::view3d::camera::ViewportCamera3D;
+use crate::view3d::dimension::Dimension;
 
 /// A document set aside while a prefab is edited over it.
 #[derive(Debug)]
@@ -42,7 +44,11 @@ struct Parked {
     document: SceneDocument,
     history: History,
     selected: Vec<SceneId>,
-    camera: Camera2D,
+    camera: View2D,
+    /// The view it was shown in, 2D or 3D, and where the 3D view looked
+    /// from.
+    view: Dimension,
+    camera3d: ViewportCamera3D,
 }
 
 /// What a panel asked prefab mode to do, taken next frame.
@@ -80,6 +86,15 @@ impl PrefabMode {
 
     /// Opens `path` next frame.
     pub(crate) fn request_edit(&mut self, path: AssetPath) {
+        // A model's prefab is made from its file, which only its exporter
+        // writes: there is nothing here to edit and save back.
+        if fanalor_scene::model::is_model(&path) {
+            log::warn!(
+                "{} is a model: change its import settings on an instance's root",
+                path.as_str()
+            );
+            return;
+        }
         self.pending = Some(Pending::Edit(path));
     }
 
@@ -185,7 +200,16 @@ pub(crate) fn enter(
         history: std::mem::take(&mut editor.history),
         selected,
         camera,
+        view: editor.views.dimension(),
+        camera3d: editor.view3d.camera,
     });
+    // The prefab opens in its own view, as a scene would — remembered
+    // under the prefab's own path, so a toggle in prefab mode is the
+    // prefab's and never the scene's — the 3D camera at the origin where
+    // its root is, as the 2D one is.
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.opened(Some(&path), frame.world, &assets);
+    editor.view3d.camera = ViewportCamera3D::default();
     editor.history.skip_frame();
     editor
         .document
@@ -230,6 +254,9 @@ pub(crate) fn leave(editor: &mut Editor, frame: &mut UiFrame<'_>) -> Result<Asse
     let mut camera = parked.camera;
     camera.aspect = frame.camera.aspect;
     *frame.camera = camera;
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.set(parked.view, None, &assets);
+    editor.view3d.camera = parked.camera3d;
     log::info!(
         "back in {} from {}: {} instance component(s) followed it",
         editor.document.name(),
@@ -239,9 +266,20 @@ pub(crate) fn leave(editor: &mut Editor, frame: &mut UiFrame<'_>) -> Result<Asse
     Ok(left)
 }
 
-/// Lets go of every drag that names an entity of the world just replaced.
-fn drop_held_tools(editor: &mut Editor) {
-    editor.gizmo.cancel_drag();
+/// Lets go of every drag that names an entity of the world just replaced,
+/// or of a view no longer shown: the gizmo's, a shape handle's, the
+/// marquees, a paint stroke and the 3D view's pick in flight.
+pub(crate) fn drop_held_tools(editor: &mut Editor) {
+    drop_held_2d_tools(editor);
+    editor.tools3d.cancel();
+    editor.gizmo.cancel_3d_drag();
+}
+
+/// Lets go of the 2D view's drags alone — the gizmo's, a shape handle's,
+/// the marquee and a paint stroke — while the 3D view has the viewport.
+pub(crate) fn drop_held_2d_tools(editor: &mut Editor) {
+    editor.gizmo.cancel_2d_drag();
     editor.shape.cancel_drag();
     editor.marquee.cancel();
+    editor.paint.cancel_stroke();
 }

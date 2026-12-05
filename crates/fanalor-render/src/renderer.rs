@@ -3,29 +3,38 @@
 use wgpu::SurfaceTarget;
 
 use crate::bloom::BloomPass;
-use crate::camera::{Camera2D, CameraBinding};
+use crate::camera::{CameraBinding, View2D};
 use crate::context::GpuContext;
 use crate::graph::TexturePool;
 use crate::light_layers::LayerPass;
 use crate::lights::{LightPass, Lighting};
 use crate::lines::ViewportBinding;
-use crate::mesh::Mesh;
 use crate::normals::NormalPass;
-use crate::particles::{GpuParticles, ParticleLook, ParticlePipelines, SimStep};
-use crate::pass::MeshDraw;
+use crate::particles::ParticlePipelines;
 use crate::post::PostPass;
 use crate::target::RenderTarget;
 use crate::texture::Texture;
 use crate::{pipeline, texture};
 
+mod access;
 mod composite;
 mod direct;
+mod exposure3d;
 mod frame;
 mod gpu_timing;
+mod layer;
 mod light_layers;
 mod normals;
+mod pick3d;
+mod post_chain;
+mod shadow3d;
+mod sky3d;
+mod state3d;
+mod world3d;
 
 pub use composite::Placed;
+pub use layer::Layer;
+pub use sky3d::{DEFAULT_RADIANCE_SIZE, DOWNLEVEL_RADIANCE_SIZE};
 
 /// Drives one frame at a time on top of a [`GpuContext`].
 pub struct Renderer {
@@ -71,10 +80,21 @@ pub struct Renderer {
     /// Where the world is drawn before the post pass on the window path,
     /// sized to the surface; made on the first frame.
     frame_target: Option<RenderTarget>,
+    /// The 3D pass and its targets, made with the first 3D frame: a 2D
+    /// game never builds them.
+    state3d: state3d::State3D,
+    /// Each 3D camera's adapted exposure, made with the first automatic one.
+    exposure3d: exposure3d::ExposureState,
+    /// The editor's ID passes — its picks and the selection outline —
+    /// made with the first: a game never builds them.
+    pick3d: pick3d::Pick3D,
+    /// The composite's pipeline, blending pictures premultiplied; made
+    /// with the first frame of several cameras.
+    composite: std::sync::OnceLock<crate::pipeline::SpritePipeline>,
     /// The size the line shader widens against, rewritten every frame.
     viewport_binding: ViewportBinding,
     /// The world camera, rewritten into its uniform every frame.
-    pub camera: Camera2D,
+    pub camera: View2D,
     /// What the next frame is lit by; unlit by default. Set before each
     /// frame, as [`camera`](Self::camera) is.
     pub lighting: Lighting,
@@ -165,7 +185,7 @@ impl Renderer {
         );
 
         let camera = {
-            let mut camera = Camera2D::default();
+            let mut camera = View2D::default();
             camera.aspect = aspect_of(width, height);
             camera
         };
@@ -192,6 +212,10 @@ impl Renderer {
             particles,
             skin,
             frame_target: None,
+            state3d: state3d::State3D::default(),
+            exposure3d: exposure3d::ExposureState::default(),
+            pick3d: pick3d::Pick3D::default(),
+            composite: std::sync::OnceLock::new(),
             viewport_binding,
             camera,
             lighting: Lighting::default(),
@@ -203,107 +227,6 @@ impl Renderer {
             },
         }
     }
-
-    /// The GPU context the renderer draws on.
-    pub fn context(&self) -> &GpuContext {
-        &self.ctx
-    }
-
-    /// Whether frames wait for the display's refresh; see
-    /// [`GpuContext::vsync`].
-    pub fn vsync(&self) -> bool {
-        self.ctx.vsync()
-    }
-
-    /// Turns vsync on or off: the surface's present mode, reconfigured.
-    /// What an options screen's toggle asks for, through the platform layer,
-    /// which owns no surface of its own.
-    pub fn set_vsync(&mut self, on: bool) {
-        self.ctx.set_vsync(on);
-    }
-
-    /// The layout of group 0, the camera, every sprite pipeline binds:
-    /// what a material pipeline is made against.
-    pub fn camera_layout(&self) -> &wgpu::BindGroupLayout {
-        self.camera_binding.layout()
-    }
-
-    /// Layout every texture bind group must be built against.
-    ///
-    /// The pipeline was created with this exact layout object; a second one
-    /// built from the same descriptor is a distinct type as far as wgpu's
-    /// validation is concerned and will not bind against it.
-    pub fn texture_layout(&self) -> &wgpu::BindGroupLayout {
-        &self.texture_layout
-    }
-
-    /// The bind group drawn against when geometry has no texture of its own.
-    /// The GPU particle pipelines, or `None` where the adapter cannot run
-    /// them — the caller's cue to simulate on the CPU.
-    pub fn particle_pipelines(&self) -> Option<&ParticlePipelines> {
-        self.particles.as_ref()
-    }
-
-    /// The pipeline skinned meshes are made against and drawn through.
-    pub fn skin_pipeline(&self) -> &crate::skinning::SkinPipeline {
-        &self.skin
-    }
-
-    /// Steps every emitter in `steps` and sets how each is drawn, in one
-    /// submission ahead of the frame's. Nothing without particle pipelines.
-    pub fn step_particles<'a>(
-        &self,
-        steps: impl IntoIterator<Item = (&'a GpuParticles, &'a SimStep, &'a ParticleLook)>,
-    ) {
-        let Some(pipelines) = &self.particles else {
-            return;
-        };
-        let mut encoder =
-            self.ctx
-                .device()
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("particles-encoder"),
-                });
-        let mut any = false;
-        for (particles, step, look) in steps {
-            particles.simulate(self.ctx.queue(), &mut encoder, pipelines, step);
-            particles.set_look(self.ctx.queue(), look);
-            any = true;
-        }
-        if any {
-            self.ctx.submit(encoder.finish());
-        }
-    }
-
-    /// The bind group drawn against when geometry has no texture of its own.
-    pub fn white_bind_group(&self) -> &wgpu::BindGroup {
-        &self.white_bind_group
-    }
-
-    /// Resizes the surface and sets the camera's aspect to match.
-    pub fn resize(&mut self, width: u32, height: u32) {
-        self.ctx.resize(width, height);
-        // Without this the image stretches when the window is not square.
-        self.camera.aspect = aspect_of(width, height);
-    }
-}
-
-/// Geometry drawn in a target's own pixels over the scene - y down, origin
-/// top-left - with the sprite pipeline. [`Layer::EMPTY`] draws nothing.
-#[derive(Clone, Copy)]
-pub struct Layer<'a> {
-    /// The mesh the draws index into, or `None` for nothing.
-    pub mesh: Option<&'a Mesh>,
-    /// The index ranges to draw, in order.
-    pub draws: &'a [MeshDraw<'a>],
-}
-
-impl Layer<'_> {
-    /// A layer that draws nothing.
-    pub const EMPTY: Layer<'static> = Layer {
-        mesh: None,
-        draws: &[],
-    };
 }
 
 /// Guards against the divide-by-zero a minimised window would otherwise cause.

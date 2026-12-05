@@ -10,7 +10,7 @@
 use serde::{Deserialize, Serialize};
 use fanalor_core::{Game, Tick};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{ComponentRegistry, Transform};
+use fanalor_scene::{ComponentRegistry, Transform2D};
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
@@ -27,6 +27,11 @@ pub struct Player {
     pub speed: f32,
 }
 
+impl Player {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Player";
+}
+
 impl Default for Player {
     fn default() -> Self {
         Self { speed: 3.0 }
@@ -39,7 +44,7 @@ pub struct {{type}};
 
 impl Game for {{type}} {
     fn register(&self, registry: &mut ComponentRegistry) {
-        registry.register::<Player>("Player").with_template();
+        registry.register::<Player>(Player::NAME).with_template();
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
@@ -55,7 +60,7 @@ impl Game for {{type}} {
             .map(|(entity, player)| (entity, player.speed))
             .collect();
         for (entity, speed) in players {
-            if let Some(transform) = tick.world.get_mut::<Transform>(entity) {
+            if let Some(transform) = tick.world.get_mut::<Transform2D>(entity) {
                 transform.translation += direction * speed * tick.delta;
             }
         }

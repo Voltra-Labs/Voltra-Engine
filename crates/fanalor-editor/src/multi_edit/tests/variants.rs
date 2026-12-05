@@ -4,7 +4,7 @@
 //! neither overrides.
 
 use fanalor_scene::format::ComponentRegistry;
-use fanalor_scene::{prefab, Sprite};
+use fanalor_scene::{prefab, Sprite2D};
 use fanalor_testkit::scratch_root;
 
 use super::{begin, BLUE, GREEN};
@@ -31,7 +31,7 @@ fn a_base_instance_and_a_variant_instance_edited_together_keep_their_layers() {
     // Both selected, the variant's the primary: its colour is edited.
     let selected = [plain, varied];
     let edit = begin(&world, &registry, &selected);
-    world.get_mut::<Sprite>(varied).expect("s").color = GREEN;
+    world.get_mut::<Sprite2D>(varied).expect("s").color = GREEN;
     edit.finish(&mut world, &registry);
     for &entity in &selected {
         prefab::refresh_overrides(&mut world, &registry, &mut prefabs, entity).expect("compared");
@@ -40,10 +40,10 @@ fn a_base_instance_and_a_variant_instance_edited_together_keep_their_layers() {
     assert_eq!(color(&world, plain), GREEN, "written across");
     assert_eq!(intensity(&world, plain), 1.0, "the base's light kept");
     assert_eq!(intensity(&world, varied), 3.0, "the variant's light kept");
-    assert_eq!(overridden(&world, plain), ["Sprite"]);
+    assert_eq!(overridden(&world, plain), ["Sprite2D"]);
     assert_eq!(
         overridden(&world, varied),
-        ["Sprite"],
+        ["Sprite2D"],
         "against the variant: its light is the variant's, not an override"
     );
 

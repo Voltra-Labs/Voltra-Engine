@@ -10,7 +10,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_platformer::components::Walker;
 use fanalor_platformer::{Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Name, Text, Transform};
+use fanalor_scene::{Name, Text, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -63,7 +63,7 @@ fn height(session: &Headless) -> f32 {
         .expect("the level has a walker");
     session
         .world()
-        .get::<Transform>(walker)
+        .get::<Transform2D>(walker)
         .expect("a transform")
         .translation
         .y

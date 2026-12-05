@@ -4,14 +4,16 @@ use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{RigidBody, SceneId};
+use fanalor_scene::{RigidBody2D, SceneId};
 
 use crate::editor::Editor;
 use crate::play::PlayState;
 use crate::spawn;
 
 mod game_menu;
+mod snap_menu;
 mod spawn_items;
+mod view_menu;
 use crate::undo::SceneView;
 
 use crate::scene_dialogs::{self, Then};
@@ -36,12 +38,12 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     editor.stop_play(frame);
                     // Predicate is identity, not appearance: `SceneId` is what
                     // makes an entity part of the scene — the same rule `save`
-                    // uses to decide what gets written. Querying `Sprite`
+                    // uses to decide what gets written. Querying `Sprite2D`
                     // instead would miss an identity-carrying entity with no
-                    // `Sprite` (loadable from a file, just not this build's
+                    // `Sprite2D` (loadable from a file, just not this build's
                     // demo/menu spawners) and leave it behind after a Clear
                     // that looked complete, only for it to resurface on the
-                    // next Save. A `Sprite` with no `SceneId` is deliberately
+                    // next Save. A `Sprite2D` with no `SceneId` is deliberately
                     // transient and Clear should leave it alone, which this
                     // predicate does for free.
                     let all: Vec<Entity> = frame.world.query::<SceneId>().map(|(e, _)| e).collect();
@@ -169,16 +171,17 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     ui.close();
                 }
                 ui.separator();
-                snap_menu(ui, &mut editor.snap);
+                snap_menu::show(ui, &mut editor.snap);
             });
 
+            ui.menu_button("View", |ui| view_menu::show(editor, ui, frame));
             ui.menu_button("Physics", |ui| {
                 ui.checkbox(&mut editor.show_colliders, "Show colliders");
 
                 ui.separator();
 
                 // The only way to author a body today: the inspector edits a
-                // `Transform` and a `Sprite` and nothing else yet. Two
+                // `Transform2D` and a `Sprite2D` and nothing else yet. Two
                 // spawners rather than one because a falling body on its own
                 // demonstrates gravity but nothing about detection — the
                 // contact needs something to be against.
@@ -194,7 +197,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                             Vec2::new(0.0, 1.5),
                             Vec2::splat(0.4),
                             0.3,
-                            RigidBody::new_dynamic(1.0),
+                            RigidBody2D::new_dynamic(1.0),
                             [1.0, 0.8, 0.3, 1.0],
                         )
                     });
@@ -222,7 +225,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                             Vec2::new(0.0, -1.2),
                             Vec2::new(3.0, 0.3),
                             0.0,
-                            RigidBody::new_static(),
+                            RigidBody2D::new_static(),
                             [0.5, 0.5, 0.55, 1.0],
                         )
                     });
@@ -268,36 +271,5 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             ui.separator();
             ui.label(format!("{} entities", frame.world.entity_count()));
         });
-    });
-}
-
-/// Snapping on or off, the grid shown or not, and the three steps.
-fn snap_menu(ui: &mut egui::Ui, snap: &mut crate::snap::Snap) {
-    ui.checkbox(&mut snap.enabled, "Snap to grid")
-        .on_hover_text("moves land on the grid, turns and scales on steps; Ctrl flips it");
-    ui.checkbox(&mut snap.show_grid, "Show grid");
-    egui::Grid::new("snap_steps").num_columns(2).show(ui, |ui| {
-        ui.label("grid");
-        ui.add(
-            egui::DragValue::new(&mut snap.step)
-                .speed(0.01)
-                .range(0.01..=1000.0),
-        );
-        ui.end_row();
-        ui.label("angle");
-        ui.add(
-            egui::DragValue::new(&mut snap.angle)
-                .speed(0.5)
-                .range(0.1..=180.0)
-                .suffix("°"),
-        );
-        ui.end_row();
-        ui.label("scale");
-        ui.add(
-            egui::DragValue::new(&mut snap.scale)
-                .speed(0.01)
-                .range(0.01..=100.0),
-        );
-        ui.end_row();
     });
 }

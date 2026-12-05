@@ -87,6 +87,24 @@ jobs:
         run: node crates/fanalor-player/web/test/play.mjs
       - name: Sprite materials on both backends
         run: node crates/fanalor-player/web/test/materials.mjs
+      - name: A 3D scene and WebGL2's depth precision on both backends
+        run: node crates/fanalor-player/web/test/shapes3d.mjs
+      - name: One frame of 3D and 2D, tone mapped, on both backends
+        run: node crates/fanalor-player/web/test/mixed3d.mjs
+      - name: Standard surface materials, lit, on both backends
+        run: node crates/fanalor-player/web/test/materials3d.mjs
+      - name: Custom surface materials on both backends
+        run: node crates/fanalor-player/web/test/custom3d.mjs
+      - name: Point and spot lights, the sky and fog on both backends
+        run: node crates/fanalor-player/web/test/lights3d.mjs
+      - name: Cascaded directional shadows on both backends
+        run: node crates/fanalor-player/web/test/shadows3d.mjs
+      - name: Image-based light from an HDR sky on both backends
+        run: node crates/fanalor-player/web/test/sky3d.mjs
+      - name: Automatic exposure metered and adapted on both backends
+        run: node crates/fanalor-player/web/test/exposure3d.mjs
+      - name: Shaders WebGPU refuses draw their fallbacks
+        run: node crates/fanalor-player/web/test/refusals.mjs
       - name: The platformer walked by a finger on its on-screen stick
         run: node crates/fanalor-player/web/test/touch.mjs
       - name: A rebound key kept in localStorage across a reload
@@ -137,6 +155,12 @@ jobs:
       - name: Clippy
         if: runner.os == 'Linux'
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Every shipped scene, prefab and clip is in the current format, as
+      # the engine's own writer puts it (docs/ARCHITECTURE.md, stage 132).
+      - name: Shipped files migrated
+        if: runner.os == 'Linux'
+        run: cargo xtask migrate --check
 
       - name: Tests
         # The headless render tests skip themselves when no GPU adapter is
@@ -193,6 +217,29 @@ jobs:
           cargo xtask new-game ci-game
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
+
+  # Stage 148's gate (docs/ARCHITECTURE.md, "3D bodies step through parry's
+  # manifolds and our TGS Soft"), in release on the runner: a ten-box
+  # stack's top within 1 cm and 1° over 10 s, and a thousand-body pile
+  # under 4 ms median a step. Its own job, so no other build shares the
+  # runner's cores while it is timed. The log carries both numbers.
+  physics3d-gate:
+    name: 3D physics gate (release)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: physics3d-gate
+      - name: ALSA and udev headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - name: The stack and the pile
+        env:
+          RUST_LOG: info
+        run: |
+          nproc
+          cargo test --release -p fanalor-physics3d --test gate -- --include-ignored --nocapture --test-threads=1
 
   # The benchmark suite (crates/fanalor-bench, docs/ARCHITECTURE.md stage
   # 107), run on the base and on this commit in the same job, on the same

@@ -1,7 +1,8 @@
 //! Central panel: the rendered scene image.
 //!
 //! Layout only. What the pointer and keyboard do with it is
-//! [`crate::camera::ViewportCamera`]'s job.
+//! [`crate::camera2d::ViewportCamera2D`]'s job in the 2D view and
+//! [`crate::view3d`]'s in the 3D one.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
@@ -9,10 +10,10 @@ use fanalor_core::UiFrame;
 use crate::editor::Editor;
 use crate::paint::PaintTool;
 use crate::play::PlayState;
-use crate::tool::Tool;
 use crate::view;
 
 mod drop;
+mod keys;
 mod select;
 
 /// What the viewport image is multiplied by while the editor is not editing.
@@ -51,11 +52,31 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // target, because none of those exist in a running game. Everything
             // below this is the editor looking at the scene instead.
             if editor.view.is_game() {
-                if !editor.view.show_game_camera(frame.world, frame.camera) {
+                // With a 3D camera the game view is the game's whole frame,
+                // both dimensions composited, from the next frame; otherwise
+                // the 2D camera frames it.
+                let whole = frame.show_game_frame();
+                if !whole && !editor.view.show_game_camera(frame.world, frame.camera) {
                     no_camera(ui, &scene);
+                }
+                if let Some(exposure) = frame.exposure_3d() {
+                    exposure_readout(ui, &scene, &exposure.label());
                 }
                 return;
             }
+
+            // The 3D view: the editor's 3D camera over the 3D world, its own
+            // gizmo, picking, box and drop, and none of the 2D tools below.
+            if editor.views.dimension() == crate::view3d::dimension::Dimension::D3 {
+                crate::prefab_mode::drop_held_2d_tools(editor);
+                keys::transform_tools(editor, ui, &scene);
+                crate::view3d::show(editor, ui, frame, &scene);
+                return;
+            }
+            // The 2D view: a 3D box, pick or grab left over from the 3D view
+            // is let go of.
+            editor.tools3d.cancel();
+            editor.gizmo.cancel_3d_drag();
 
             // `W`, `E` and `R` pick the transform tool, `B`, `U` and `D` the
             // paint tools. Scoped the same way the camera scopes its own keys —
@@ -66,18 +87,9 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 .selection
                 .primary()
                 .filter(|&e| frame.world.get::<fanalor_scene::Tilemap>(e).is_some());
-            if scene.hovered() && !ui.ctx().egui_wants_keyboard_input() {
+            keys::transform_tools(editor, ui, &scene);
+            if keys::scoped(ui, &scene) {
                 ui.input(|i| {
-                    if i.pointer.secondary_down() {
-                        return;
-                    }
-                    for tool in Tool::ALL {
-                        if i.key_pressed(tool.key()) {
-                            editor.tool = tool;
-                            editor.paint.set_tool(None);
-                            editor.shape.set_editing(None);
-                        }
-                    }
                     // Only with a layer to paint: arming a brush with nothing
                     // to paint on would leave the gizmo hidden for no reason.
                     if selected_layer.is_some() {
@@ -107,7 +119,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if let Some(label) = editor.weight_paint.update(ui, &scene, frame, skinned) {
                     editor.history.claim(label);
                 }
-                editor.camera.navigate(ui, &scene, frame.camera);
+                editor.camera2d.navigate(ui, &scene, frame.camera);
                 editor.weight_paint.draw(&scene, frame, skinned);
                 return;
             }
@@ -121,7 +133,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     editor.history.claim(label);
                 }
                 drop::drop_asset(editor, frame, ui, &scene);
-                editor.camera.navigate(ui, &scene, frame.camera);
+                editor.camera2d.navigate(ui, &scene, frame.camera);
                 let outlines = fanalor_scene::shadow_caster::outlines_of(
                     frame.world,
                     caster,
@@ -132,7 +144,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 if editor.show_colliders {
                     let contacts = frame.contacts();
                     let (world, lines) = frame.world_and_lines();
-                    fanalor_physics::debug::draw(world, contacts, lines);
+                    fanalor_physics2d::debug::draw(world, contacts, lines);
                 }
                 return;
             }
@@ -146,13 +158,13 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     editor.history.claim(label);
                 }
                 drop::drop_asset(editor, frame, ui, &scene);
-                editor.camera.navigate(ui, &scene, frame.camera);
+                editor.camera2d.navigate(ui, &scene, frame.camera);
                 let (world, lines) = frame.world_and_lines();
                 editor.paint.draw(world, layer, lines);
                 if editor.show_colliders {
                     let contacts = frame.contacts();
                     let (world, lines) = frame.world_and_lines();
-                    fanalor_physics::debug::draw(world, contacts, lines);
+                    fanalor_physics2d::debug::draw(world, contacts, lines);
                 }
                 return;
             }
@@ -191,7 +203,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // egui, so this cannot swallow a pan.
             select::update(editor, &scene, frame, outcome.consumed || grabbing);
 
-            editor.camera.navigate(ui, &scene, frame.camera);
+            editor.camera2d.navigate(ui, &scene, frame.camera);
 
             // The grid under everything else drawn over the scene.
             if editor.snap.enabled {
@@ -245,7 +257,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             if editor.show_colliders {
                 let contacts = frame.contacts();
                 let (world, lines) = frame.world_and_lines();
-                fanalor_physics::debug::draw(world, contacts, lines);
+                fanalor_physics2d::debug::draw(world, contacts, lines);
             }
         });
 }
@@ -264,6 +276,26 @@ fn no_camera(ui: &mut Ui, scene: &egui::Response) {
                 .heading()
                 .color(egui::Color32::WHITE)
                 .background_color(egui::Color32::from_black_alpha(160)),
+        )
+        .selectable(false),
+    );
+}
+
+/// The game's 3D camera's exposure, small in the view's top-right corner:
+/// a manual EV100 as set, an automatic one as it adapts.
+fn exposure_readout(ui: &mut Ui, scene: &egui::Response, label: &str) {
+    let corner = egui::Rect::from_min_size(
+        scene.rect.right_top() + egui::vec2(-140.0, 6.0),
+        egui::vec2(134.0, 18.0),
+    );
+    ui.put(
+        corner,
+        egui::Label::new(
+            egui::RichText::new(label)
+                .small()
+                .monospace()
+                .color(egui::Color32::WHITE)
+                .background_color(egui::Color32::from_black_alpha(140)),
         )
         .selectable(false),
     );

@@ -19,7 +19,7 @@ use fanalor_core::{Game, Tick, Touch};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::keyframes::{Ease, Property, Value};
-use fanalor_scene::{ComponentRegistry, RigidBody, Text, TimerId, Transform};
+use fanalor_scene::{ComponentRegistry, RigidBody2D, Text, TimerId, Transform2D};
 use serde::{Deserialize, Serialize};
 
 /// The first scene, under the game's asset root.
@@ -39,6 +39,11 @@ pub struct Player {
     pub arena: Vec2,
 }
 
+impl Player {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Player";
+}
+
 impl Default for Player {
     fn default() -> Self {
         Self {
@@ -51,6 +56,11 @@ impl Default for Player {
 /// A falling rock.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Rock;
+
+impl Rock {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Rock";
+}
 
 /// How the rocks come: one every `every` seconds at first, a little more
 /// often each time down to `fastest`, falling between `speeds`.
@@ -67,6 +77,11 @@ pub struct Rockfall {
     pub top: f32,
     /// Half the width they start across, from the middle.
     pub width: f32,
+}
+
+impl Rockfall {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Rockfall";
 }
 
 impl Default for Rockfall {
@@ -90,6 +105,11 @@ pub struct Run {
     pub seconds: f32,
     /// A rock has hit the player.
     pub over: bool,
+}
+
+impl Run {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Run";
 }
 
 /// The game. Made afresh for every play in the editor.
@@ -116,10 +136,12 @@ pub struct Dodge {
 
 impl Game for Dodge {
     fn register(&self, registry: &mut ComponentRegistry) {
-        registry.register::<Player>("Player").with_template();
-        registry.register::<Rock>("Rock").with_template();
-        registry.register::<Rockfall>("Rockfall").with_template();
-        registry.register::<Run>("Run").with_template();
+        registry.register::<Player>(Player::NAME).with_template();
+        registry.register::<Rock>(Rock::NAME).with_template();
+        registry
+            .register::<Rockfall>(Rockfall::NAME)
+            .with_template();
+        registry.register::<Run>(Run::NAME).with_template();
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
@@ -156,7 +178,7 @@ impl Game for Dodge {
             self.over_cooldown = 0.35;
             let at = tick
                 .world
-                .get::<Transform>(player)
+                .get::<Transform2D>(player)
                 .map_or(Vec2::ZERO, |t| t.translation);
             fx::hit_burst(tick.world, at);
             // Dimmed and red, not gone: where the rock caught it stays seen.
@@ -167,7 +189,7 @@ impl Game for Dodge {
                 0.5,
                 Ease::EaseOut,
             );
-            if let Some(body) = tick.world.get_mut::<RigidBody>(player) {
+            if let Some(body) = tick.world.get_mut::<RigidBody2D>(player) {
                 body.velocity = Vec2::ZERO;
             }
         }
@@ -258,11 +280,11 @@ fn steer(tick: &mut Tick<'_>) {
     let Some((entity, player)) = first::<Player>(tick.world) else {
         return;
     };
-    let Some(at) = tick.world.get::<Transform>(entity).map(|t| t.translation) else {
+    let Some(at) = tick.world.get::<Transform2D>(entity).map(|t| t.translation) else {
         return;
     };
     let at = at.clamp(-player.arena, player.arena);
-    if let Some(transform) = tick.world.get_mut::<Transform>(entity) {
+    if let Some(transform) = tick.world.get_mut::<Transform2D>(entity) {
         transform.translation = at;
     }
     let wish = Vec2::new(
@@ -278,7 +300,7 @@ fn steer(tick: &mut Tick<'_>) {
             velocity[axis] = velocity[axis].clamp(min_step, max_step);
         }
     }
-    if let Some(body) = tick.world.get_mut::<RigidBody>(entity) {
+    if let Some(body) = tick.world.get_mut::<RigidBody2D>(entity) {
         body.velocity = velocity;
     }
 }

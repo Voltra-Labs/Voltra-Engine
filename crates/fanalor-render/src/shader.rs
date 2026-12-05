@@ -21,14 +21,81 @@ pub const FLAT_COLOR: &str = concat!(
     include_str!("shaders/flat_color.wgsl")
 );
 
+/// Standard surfaces, instanced and lit: glTF's metallic-roughness inputs
+/// through Filament's BRDF, under the frame's lights, fogged. See
+/// [`SurfaceBank`](crate::render3d::SurfaceBank).
+pub const SURFACE_3D: &str = concat!(
+    include_str!("shaders/frame3d.wgsl"),
+    "\n",
+    include_str!("shaders/surface3d.wgsl"),
+    "\n",
+    include_str!("shaders/surface3d_light.wgsl"),
+    "\n",
+    include_str!("shaders/shadow3d.wgsl"),
+    "\n",
+    include_str!("shaders/sky_light3d.wgsl"),
+    "\n",
+    include_str!("shaders/environment3d.wgsl")
+);
+
+/// The 3D sky: a gradient by elevation, or a panorama, drawn behind
+/// everything at the far plane. See `render3d::sky`.
+pub const SKY_3D: &str = concat!(
+    include_str!("shaders/frame3d.wgsl"),
+    "\n",
+    include_str!("shaders/environment3d.wgsl"),
+    "\n",
+    include_str!("shaders/equirect3d.wgsl"),
+    "\n",
+    include_str!("shaders/sky3d.wgsl")
+);
+
+/// The editor's ground grid, drawn in the 3D pass between the sky and the
+/// blended. See `render3d::grid`.
+pub const GRID_3D: &str = concat!(
+    include_str!("shaders/frame3d.wgsl"),
+    "
+",
+    include_str!("shaders/grid3d.wgsl")
+);
+
+/// The editor's selection outline over a 3D view, from the ID pass's mask
+/// of the selection. See `render3d::pick`.
+pub const OUTLINE_3D: &str = include_str!("shaders/outline3d.wgsl");
+
+/// A panorama prefiltered into a sky's specular cube, a face and a mip a
+/// pass. See `render3d::sky_light`.
+pub const SKY_PREFILTER_3D: &str = concat!(
+    include_str!("shaders/equirect3d.wgsl"),
+    "\n",
+    include_str!("shaders/sky_prefilter3d.wgsl")
+);
+
 /// Source of the shader that draws egui's tessellated triangles.
 pub const EGUI: &str = include_str!("shaders/egui.wgsl");
 
 /// Source of the shader that widens line segments in screen space.
 pub const LINES: &str = include_str!("shaders/lines.wgsl");
 
-/// The full-screen post-processing pass: grading and vignette.
-pub const POST: &str = include_str!("shaders/post.wgsl");
+/// The full-screen post-processing pass of a 2D picture: grading and
+/// vignette, and the overlay's unpremultiplied grade.
+pub const POST: &str = concat!(
+    include_str!("shaders/grade.wgsl"),
+    "\n",
+    include_str!("shaders/post.wgsl")
+);
+
+/// The full-screen post-processing pass of a 3D picture: exposure, the
+/// tone curve, then the same grade. See [`Grade::Tonemap`](crate::post::Grade).
+pub const TONEMAP: &str = concat!(
+    include_str!("shaders/grade.wgsl"),
+    "\n",
+    include_str!("shaders/tonemap.wgsl")
+);
+
+/// A 3D camera's automatic exposure: the meter, its reduction and the
+/// adaptation. See [`AutoExposurePass`](crate::render3d::AutoExposurePass).
+pub const EXPOSURE_3D: &str = include_str!("shaders/exposure3d.wgsl");
 
 /// Bloom's prefilter, downsample and upsample. See [`BloomPass`](crate::bloom::BloomPass).
 pub const BLOOM: &str = include_str!("shaders/bloom.wgsl");

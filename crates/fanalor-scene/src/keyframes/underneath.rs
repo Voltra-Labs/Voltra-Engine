@@ -183,6 +183,15 @@ impl<'c> Resolver<'c> {
 /// motion. A game that sets the value outright each frame converges, the
 /// same way, on showing exactly what it sets. A discrete value (a frame)
 /// has no difference: what was written is taken.
+///
+/// A 3D rotation is carried as `under · written⁻¹ · now`. The layers put
+/// their turn `d` on the left (`written = d · under`, as an additive layer
+/// applies one), so what is under them now is `d⁻¹ · now`, and `d⁻¹` is
+/// `under · written⁻¹`: exactly what the game made of the value, however it
+/// turned it — on its own axes (`now = written · g`, a yaw) or its
+/// parent's. Carrying `now · written⁻¹` on the left instead, as numbers
+/// are carried, would turn a local yaw under a tilted layer about the
+/// wrong axis (53° off after ninety 1° steps under a 40° tilt).
 fn moved(property: Property, last: &Covered, now: Value) -> Value {
     if property.mixing() == Mixing::Discrete {
         return now;
@@ -192,6 +201,10 @@ fn moved(property: Property, last: &Covered, now: Value) -> Value {
         (Value::Vec2(u), Value::Vec2(n), Value::Vec2(w)) => Value::Vec2(u + (n - w)),
         (Value::Color(u), Value::Color(n), Value::Color(w)) => {
             Value::Color(std::array::from_fn(|i| u[i] + (n[i] - w[i])))
+        }
+        (Value::Vec3(u), Value::Vec3(n), Value::Vec3(w)) => Value::Vec3(u + (n - w)),
+        (Value::Quat(u), Value::Quat(n), Value::Quat(w)) => {
+            Value::Quat((u * w.conjugate() * n).normalize())
         }
         _ => now,
     }
@@ -215,6 +228,7 @@ fn hand_back(world: &mut World, find: &mut Resolver<'_>, acc: &Pose<'_>, gone: C
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fanalor_testkit::rotation_apart;
 
     fn covered(under: Value, written: Value, property: Property) -> Covered {
         Covered {
@@ -227,9 +241,9 @@ mod tests {
 
     #[test]
     fn a_number_carries_the_change_under_and_a_frame_is_taken_whole() {
-        let last = covered(Value::Float(1.0), Value::Float(1.5), Property::Rotation);
+        let last = covered(Value::Float(1.0), Value::Float(1.5), Property::Rotation2D);
         assert_eq!(
-            moved(Property::Rotation, &last, Value::Float(1.75)),
+            moved(Property::Rotation2D, &last, Value::Float(1.75)),
             Value::Float(1.25)
         );
         let last = covered(
@@ -250,5 +264,20 @@ mod tests {
             moved(Property::SpriteFrame, &last, Value::Int(7)),
             Value::Int(7)
         );
+    }
+
+    #[test]
+    fn a_3d_rotation_carries_the_turn_made_under() {
+        use fanalor_render::glam::Quat;
+        // Under at 10° about Y, a layer wrote 40°; a game turned it on by
+        // 5° to 45°: under is 15°. (About one axis the side does not
+        // matter; `keyframes/tests/three_d.rs` pins the side it does.)
+        let y = |deg: f32| Value::Quat(Quat::from_rotation_y(deg.to_radians()));
+        let last = covered(y(10.0), y(40.0), Property::Rotation3D);
+        let Value::Quat(under) = moved(Property::Rotation3D, &last, y(45.0)) else {
+            panic!("a rotation");
+        };
+        let off = rotation_apart(under, Quat::from_rotation_y(15f32.to_radians()));
+        assert!(off < 1e-5, "{off} rad from 15°");
     }
 }

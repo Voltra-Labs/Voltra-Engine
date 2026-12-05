@@ -24,7 +24,7 @@ use fanalor_core::egui::{Key, PointerButton, Response, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::hierarchy::world_matrix;
+use fanalor_scene::hierarchy::world_matrix_2d;
 use fanalor_scene::{CasterShape, Line2D, Polygon2D, ShadowCaster2D};
 
 use handle::Handle;
@@ -166,7 +166,7 @@ impl ShapeEdit {
             self.set_editing(None);
             return None;
         }
-        let matrix = world_matrix(frame.world, entity);
+        let matrix = world_matrix_2d(frame.world, entity);
         let inverse = matrix.inverse();
         if matrix.determinant() == 0.0 || !inverse.is_finite() {
             // Scaled to nothing: no pointer position maps back into its

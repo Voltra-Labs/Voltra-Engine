@@ -4,6 +4,13 @@ use wgpu::SurfaceTarget;
 
 use crate::frame_buffers::FrameBuffers;
 
+mod adapter;
+mod errors;
+mod formats;
+
+use adapter::{optional_features, present_mode, required_limits, srgb_format};
+pub use formats::TargetSupport;
+
 /// Owns the GPU device and, for a window, the swapchain surface.
 ///
 /// Without a surface — [`GpuContext::headless`] — the configuration still
@@ -22,6 +29,10 @@ pub struct GpuContext {
     downlevel: wgpu::DownlevelFlags,
     /// Buffers made for the frame being recorded; see [`FrameBuffers`].
     frame_buffers: FrameBuffers,
+    /// What the 3D shot's targets may be: see [`TargetSupport`].
+    targets: TargetSupport,
+    /// The GPU errors no scope caught: see [`errors`].
+    errors: std::sync::Arc<errors::UncapturedErrors>,
 }
 
 impl GpuContext {
@@ -84,6 +95,7 @@ impl GpuContext {
         device.set_device_lost_callback(|reason, message| {
             log::error!("the GPU device was lost ({reason:?}): {message}");
         });
+        let errors = errors::UncapturedErrors::install(&device, false);
 
         let mut config = surface
             .get_default_config(&adapter, width.max(1), height.max(1))
@@ -95,6 +107,7 @@ impl GpuContext {
         config.present_mode = present_mode(true);
         surface.configure(&device, &config);
         let downlevel = adapter.get_downlevel_capabilities().flags;
+        let targets = TargetSupport::of(&adapter, device.features(), format);
 
         Self {
             surface: Some(surface),
@@ -104,6 +117,8 @@ impl GpuContext {
             format,
             downlevel,
             frame_buffers: FrameBuffers::default(),
+            targets,
+            errors,
         }
     }
 
@@ -128,6 +143,7 @@ impl GpuContext {
         }))
         .ok()?;
         drop(opening);
+        let errors = errors::UncapturedErrors::install(&device, cfg!(debug_assertions));
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: wgpu::TextureFormat::Bgra8UnormSrgb,
@@ -140,6 +156,7 @@ impl GpuContext {
             view_formats: Vec::new(),
         };
         let downlevel = adapter.get_downlevel_capabilities().flags;
+        let targets = TargetSupport::of(&adapter, device.features(), config.format);
         Some(Self {
             surface: None,
             device,
@@ -148,6 +165,8 @@ impl GpuContext {
             config,
             downlevel,
             frame_buffers: FrameBuffers::default(),
+            targets,
+            errors,
         })
     }
 
@@ -164,6 +183,11 @@ impl GpuContext {
     /// The adapter's downlevel capability flags.
     pub fn downlevel(&self) -> wgpu::DownlevelFlags {
         self.downlevel
+    }
+
+    /// What the device can draw a 3D shot into: see [`TargetSupport`].
+    pub fn target_support(&self) -> &TargetSupport {
+        &self.targets
     }
 
     /// The queue commands are submitted to.
@@ -274,71 +298,5 @@ impl GpuContext {
     /// Presents a frame from [`Self::acquire`] to the window.
     pub fn present(&self, frame: wgpu::SurfaceTexture) {
         self.queue.present(frame);
-    }
-}
-
-/// The present mode for vsync `on`: FIFO, which every surface supports, or
-/// the first of immediate, mailbox and FIFO the surface has.
-fn present_mode(on: bool) -> wgpu::PresentMode {
-    if on {
-        wgpu::PresentMode::Fifo
-    } else {
-        wgpu::PresentMode::AutoNoVsync
-    }
-}
-
-/// The limits to ask for: wgpu's defaults wherever the adapter meets them —
-/// every native adapter this engine targets, and WebGPU — else what the
-/// adapter has, which on WebGL2 is far below them.
-///
-/// Asking for the defaults on WebGL2 fails device creation outright; asking
-/// for the adapter's own is always granted, and the passes that need more
-/// (GPU particles' storage buffers) already check before they build.
-fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
-    let available = adapter.limits();
-    let defaults = wgpu::Limits::default();
-    if defaults.check_limits(&available) {
-        defaults
-    } else {
-        log::info!("adapter below wgpu's default limits; asking for its own");
-        available
-    }
-}
-
-/// Picks the sRGB format frames are drawn in and, when the surface has none,
-/// lets `config` be viewed as one.
-///
-/// The colour rules (ARCHITECTURE.md, "egui for the editor UI") assume the
-/// frame encodes on write. Native surfaces offer an sRGB format and
-/// `get_default_config` takes it; a WebGPU canvas offers only linear ones
-/// (`bgra8unorm`, `rgba8unorm`), and drawing into those unconverted would
-/// lighten every mid-tone. The canvas keeps its linear format and is drawn
-/// through an sRGB view of it — WebGPU's own answer, `viewFormats`.
-fn srgb_format(
-    offered: &[wgpu::TextureFormat],
-    config: &mut wgpu::SurfaceConfiguration,
-) -> wgpu::TextureFormat {
-    if config.format.is_srgb() {
-        return config.format;
-    }
-    if let Some(srgb) = offered.iter().copied().find(|f| f.is_srgb()) {
-        config.format = srgb;
-        return srgb;
-    }
-    let srgb = config.format.add_srgb_suffix();
-    if srgb != config.format {
-        config.view_formats.push(srgb);
-    }
-    srgb
-}
-
-/// The features asked for when the adapter has them, and never required:
-/// GPU timing, both of its features or neither.
-fn optional_features(adapter: &wgpu::Adapter) -> wgpu::Features {
-    let timing = crate::gpu_timer::timing_features();
-    if adapter.features().contains(timing) {
-        timing
-    } else {
-        wgpu::Features::empty()
     }
 }

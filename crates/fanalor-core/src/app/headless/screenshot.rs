@@ -8,8 +8,8 @@ use fanalor_assets::Textures;
 use fanalor_render::{Filter, RenderTarget, Renderer};
 
 use super::Headless;
-use crate::app::draw::shots;
 use crate::app::draw::world::WorldDraw;
+use crate::app::draw::{frame, shots};
 use crate::app::ui_frame::resolve_world_textures;
 
 /// A drawn frame: tightly packed RGBA bytes, top row first, as a screen
@@ -118,6 +118,7 @@ impl Headless {
         else {
             return Err(ScreenshotError::NoDevice);
         };
+        renderer.begin_frame();
         let device = renderer.context().device().clone();
         let queue = renderer.context().queue().clone();
         target.resize(&device, width, height);
@@ -128,10 +129,50 @@ impl Headless {
         // A texture a tick named since the last shot.
         resolve_world_textures(&mut app.world, textures, &device, &queue);
         fanalor_scene::camera::target::resolve_world(&mut app.world, textures, &device, &queue);
-        let frame_shots = fanalor_scene::camera::shots(&app.world);
-        if shots::needs_shots(&frame_shots) {
+        let frame = fanalor_scene::camera::frame_shots(&app.world, (width, height));
+        let plan = frame::plan(&frame);
+        let frame_shots = frame::flat_shots(&frame);
+        if plan != frame::Plan::Flat || shots::needs_shots(&frame_shots) {
             fanalor_scene::text::prepare(&app.world, fonts, 1.0);
             fonts.upload(textures, &device, &queue);
+        }
+        if plan != frame::Plan::Flat {
+            let root = app
+                .asset_root
+                .clone()
+                .unwrap_or_else(fanalor_assets::default_root);
+            frame::FrameDraw {
+                shots: shots::ShotDraw {
+                    world: &app.world,
+                    renderer,
+                    textures,
+                    atlases,
+                    fonts,
+                    silhouettes: app.silhouettes.as_mut(),
+                    sorting_layers: &app.sorting_layers,
+                    batch: &mut app.frame_batch,
+                    tile_meshes: &mut app.tile_meshes,
+                    gpu_rings: &app.gpu_rings,
+                    skins: &app.skinned_meshes,
+                    materials: app.materials.as_ref(),
+                    material_bank: &mut app.material_bank,
+                    pool: &mut app.camera_pool,
+                    elapsed: app.elapsed,
+                },
+                world3d: &mut app.world3d,
+                root: &root,
+                scale: 1.0,
+            }
+            .draw(&frame, plan, Some(&*graded), (width, height));
+            let rgba = fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height);
+            return Ok(Screenshot {
+                width,
+                height,
+                rgba,
+            });
+        }
+        app.world3d.warn_cycles(&frame);
+        if shots::needs_shots(&frame_shots) {
             let rects = shots::ShotDraw {
                 world: &app.world,
                 renderer,
@@ -153,20 +194,7 @@ impl Headless {
             let hud = shots::hud(&app.world, atlases, textures, fonts, (width, height), 1.0);
             let hud_mesh = hud.upload(&device);
             let white = renderer.white_bind_group().clone();
-            let hud_draws: Vec<fanalor_render::MeshDraw<'_>> = hud
-                .ranges
-                .iter()
-                .map(|range| fanalor_render::MeshDraw {
-                    texture: match range.texture {
-                        Some(handle) => textures.bind_group(handle),
-                        None => &white,
-                    },
-                    normal: None,
-                    light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
-                    primitives: range.primitives.clone(),
-                    material: None,
-                })
-                .collect();
+            let hud_draws = hud_draws(&hud, textures, &white);
             let placed = shots::placed(&app.camera_pool, &rects);
             renderer.composite(
                 graded,
@@ -248,4 +276,25 @@ impl Headless {
         app.renderer = Some(renderer);
         Ok(())
     }
+}
+
+/// The HUD batch's draws: each range against its texture, or `white`.
+fn hud_draws<'a>(
+    hud: &fanalor_scene::SpriteBatch,
+    textures: &'a Textures,
+    white: &'a fanalor_render::wgpu::BindGroup,
+) -> Vec<fanalor_render::MeshDraw<'a>> {
+    hud.ranges
+        .iter()
+        .map(|range| fanalor_render::MeshDraw {
+            texture: match range.texture {
+                Some(handle) => textures.bind_group(handle),
+                None => white,
+            },
+            normal: None,
+            light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
+            primitives: range.primitives.clone(),
+            material: None,
+        })
+        .collect()
 }

@@ -3,9 +3,9 @@
 use fanalor_assets::Handle;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_render::{Camera2D, Texture};
+use fanalor_render::{Texture, View2D};
 
-use super::{eye, Camera, CameraTarget};
+use super::{eye, Camera2D, CameraTarget};
 
 /// One camera's part of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -13,7 +13,7 @@ pub struct Shot {
     /// The camera's entity.
     pub entity: Entity,
     /// The camera component.
-    pub camera: Camera,
+    pub camera: Camera2D,
     /// Where its view is in the world, shake and all.
     pub position: Vec2,
     /// How far it is turned, counter-clockwise, in radians, shake and all.
@@ -32,7 +32,7 @@ impl Shot {
     /// than the world's grid, so no shift lines the two up, and a sprite
     /// seen turned is resampled whatever the camera does. The snap comes
     /// back once the camera is upright again.
-    pub fn view(&self, width: u32, height: u32) -> Camera2D {
+    pub fn view(&self, width: u32, height: u32) -> View2D {
         let (w, h) = (width.max(1) as f32, height.max(1) as f32);
         let mut position = self.position;
         let upright = super::normalised_turn(self.rotation) == 0.0;
@@ -48,7 +48,7 @@ impl Shot {
             let edge = position - half;
             position = (edge / pixel).round() * pixel + half;
         }
-        Camera2D::new(position, self.camera.zoom(), w / h)
+        View2D::new(position, self.camera.zoom(), w / h)
             .with_rotation(super::normalised_turn(self.rotation))
     }
 }
@@ -63,36 +63,41 @@ impl Shot {
 /// cameras draws only the highest, as it did when one camera took the
 /// frame. A camera whose render texture is not resolved is left out too.
 pub fn shots(world: &World) -> Vec<Shot> {
-    let mut all: Vec<(Shot, bool, i32, u32)> = world
-        .query::<Camera>()
+    let all = candidates(world);
+    let last_full = all
+        .iter()
+        .rposition(|shot| shot.target.is_none() && shot.camera.viewport.clamped().is_full());
+    all.into_iter()
+        .enumerate()
+        .filter(|(i, shot)| shot.target.is_some() || last_full.is_none_or(|full| *i >= full))
+        .map(|(_, shot)| shot)
+        .collect()
+}
+
+/// Every active 2D camera's shot, none pruned: those with a resolved
+/// render texture first, then the screen's, each set by priority, then
+/// entity. A camera whose render texture is not resolved is left out.
+pub(super) fn candidates(world: &World) -> Vec<Shot> {
+    let mut all: Vec<Shot> = world
+        .query::<Camera2D>()
         .filter(|(_, camera)| camera.active)
         .filter_map(|(entity, camera)| {
-            let wants_texture = world.get::<CameraTarget>(entity);
-            let target = match wants_texture {
+            let target = match world.get::<CameraTarget>(entity) {
                 Some(t) => Some(t.handle?),
                 None => None,
             };
             let (position, rotation) = eye(world, entity);
-            let shot = Shot {
+            Some(Shot {
                 entity,
                 camera: *camera,
                 position,
                 rotation,
                 target,
-            };
-            Some((shot, target.is_none(), camera.priority, entity.index()))
+            })
         })
         .collect();
-    // Textures first, then by priority and index.
-    all.sort_by_key(|(_, screen, priority, index)| (*screen, *priority, *index));
-    let last_full = all
-        .iter()
-        .rposition(|(shot, screen, _, _)| *screen && shot.camera.viewport.clamped().is_full());
-    all.into_iter()
-        .enumerate()
-        .filter(|(i, (_, screen, _, _))| !*screen || last_full.is_none_or(|full| *i >= full))
-        .map(|(_, (shot, _, _, _))| shot)
-        .collect()
+    all.sort_by_key(|s| (s.target.is_none(), s.camera.priority, s.entity.index()));
+    all
 }
 
 #[cfg(test)]
@@ -101,12 +106,12 @@ mod tests {
 
     use super::*;
     use crate::camera::Viewport;
-    use crate::{SceneId, Transform};
+    use crate::{SceneId, Transform2D};
 
-    fn camera(world: &mut World, camera: Camera, x: f32) -> Entity {
+    fn camera(world: &mut World, camera: Camera2D, x: f32) -> Entity {
         let e = world.spawn();
         world.insert(e, SceneId::new());
-        world.insert(e, Transform::from_translation(Vec2::new(x, 0.0)));
+        world.insert(e, Transform2D::from_translation(Vec2::new(x, 0.0)));
         world.insert(e, camera);
         e
     }
@@ -114,8 +119,8 @@ mod tests {
     #[test]
     fn of_several_full_screen_cameras_only_the_highest_draws() {
         let mut world = World::new();
-        camera(&mut world, Camera::default(), 0.0);
-        let top = camera(&mut world, Camera::default().with_priority(3), 1.0);
+        camera(&mut world, Camera2D::default(), 0.0);
+        let top = camera(&mut world, Camera2D::default().with_priority(3), 1.0);
         let shots = shots(&world);
         assert_eq!(shots.len(), 1);
         assert_eq!(shots[0].entity, top);
@@ -126,21 +131,21 @@ mod tests {
         let mut world = World::new();
         let left = camera(
             &mut world,
-            Camera {
+            Camera2D {
                 viewport: Viewport::LEFT,
-                ..Camera::default()
+                ..Camera2D::default()
             },
             -5.0,
         );
         let right = camera(
             &mut world,
-            Camera {
+            Camera2D {
                 viewport: Viewport::RIGHT,
-                ..Camera::default()
+                ..Camera2D::default()
             },
             5.0,
         );
-        let map = camera(&mut world, Camera::new(20.0), 0.0);
+        let map = camera(&mut world, Camera2D::new(20.0), 0.0);
         let mut target =
             CameraTarget::new(AssetPath::new("minimap.rendertexture.ron").expect("a path"));
         target.handle = Some(Handle::forge(9, 0));
@@ -152,16 +157,16 @@ mod tests {
     #[test]
     fn an_unresolved_texture_camera_and_an_inactive_one_are_left_out() {
         let mut world = World::new();
-        let map = camera(&mut world, Camera::default(), 0.0);
+        let map = camera(&mut world, Camera2D::default(), 0.0);
         world.insert(
             map,
             CameraTarget::new(AssetPath::new("m.rendertexture.ron").expect("a path")),
         );
         camera(
             &mut world,
-            Camera {
+            Camera2D {
                 active: false,
-                ..Camera::default()
+                ..Camera2D::default()
             },
             0.0,
         );
@@ -173,10 +178,10 @@ mod tests {
         let mut world = World::new();
         let shot = Shot {
             entity: world.spawn(),
-            camera: Camera {
+            camera: Camera2D {
                 size: 2.0,
                 pixel_perfect: true,
-                ..Camera::default()
+                ..Camera2D::default()
             },
             position: Vec2::new(0.013, -0.041),
             rotation: 0.0,
@@ -194,7 +199,7 @@ mod tests {
         assert!((bottom / pixel - (bottom / pixel).round()).abs() < 1e-4);
         assert!((view.position - shot.position).abs().max_element() <= pixel / 2.0 + 1e-6);
         let loose = Shot {
-            camera: Camera::new(2.0),
+            camera: Camera2D::new(2.0),
             ..shot
         };
         assert_eq!(loose.view(65, 64).position, shot.position);
@@ -210,9 +215,9 @@ mod tests {
     #[test]
     fn a_shot_turns_as_its_camera_does_in_the_world() {
         let mut world = World::new();
-        let e = camera(&mut world, Camera::default(), 2.0);
+        let e = camera(&mut world, Camera2D::default(), 2.0);
         world
-            .get_mut::<Transform>(e)
+            .get_mut::<Transform2D>(e)
             .expect("spawned with one")
             .rotation = 0.5;
         let shots = shots(&world);

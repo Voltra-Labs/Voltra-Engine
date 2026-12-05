@@ -15,7 +15,7 @@ pub mod protocol;
 pub mod server;
 
 pub use client::BridgeClient;
-pub use protocol::{Command, Request, Response};
+pub use protocol::{Command, DragPoint, Request, Response};
 pub use server::{BridgeServer, Pending};
 
 /// The port a bridge listens on unless told otherwise.

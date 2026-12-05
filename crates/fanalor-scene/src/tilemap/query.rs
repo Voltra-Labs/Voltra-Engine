@@ -5,7 +5,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{IVec2, Vec2};
 
 use super::{TileValue, Tilemap};
-use crate::hierarchy::world_matrix;
+use crate::hierarchy::world_matrix_2d;
 
 /// Below this the layer's matrix is treated as collapsed, as picking does.
 const MIN_DETERMINANT: f32 = 1e-12;
@@ -15,7 +15,7 @@ const MIN_DETERMINANT: f32 = 1e-12;
 /// collapsed to nothing.
 pub fn cell_under(world: &World, layer: Entity, at: Vec2) -> Option<IVec2> {
     let map = world.get::<Tilemap>(layer)?;
-    let matrix = world_matrix(world, layer);
+    let matrix = world_matrix_2d(world, layer);
     if matrix.determinant().abs() < MIN_DETERMINANT {
         return None;
     }
@@ -39,7 +39,7 @@ pub fn custom_under<'w>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Tile, Transform};
+    use crate::{Tile, Transform2D};
 
     #[test]
     fn a_point_finds_the_ladder_tile_it_is_on() {
@@ -52,7 +52,7 @@ mod tests {
             .custom
             .insert("ladder".into(), TileValue::Bool(true));
         let layer = world.spawn();
-        world.insert(layer, Transform::from_translation(Vec2::new(10.0, 0.0)));
+        world.insert(layer, Transform2D::from_translation(Vec2::new(10.0, 0.0)));
         world.insert(layer, map);
 
         let found = custom_under(&world, Vec2::new(10.7, 0.2), "ladder");

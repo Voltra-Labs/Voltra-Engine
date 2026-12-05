@@ -1,0 +1,9 @@
+// Directional shadows, cascaded: scenes/shadows3d.ron. What
+// crates/fanalor-player/web/test/shadows3d.mjs builds for the web.
+(
+    version: 1,
+    name: "Fanalor Shadows 3D",
+    scene: "scenes/shadows3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)

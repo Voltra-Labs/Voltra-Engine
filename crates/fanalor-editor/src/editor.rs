@@ -6,7 +6,7 @@ use fanalor_core::egui::Ui;
 use fanalor_core::{UiFrame, VoiceId};
 use fanalor_scene::ComponentRegistry;
 
-use crate::camera::ViewportCamera;
+use crate::camera2d::ViewportCamera2D;
 use crate::document::SceneDocument;
 use crate::gizmo::Gizmo;
 use crate::marquee::Marquee;
@@ -31,7 +31,7 @@ use crate::view::View;
 pub struct Editor {
     /// What is selected, the primary last. See [`Selection`].
     pub(crate) selection: Selection,
-    pub(crate) camera: ViewportCamera,
+    pub(crate) camera2d: ViewportCamera2D,
     /// Which transform a viewport drag performs. Persistent, Unity-style.
     pub(crate) tool: Tool,
     pub(crate) gizmo: Gizmo,
@@ -111,6 +111,19 @@ pub struct Editor {
     pub(crate) particle_preview: crate::particle_preview::ParticlePreview,
     /// The skinned sprite whose weights the viewport is painting, if any.
     pub(crate) weight_paint: crate::weight_paint::WeightPaint,
+    /// The Euler angles the inspector shows each 3D rotation as.
+    pub(crate) euler_hints: crate::euler_hint::EulerHints,
+    /// The surface material file the inspector has open, if any.
+    pub(crate) surface_doc: Option<crate::surface_doc::SurfaceDoc>,
+    /// The project's light units, which the inspector's light fields
+    /// label and convert by.
+    pub(crate) light_units: crate::light_units::ProjectLightUnits,
+    /// The 3D view's camera and toggles; see [`crate::view3d`].
+    pub(crate) view3d: crate::view3d::Viewport3D,
+    /// The 3D view's pick in flight and box being drawn.
+    pub(crate) tools3d: crate::view3d::Tools3D,
+    /// Whether the viewport shows the 2D or the 3D view, and each scene's.
+    pub(crate) views: crate::view3d::dimension::ViewMemory,
 }
 
 impl Editor {

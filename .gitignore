@@ -2,6 +2,9 @@
 **/*.rs.bk
 *.pdb
 
+# The editor's per-user state (the view each scene was last shown in)
+.fanalor/
+
 # agent worktrees
 .claude/worktrees/
 

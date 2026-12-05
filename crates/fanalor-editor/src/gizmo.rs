@@ -14,20 +14,32 @@
 //! manipulator this way; three would mean three copies of the grab, release and
 //! despawned-mid-drag handling below.
 
+pub mod change3d;
+pub mod constraint3d;
 pub mod drag;
+pub mod drag3d;
+mod drag_to;
+pub mod draw3d;
 pub mod follow;
+pub mod grip3d;
 pub mod handle;
+pub mod handle3d;
+pub mod held3d;
+pub mod layout3d;
+pub mod screen3d;
 pub mod shape;
+pub mod update3d;
 
-use fanalor_core::egui::{PointerButton, Response};
+use fanalor_core::egui::{Key, PointerButton, Response};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{hierarchy, Transform};
+use fanalor_scene::{hierarchy, Transform2D};
 
 use crate::selection::Selection;
 use crate::tool::Tool;
 use drag::Drag;
+pub(crate) use drag_to::drag_to;
 use handle::{Axes, Handle, LINE_WIDTH};
 
 /// The gizmo's state between frames.
@@ -37,7 +49,20 @@ pub struct Gizmo {
     drag: Option<Drag>,
     /// The rest of the selection, carried by the drag, with their world
     /// transforms when it began. See [`follow`].
-    followers: Vec<(Entity, Transform)>,
+    followers: Vec<(Entity, Transform2D)>,
+    /// Whether the primary hangs under a selected entity, which carries
+    /// it: then the drag places the gizmo and moves the followers, and
+    /// writing the primary too would move it twice.
+    primary_carried: bool,
+    /// The primary's and the followers' own transforms when the drag
+    /// began: what an Escape puts back.
+    started: Vec<(Entity, Transform2D)>,
+    /// The 3D view's grab, between a press on a handle and its release
+    /// ([`update3d`]). At most one of it and `drag` is live: one view has
+    /// the viewport at a time.
+    held3d: Option<held3d::Held3D>,
+    /// The 3D handle under the pointer, or held: drawn lit.
+    hot3d: Option<handle3d::Handle3D>,
 }
 
 /// What one frame of gizmo interaction did.
@@ -61,8 +86,29 @@ impl Gizmo {
     /// ending it: a play-mode Stop despawns and respawns every entity, so the
     /// `Entity` and the anchors a [`Drag`] holds are all stale.
     pub fn cancel_drag(&mut self) {
+        self.cancel_2d_drag();
+        self.cancel_3d_drag();
+    }
+
+    /// Abandons a grab in the 2D view alone: the 3D view has the viewport.
+    pub fn cancel_2d_drag(&mut self) {
         self.drag = None;
         self.followers.clear();
+        self.primary_carried = false;
+        self.started.clear();
+    }
+
+    /// Abandons a grab in the 3D view alone: the 2D view has the viewport.
+    ///
+    /// What the drag did so far stays, as a release would leave it: the
+    /// callers — the view switched to 2D, prefab mode entered or left, the
+    /// world replaced — end the drag because the view or the world went
+    /// away, and putting values back into a world that may no longer be
+    /// the one dragged in is worse than keeping them. Escape, which means
+    /// "undo this drag", puts them back ([`update3d`]).
+    pub fn cancel_3d_drag(&mut self) {
+        self.held3d = None;
+        self.hot3d = None;
     }
 
     /// What a live drag is doing, if one is live.
@@ -71,7 +117,9 @@ impl Gizmo {
     /// mid-drag changes what the next grab will do, and the history has to keep
     /// calling this one what it started as.
     pub fn active_tool(&self) -> Option<Tool> {
-        self.drag.map(|drag| drag.tool)
+        self.drag
+            .map(|drag| drag.tool)
+            .or(self.held3d.as_ref().map(|held| held.drag.tool))
     }
 
     /// Applies one frame of interaction, reporting what it did.
@@ -105,6 +153,23 @@ impl Gizmo {
             };
         }
 
+        // Escape: everything back where the drag found it, and no claim
+        // this frame, so the history records nothing.
+        let escaped = !response.ctx.egui_wants_keyboard_input()
+            && response.ctx.input(|input| input.key_pressed(Key::Escape));
+        if self.drag.is_some() && escaped {
+            for &(entity, local) in &self.started {
+                if let Some(transform) = frame.world.get_mut::<Transform2D>(entity) {
+                    *transform = local;
+                }
+            }
+            self.cancel_2d_drag();
+            return GizmoOutcome {
+                consumed: true,
+                dragging: None,
+            };
+        }
+
         let Some(pointer) = response.interact_pointer_pos().or(response.hover_pos()) else {
             return GizmoOutcome {
                 consumed: self.drag.is_some(),
@@ -128,8 +193,13 @@ impl Gizmo {
             // is; the entity stores a transform local to its parent. This is
             // the one conversion between the two, and it is why the drag
             // arithmetic needs to know nothing about the hierarchy.
-            if !hierarchy::set_world_transform(frame.world, entity, &updated) {
-                // Despawned mid-drag, its Transform removed, or its parent
+            let written = if self.primary_carried {
+                frame.world.get::<Transform2D>(entity).is_some()
+            } else {
+                hierarchy::set_world_transform_2d(frame.world, entity, &updated)
+            };
+            if !written {
+                // Despawned mid-drag, its Transform2D removed, or its parent
                 // collapsed to a point. Ending the drag is the whole response:
                 // there is nothing left to transform.
                 self.cancel_drag();
@@ -142,7 +212,7 @@ impl Gizmo {
             for &(follower, from) in &self.followers {
                 // One that went away mid-drag is simply left behind.
                 let to = follow::follow(tool, &start, &updated, &from);
-                hierarchy::set_world_transform(frame.world, follower, &to);
+                hierarchy::set_world_transform_2d(frame.world, follower, &to);
             }
             return GizmoOutcome {
                 consumed: true,
@@ -157,12 +227,12 @@ impl Gizmo {
         let Some(entity) = selection.live_primary(frame.world) else {
             return GizmoOutcome::default();
         };
-        if frame.world.get::<Transform>(entity).is_none() {
+        if frame.world.get::<Transform2D>(entity).is_none() {
             return GizmoOutcome::default();
         }
         // Where the entity is drawn, not what it stores: the handles are over
         // the picture, and so is the grab that lands on one.
-        let start = hierarchy::world_transform(frame.world, entity);
+        let start = hierarchy::world_transform_2d(frame.world, entity);
         let origin = frame.camera.world_to_viewport(start.translation, viewport);
         let Some(handle) = grab_handle(tool, local, origin, &start) else {
             return GizmoOutcome::default();
@@ -170,6 +240,11 @@ impl Gizmo {
 
         self.drag = Some(Drag::begin(entity, tool, handle, cursor_world, start));
         self.followers = follow::followers(frame.world, entity, selection);
+        self.primary_carried = follow::primary_is_carried(frame.world, entity, selection);
+        self.started = std::iter::once(entity)
+            .chain(self.followers.iter().map(|&(e, _)| e))
+            .filter_map(|e| Some((e, *frame.world.get::<Transform2D>(e)?)))
+            .collect();
         GizmoOutcome {
             consumed: true,
             dragging: Some(entity),
@@ -191,10 +266,10 @@ impl Gizmo {
         let Some(entity) = selected else {
             return;
         };
-        if frame.world.get::<Transform>(entity).is_none() {
+        if frame.world.get::<Transform2D>(entity).is_none() {
             return;
         }
-        let transform = hierarchy::world_transform(frame.world, entity);
+        let transform = hierarchy::world_transform_2d(frame.world, entity);
 
         // A drag keeps drawing the gizmo it began with, so switching tools
         // mid-drag cannot leave the picture disagreeing with the arithmetic.
@@ -212,7 +287,7 @@ impl Gizmo {
 }
 
 /// The handle `tool` offers at `cursor`, in viewport-local pixels.
-fn grab_handle(tool: Tool, cursor: Vec2, origin: Vec2, transform: &Transform) -> Option<Handle> {
+fn grab_handle(tool: Tool, cursor: Vec2, origin: Vec2, transform: &Transform2D) -> Option<Handle> {
     match tool {
         Tool::Translate => Handle::on_arms(cursor, origin, Axes::WORLD),
         Tool::Rotate => Handle::on_ring(cursor, origin),
@@ -226,25 +301,3 @@ fn viewport_size(response: &Response) -> Vec2 {
 
 #[cfg(test)]
 mod tests;
-
-/// Where a drag of `entity` with `tool` from `from` to `to`, world units,
-/// leaves it from `start`, snapped by `snap`: what the viewport does over
-/// a whole drag, done at once — the move handle grabbed in its centre, the
-/// scale handle on both axes, the ring for a turn.
-pub(crate) fn drag_to(
-    entity: fanalor_ecs::Entity,
-    tool: Tool,
-    start: Transform,
-    from: Vec2,
-    to: Vec2,
-    snap: &crate::snap::Snap,
-) -> Transform {
-    let handle = match tool {
-        Tool::Rotate => handle::Handle::Ring,
-        Tool::Translate | Tool::Scale => handle::Handle::Both,
-    };
-    let mut drag = Drag::begin(entity, tool, handle, from, start);
-    // Through the middle as well, so a turn knows which way it went round.
-    drag.transform(from.lerp(to, 0.5));
-    snap.apply(tool, drag.transform(to), false)
-}

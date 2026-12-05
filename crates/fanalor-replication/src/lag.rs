@@ -6,7 +6,7 @@
 //! is where they were, not where the server has them. Each input it sends
 //! carries that moment — the interpolation clock's drawn tick when the
 //! input was made, a [`ViewTime`] — and the server tests the input's shot
-//! against its colliders put back to then (`fanalor-physics`' `rewind`).
+//! against its colliders put back to then (`fanalor-physics2d`' `rewind`).
 //!
 //! The moment is the client's word, and so is bounded twice
 //! ([`LagCompensation::target`]): never later than now (a client claiming

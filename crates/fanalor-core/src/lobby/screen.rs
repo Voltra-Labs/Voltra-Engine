@@ -12,7 +12,7 @@ pub use config::{LobbyOutcome, LobbyScreenConfig, LobbyScreenError};
 use fanalor_assets::AssetPath;
 use fanalor_ecs::Entity;
 use fanalor_net::{DisconnectReason, LobbyEvent, NetEvent, ServerInfo};
-use fanalor_scene::{hierarchy, PrefabInstance, PrefabPart, Transform, UiButton};
+use fanalor_scene::{hierarchy, PrefabInstance, PrefabPart, Transform2D, UiButton};
 
 use crate::app::Tick;
 use crate::prefab_parts::Parts;
@@ -63,7 +63,7 @@ impl LobbyScreen {
             .map_err(|_| LobbyScreenError::BadPath(config.prefab.clone()))?;
         let prefab = tick.prefab(&path);
         let instance = tick
-            .spawn(prefab, &Transform::default())
+            .spawn(prefab, Transform2D::default())
             .map_err(LobbyScreenError::Spawn)?;
         let root = instance
             .root()

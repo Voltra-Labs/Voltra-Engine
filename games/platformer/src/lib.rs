@@ -27,7 +27,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::{Binding, Game, KeyCode, Tick, Touch};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{ComponentRegistry, Transform};
+use fanalor_scene::{ComponentRegistry, Transform2D};
 
 pub mod camera;
 pub mod coins;
@@ -158,7 +158,7 @@ impl Game for Platformer {
         };
         if tick
             .world
-            .get::<Transform>(walker)
+            .get::<Transform2D>(walker)
             .is_some_and(|transform| transform.translation.y < PIT)
         {
             walker::place(tick.world, walker, Vec2::ZERO);
@@ -218,7 +218,9 @@ impl Platformer {
     /// Says once, not every step, that the walker could not be moved.
     fn warn_unless(&mut self, moved: bool) {
         if !moved && !self.warned_not_character {
-            log::warn!("the walker needs a CharacterBody2D, a Collider and a Transform to move");
+            log::warn!(
+                "the walker needs a CharacterBody2D, a Collider2D and a Transform2D to move"
+            );
         }
         self.warned_not_character |= !moved;
     }

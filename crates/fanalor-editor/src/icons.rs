@@ -38,12 +38,14 @@ pub const PAUSE: &str = "⏸";
 pub const STEP: &str = "⏭";
 /// Stop: the authored scene back.
 pub const STOP: &str = "⏹";
+/// The 3D view's preview sun and sky.
+pub const SUN: &str = "☀";
 
 /// Every icon, for the test that checks the fonts draw them.
 #[cfg(test)]
-const ALL: [&str; 15] = [
+const ALL: [&str; 16] = [
     MOVE, ROTATE_CW, ROTATE_CCW, SCALE, BRUSH, RECTANGLE, ERASER, FILL, MIRROR_X, MIRROR_Y, REMOVE,
-    PLAY, PAUSE, STEP, STOP,
+    PLAY, PAUSE, STEP, STOP, SUN,
 ];
 
 #[cfg(test)]

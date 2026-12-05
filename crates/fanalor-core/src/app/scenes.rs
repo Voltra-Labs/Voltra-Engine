@@ -127,6 +127,8 @@ impl App {
         // A scene saved with an older copy of a prefab arrives in step.
         if changed {
             self.sync_all_instances();
+            // Models no instance names any more are let go.
+            self.world3d.forget_unused_models(&self.world);
         }
         // What the new scenes brought is drawn and heard this very frame.
         self.resolve_spawned();
@@ -197,7 +199,12 @@ impl App {
         // ending every old pair with an event on the next step would report
         // touches the new scene never had.
         self.physics_world.reset();
+        self.physics_world_3d.reset();
         self.pending_physics.clear();
+        // A camera's eye adapted to the old scene; the new one starts over.
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.reset_exposure();
+        }
         self.scenes.loaded.clear();
     }
 

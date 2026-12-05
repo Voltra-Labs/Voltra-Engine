@@ -3,7 +3,7 @@
 use fanalor_assets::{AssetPath, Handle};
 use fanalor_render::Texture;
 
-/// Makes this entity's [`Camera`](super::Camera) draw into a render texture
+/// Makes this entity's [`Camera2D`](super::Camera2D) draw into a render texture
 /// — a `.rendertexture.ron` — instead of the screen: a minimap, a security
 /// monitor, a mirror. A sprite or a UI image naming the same file as its
 /// texture shows what it sees, the same frame.
@@ -33,6 +33,9 @@ impl Default for CameraTarget {
 }
 
 impl CameraTarget {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "CameraTarget";
+
     /// A target drawing into `texture`, not yet resolved.
     pub fn new(texture: AssetPath) -> Self {
         Self {

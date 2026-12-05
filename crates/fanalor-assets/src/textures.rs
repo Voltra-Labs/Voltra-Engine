@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use fanalor_render::texture::{decode_png, DecodedImage};
+use fanalor_render::texture::DecodedImage;
 use fanalor_render::wgpu::{BindGroup, BindGroupLayout, Device, Queue};
 use fanalor_render::{Filter, Texture};
 
@@ -13,10 +13,14 @@ use crate::path::AssetPath;
 use crate::placeholder;
 use crate::store::Assets;
 
+mod access;
+mod decode;
 mod generated;
 mod preload;
+mod provided;
 mod render_texture;
 
+pub(crate) use decode::decode_file;
 pub use preload::DecodedTexture;
 pub use render_texture::{
     is_render_texture, RenderTexture, RenderTextureFile, RENDER_TEXTURE_SUFFIX,
@@ -241,87 +245,6 @@ impl Textures {
         true
     }
 
-    /// The handle `path` is cached to, if it has ever been loaded.
-    ///
-    /// Distinct from [`Self::load`], which loads on a miss. This asks whether
-    /// the cache already knows the path, which is the question hot reload has.
-    pub fn by_path_handle(&self, path: &AssetPath) -> Option<Handle<Texture>> {
-        self.by_path.get(path).copied()
-    }
-
-    /// The bind group `handle`'s texture and sampler were bound into.
-    ///
-    /// Every handle this type hands out has one: the placeholder gets its
-    /// group at construction, and `load` creates one for every texture it
-    /// inserts. Only a handle forged from a different store can reach the
-    /// `expect`.
-    pub fn bind_group(&self, handle: Handle<Texture>) -> &BindGroup {
-        self.bind_groups
-            .get(&handle)
-            .expect("Textures inserts a bind group with every texture")
-    }
-
-    /// The bind group of `handle`'s texture seen through its linear view:
-    /// for a texture used as data (a normal map), whose bytes must arrive as
-    /// written. Every handle that has a [`bind_group`](Self::bind_group) has
-    /// one of these too.
-    pub fn raw_bind_group(&self, handle: Handle<Texture>) -> &BindGroup {
-        self.raw_bind_groups
-            .get(&handle)
-            .expect("Textures inserts a raw bind group with every texture")
-    }
-
-    /// The texture `handle` names.
-    ///
-    /// Every handle this type hands out is valid: the placeholder is inserted
-    /// at construction and nothing here ever removes from the store. Only a
-    /// handle forged from a different store can reach the `expect`.
-    pub fn get(&self, handle: Handle<Texture>) -> &Texture {
-        self.try_get(handle)
-            .expect("Textures never removes, so every handle it issued resolves")
-    }
-
-    /// The texture `handle` names, or `None` for a handle this store never
-    /// issued.
-    ///
-    /// [`get`](Self::get)'s answer without the invariant, for a caller that
-    /// holds a handle it did not obtain from this store — two stores in one
-    /// process is a question, not a crash.
-    pub fn try_get(&self, handle: Handle<Texture>) -> Option<&Texture> {
-        self.store.get(handle)
-    }
-
-    /// The checker drawn in place of a texture that would not load.
-    pub fn placeholder(&self) -> Handle<Texture> {
-        self.placeholder
-    }
-
-    /// The directory every [`AssetPath`] is resolved against.
-    pub fn root(&self) -> &Path {
-        &self.root
-    }
-
-    /// Every handle a path currently resolves to, in no particular order.
-    ///
-    /// For a caller mirroring the store somewhere else — the editor's egui
-    /// thumbnails — this is the set to mirror. A path whose file would not load
-    /// resolves to the placeholder, so the same handle can appear twice; a
-    /// caller keyed by handle collapses those, which is correct, because they
-    /// really are one texture.
-    pub fn loaded(&self) -> impl Iterator<Item = Handle<Texture>> + '_ {
-        self.by_path.values().copied()
-    }
-
-    /// How many textures are stored, the placeholder included.
-    pub fn len(&self) -> usize {
-        self.store.len()
-    }
-
-    /// Whether no texture is stored.
-    pub fn is_empty(&self) -> bool {
-        self.store.is_empty()
-    }
-
     /// Reads, decodes and uploads one file.
     fn read(
         &self,
@@ -357,20 +280,6 @@ impl Textures {
     pub(crate) fn root_path(&self) -> &Path {
         &self.root
     }
-}
-
-/// Reads and decodes `path` under `root`: the only place textures touch the
-/// disk, and needing no device, safe on any thread.
-pub(crate) fn decode_file(root: &Path, path: &AssetPath) -> Result<DecodedImage, AssetError> {
-    // Safe to join because `AssetPath` has already refused anything that
-    // could climb out of the root. That check lives in the constructor
-    // precisely so it cannot be forgotten here.
-    let full = root.join(path.as_str());
-    let bytes = crate::fs::read(&full).map_err(|source| AssetError::Read {
-        path: full.clone(),
-        source,
-    })?;
-    decode_png(&bytes).map_err(|source| AssetError::Decode { path: full, source })
 }
 
 /// The magenta-and-black checker, uploaded.

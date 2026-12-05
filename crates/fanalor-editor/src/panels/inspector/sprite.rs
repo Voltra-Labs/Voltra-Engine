@@ -7,7 +7,7 @@ use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_core::ui::TextureId;
 use fanalor_render::wgpu;
 use fanalor_scene::format::serial_tree::Step;
-use fanalor_scene::Sprite;
+use fanalor_scene::Sprite2D;
 
 use super::active;
 use super::mixed::{self, Fields};
@@ -16,7 +16,7 @@ use super::path_field::{self, PathEdit};
 
 pub(super) fn show(
     ui: &mut Ui,
-    sprite: &mut Sprite,
+    sprite: &mut Sprite2D,
     mixed: Fields<'_>,
     stores: Stores<'_>,
     preview: Option<TextureId>,
@@ -27,11 +27,12 @@ pub(super) fn show(
         device,
         queue,
     } = stores;
-    ui.label(RichText::new("Sprite").strong());
+    ui.label(RichText::new(Sprite2D::NAME).strong());
 
     let mut claim = None;
     egui::Grid::new("sprite").num_columns(2).show(ui, |ui| {
-        // A colour button has no mixed state: the label carries it.
+        // A colour button has no mixed state: the label carries it, and a
+        // dash across the swatch.
         mixed::label(ui, "colour", mixed.field("color"));
         // The colour is edited inside a popup, so the button itself is never
         // dragged or focused while the value moves and [`active`] would report
@@ -41,7 +42,10 @@ pub(super) fn show(
         // not advance the counter, so reading it here gives the same id the
         // widget will derive a line later.
         let popup = ui.auto_id_with("popup");
-        let response = ui.color_edit_button_rgba_unmultiplied(&mut sprite.color);
+        let response = crate::panels::colour_edit::rgba(ui, &mut sprite.color);
+        if mixed.field("color") {
+            crate::panels::colour_edit::mark_mixed(ui, &response);
+        }
         if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
             claim = claim.or(Some("Set colour"));
         }
@@ -74,7 +78,7 @@ pub(super) fn show(
 /// The texture path editor.
 fn texture_ui(
     ui: &mut Ui,
-    sprite: &mut Sprite,
+    sprite: &mut Sprite2D,
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -94,7 +98,7 @@ fn texture_ui(
 /// data by the lights with a height.
 fn normal_map_ui(
     ui: &mut Ui,
-    sprite: &mut Sprite,
+    sprite: &mut Sprite2D,
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -116,7 +120,7 @@ fn normal_map_ui(
 }
 
 /// The path a sprite is actually showing, as the text box spells it.
-fn committed_path(sprite: &Sprite) -> String {
+fn committed_path(sprite: &Sprite2D) -> String {
     sprite
         .texture
         .as_ref()

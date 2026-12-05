@@ -6,6 +6,7 @@
 //! of here is what stops a game binary carrying it forever.
 
 use crate::app::App;
+use fanalor_physics3d::PhysicsWorld3D;
 
 /// The simulation switch, plus the requests that override it for one frame.
 #[derive(Debug, Default)]
@@ -67,6 +68,7 @@ impl App {
         // session's impulses warm-starting its first contact, nor its debt.
         if self.simulation.take_reset() {
             self.physics_world.reset();
+            self.physics_world_3d.reset();
         }
 
         // Requested steps run unconditionally: a Step press while paused must
@@ -103,6 +105,22 @@ impl App {
                 let _step = fanalor_profile::scope("step");
                 self.physics_world.step_once(&mut self.world, self.gravity);
             }
+            // The 3D world after the 2D one, in the same tick: the two never
+            // interact, and a world with no 3D body (every 2D game) pays
+            // nothing for it.
+            if PhysicsWorld3D::has_bodies(&self.world) {
+                let _step = fanalor_profile::scope("step 3d");
+                // A big 3D world spreads its step over the engine's pool rather
+                // than starting threads of its own.
+                let big = self
+                    .world
+                    .components::<fanalor_scene::Collider3D>()
+                    .map_or(0, |all| all.len())
+                    >= fanalor_physics3d::broad::PARALLEL_COLLIDERS;
+                let (meshes, jobs) = self.world3d.physics_inputs(big);
+                self.physics_world_3d
+                    .step_on(&mut self.world, meshes, self.gravity_3d, step, jobs);
+            }
             // Where the lag-compensated colliders ended this step: the
             // server's tick, as its snapshot will say.
             self.net.record_poses(&self.world);
@@ -118,7 +136,7 @@ mod tests {
     use super::*;
     use fanalor_ecs::Entity;
     use fanalor_render::glam::Vec2;
-    use fanalor_scene::{Collider, RigidBody, Transform};
+    use fanalor_scene::{Collider2D, RigidBody2D, Transform2D};
 
     const G: Vec2 = Vec2::new(0.0, -10.0);
     const FRAME: f32 = 1.0 / 60.0;
@@ -135,26 +153,26 @@ mod tests {
 
         let floor = app.world.spawn();
         app.world
-            .insert(floor, Transform::from_translation(Vec2::new(0.0, -2.0)));
+            .insert(floor, Transform2D::from_translation(Vec2::new(0.0, -2.0)));
         app.world.insert(
             floor,
-            Collider::Box {
+            Collider2D::Box {
                 half_extents: Vec2::new(10.0, 0.5),
             },
         );
-        app.world.insert(floor, RigidBody::new_static());
+        app.world.insert(floor, RigidBody2D::new_static());
 
         let ball = app.world.spawn();
-        app.world.insert(ball, Transform::default());
-        app.world.insert(ball, Collider::Circle { radius: 0.5 });
-        app.world.insert(ball, RigidBody::new_dynamic(1.0));
+        app.world.insert(ball, Transform2D::default());
+        app.world.insert(ball, Collider2D::Circle { radius: 0.5 });
+        app.world.insert(ball, RigidBody2D::new_dynamic(1.0));
 
         (app, ball)
     }
 
     fn height(app: &App, entity: Entity) -> f32 {
         app.world
-            .get::<Transform>(entity)
+            .get::<Transform2D>(entity)
             .expect("the transform is there")
             .translation
             .y
@@ -260,13 +278,13 @@ mod tests {
         }
         let floor = app.world.spawn();
         app.world
-            .insert(floor, Transform::from_translation(Vec2::new(0.0, -3.0)));
+            .insert(floor, Transform2D::from_translation(Vec2::new(0.0, -3.0)));
         app.world.insert(floor, layer);
 
         let ball = app.world.spawn();
-        app.world.insert(ball, Transform::default());
-        app.world.insert(ball, Collider::Circle { radius: 0.5 });
-        app.world.insert(ball, RigidBody::new_dynamic(1.0));
+        app.world.insert(ball, Transform2D::default());
+        app.world.insert(ball, Collider2D::Circle { radius: 0.5 });
+        app.world.insert(ball, RigidBody2D::new_dynamic(1.0));
 
         for _ in 0..180 {
             app.advance(FRAME);

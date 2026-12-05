@@ -2,8 +2,8 @@
 //! whole angles, scales to whole increments.
 
 use fanalor_render::glam::Vec2;
-use fanalor_render::{Camera2D, LineBatch};
-use fanalor_scene::Transform;
+use fanalor_render::{LineBatch, View2D};
+use fanalor_scene::Transform2D;
 
 use crate::tool::Tool;
 
@@ -41,7 +41,7 @@ impl Default for Snap {
 
 /// A value rounded to the nearest multiple of `step`, or as it is for a
 /// step that is not a positive number.
-fn round_to(value: f32, step: f32) -> f32 {
+pub(crate) fn round_to(value: f32, step: f32) -> f32 {
     if step.is_finite() && step > 0.0 {
         (value / step).round() * step
     } else {
@@ -53,19 +53,19 @@ impl Snap {
     /// `transform`, the result of a `tool` drag, snapped — when snapping is
     /// on, flipped by `invert` (Ctrl held). Only what the tool changes is
     /// touched.
-    pub fn apply(&self, tool: Tool, transform: Transform, invert: bool) -> Transform {
+    pub fn apply(&self, tool: Tool, transform: Transform2D, invert: bool) -> Transform2D {
         if self.enabled == invert {
             return transform;
         }
         match tool {
-            Tool::Translate => Transform {
+            Tool::Translate => Transform2D {
                 translation: Vec2::new(
                     round_to(transform.translation.x, self.step),
                     round_to(transform.translation.y, self.step),
                 ),
                 ..transform
             },
-            Tool::Rotate => Transform {
+            Tool::Rotate => Transform2D {
                 rotation: round_to(transform.rotation.to_degrees(), self.angle).to_radians(),
                 ..transform
             },
@@ -80,7 +80,7 @@ impl Snap {
                         r
                     }
                 };
-                Transform {
+                Transform2D {
                     scale: Vec2::new(snapped(transform.scale.x), snapped(transform.scale.y)),
                     ..transform
                 }
@@ -88,9 +88,31 @@ impl Snap {
         }
     }
 
+    /// What a `tool` drag in the 3D view snaps by, when snapping is on —
+    /// flipped by `invert` (Ctrl held): the grid step in metres, the angle
+    /// in **radians**, or the scale increment; `None` when it does not
+    /// snap, or the setting is not a positive number.
+    ///
+    /// An increment rather than a snapped transform, unlike
+    /// [`apply`](Self::apply): a 3D drag snaps the *angle it turned* about
+    /// its ring's axis — a quaternion's Euler angles rounded one by one
+    /// would turn it about other axes too — and moves only along the axes
+    /// its handle moves.
+    pub fn increment(&self, tool: Tool, invert: bool) -> Option<f32> {
+        if self.enabled == invert {
+            return None;
+        }
+        let value = match tool {
+            Tool::Translate => self.step,
+            Tool::Rotate => self.angle.to_radians(),
+            Tool::Scale => self.scale,
+        };
+        (value.is_finite() && value > 0.0).then_some(value)
+    }
+
     /// The grid's lines across what `camera` shows — sparser when zoomed
     /// out so it never takes more than about a hundred lines a side.
-    pub fn draw_grid(&self, camera: &Camera2D, lines: &mut LineBatch) {
+    pub fn draw_grid(&self, camera: &View2D, lines: &mut LineBatch) {
         if !self.show_grid || !(self.step.is_finite() && self.step > 0.0) {
             return;
         }
@@ -124,8 +146,8 @@ mod tests {
         }
     }
 
-    fn at(x: f32, y: f32) -> Transform {
-        Transform::from_translation(Vec2::new(x, y))
+    fn at(x: f32, y: f32) -> Transform2D {
+        Transform2D::from_translation(Vec2::new(x, y))
     }
 
     #[test]
@@ -153,22 +175,35 @@ mod tests {
 
     #[test]
     fn a_turn_lands_on_whole_angles_and_a_scale_on_increments() {
-        let turned = Transform {
+        let turned = Transform2D {
             rotation: 0.3,
-            ..Transform::default()
+            ..Transform2D::default()
         };
         let snapped = on().apply(Tool::Rotate, turned, false);
         assert!((snapped.rotation.to_degrees() - 15.0).abs() < 1e-4);
-        let scaled = Transform::default().with_scale(Vec2::new(1.1, 0.05));
+        let scaled = Transform2D::default().with_scale(Vec2::new(1.1, 0.05));
         let snapped = on().apply(Tool::Scale, scaled, false);
         assert_eq!(snapped.scale, Vec2::new(1.0, 0.25), "never to nothing");
         assert_eq!(snapped.translation, Vec2::ZERO, "the rest untouched");
     }
 
     #[test]
+    fn a_3d_drag_snaps_by_the_increment_its_tool_names() {
+        assert_eq!(on().increment(Tool::Translate, false), Some(0.5));
+        let angle = on().increment(Tool::Rotate, false).expect("snaps");
+        assert!((angle - 15f32.to_radians()).abs() < 1e-7);
+        assert_eq!(on().increment(Tool::Scale, false), Some(0.25));
+        assert_eq!(on().increment(Tool::Translate, true), None, "Ctrl");
+        assert_eq!(Snap::default().increment(Tool::Translate, false), None);
+        assert_eq!(Snap::default().increment(Tool::Translate, true), Some(0.5));
+        let broken = Snap { step: 0.0, ..on() };
+        assert_eq!(broken.increment(Tool::Translate, false), None);
+    }
+
+    #[test]
     fn the_grid_stays_sparse_however_far_out() {
         let mut lines = LineBatch::default();
-        let far = Camera2D::new(Vec2::ZERO, 0.001, 1.0);
+        let far = View2D::new(Vec2::ZERO, 0.001, 1.0);
         on().draw_grid(&far, &mut lines);
         assert!(lines.len() <= 2 * 104, "{} lines", lines.len());
     }

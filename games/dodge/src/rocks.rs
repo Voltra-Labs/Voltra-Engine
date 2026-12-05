@@ -2,7 +2,7 @@
 
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Collider, RigidBody, Sensor, Sprite, Transform};
+use fanalor_scene::{Collider2D, RigidBody2D, Sensor, Sprite2D, Transform2D};
 
 use crate::{Rock, Rockfall};
 
@@ -31,17 +31,20 @@ pub(super) fn drop(world: &mut World, fall: Rockfall, seed: &mut u32, dropped: &
     world.insert(rock, Rock);
     world.insert(
         rock,
-        Transform::from_translation(Vec2::new(x, fall.top)).with_scale(Vec2::splat(size)),
+        Transform2D::from_translation(Vec2::new(x, fall.top)).with_scale(Vec2::splat(size)),
     );
-    world.insert(rock, Sprite::new([0.6, 0.5, 0.45, 1.0]).with_sort_order(1));
-    world.insert(rock, Collider::Circle { radius: 0.5 });
+    world.insert(
+        rock,
+        Sprite2D::new([0.6, 0.5, 0.45, 1.0]).with_sort_order(1),
+    );
+    world.insert(rock, Collider2D::Circle { radius: 0.5 });
     world.insert(rock, Sensor);
     world.insert(
         rock,
-        RigidBody {
+        RigidBody2D {
             body_type: fanalor_scene::body::BodyType::Kinematic,
             velocity: Vec2::new(0.0, -speed),
-            ..RigidBody::default()
+            ..RigidBody2D::default()
         },
     );
     *dropped += 1;
@@ -53,7 +56,7 @@ pub(super) fn clear_fallen(world: &mut World, fall: Rockfall) {
         .query::<Rock>()
         .filter(|(entity, _)| {
             world
-                .get::<Transform>(*entity)
+                .get::<Transform2D>(*entity)
                 .is_some_and(|t| t.translation.y < -fall.top)
         })
         .map(|(entity, _)| entity)

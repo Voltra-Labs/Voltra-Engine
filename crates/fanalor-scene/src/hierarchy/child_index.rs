@@ -67,12 +67,12 @@ impl ChildIndex {
 mod tests {
     use super::*;
     use crate::hierarchy::{children_of, set_parent};
-    use crate::{SceneId, Transform};
+    use crate::{SceneId, Transform2D};
 
     fn spawn(world: &mut World) -> Entity {
         let entity = world.spawn();
         world.insert(entity, SceneId::new());
-        world.insert(entity, Transform::default());
+        world.insert(entity, Transform2D::default());
         entity
     }
 

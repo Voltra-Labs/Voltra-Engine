@@ -2,7 +2,7 @@
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_scene::keyframes::{Ease, Property, Track, Value};
-use fanalor_scene::AnimationClip;
+use fanalor_scene::{AnimationClip, Transform3D};
 
 use crate::timeline::Timeline;
 
@@ -82,10 +82,12 @@ pub(super) fn resort(track: &mut Track, index: usize, time: f32) -> usize {
 }
 
 /// A widget for one value, of its kind. Rotation is shown in degrees, as
-/// the transform's own row shows it.
+/// the transform's own row shows it — a 3D one as Euler angles in the
+/// inspector's YXZ order, read from the key each frame (no hint: the
+/// timeline's 3D authoring is stage 154's).
 pub(super) fn value_ui(ui: &mut Ui, property: Property, value: &mut Value) -> bool {
     match value {
-        Value::Float(v) if property == Property::Rotation => {
+        Value::Float(v) if property == Property::Rotation2D => {
             let mut degrees = v.to_degrees();
             let changed = ui
                 .add(DragValue::new(&mut degrees).speed(0.5).suffix("°"))
@@ -105,7 +107,36 @@ pub(super) fn value_ui(ui: &mut Ui, property: Property, value: &mut Value) -> bo
                 .changed();
             x || y
         }
-        Value::Color(c) => ui.color_edit_button_rgba_unmultiplied(c).changed(),
+        Value::Vec3(v) => {
+            let mut changed = false;
+            for (axis, field) in ["x ", "y ", "z "]
+                .into_iter()
+                .zip([&mut v.x, &mut v.y, &mut v.z])
+            {
+                changed |= ui
+                    .add(DragValue::new(field).speed(0.01).prefix(axis))
+                    .changed();
+            }
+            changed
+        }
+        Value::Quat(q) => {
+            let mut degrees = Transform3D::default().with_rotation(*q).euler_degrees();
+            let mut changed = false;
+            for (axis, field) in
+                ["x ", "y ", "z "]
+                    .into_iter()
+                    .zip([&mut degrees.x, &mut degrees.y, &mut degrees.z])
+            {
+                changed |= ui
+                    .add(DragValue::new(field).speed(0.5).prefix(axis).suffix("°"))
+                    .changed();
+            }
+            if changed {
+                *q = Transform3D::from_euler_degrees(degrees).rotation;
+            }
+            changed
+        }
+        Value::Color(c) => crate::panels::colour_edit::rgba(ui, c).changed(),
         Value::Int(i) => ui
             .add(DragValue::new(i).range(0..=i64::from(u32::MAX)))
             .changed(),
@@ -118,7 +149,7 @@ mod tests {
 
     #[test]
     fn a_retimed_key_goes_back_in_order() {
-        let mut track = Track::new("", Property::Rotation);
+        let mut track = Track::new("", Property::Rotation2D);
         for t in [0.0, 1.0, 2.0] {
             track.set_key(t, Value::Float(t));
         }

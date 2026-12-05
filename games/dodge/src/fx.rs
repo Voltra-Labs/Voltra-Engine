@@ -2,12 +2,12 @@
 
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{ParticleEmitter, Transform};
+use fanalor_scene::{ParticleEmitter, Transform2D};
 
 /// A short red burst at `at`. The loop despawns it once the sparks fade.
 pub(super) fn hit_burst(world: &mut World, at: Vec2) {
     let sparks = world.spawn();
-    world.insert(sparks, Transform::from_translation(at));
+    world.insert(sparks, Transform2D::from_translation(at));
     let mut emitter = ParticleEmitter {
         emitting: false,
         one_shot: true,

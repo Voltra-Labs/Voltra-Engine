@@ -10,7 +10,7 @@ use super::stack::Direction;
 /// it: left and right for a row, down and up for a column. Across it, the
 /// navigation moves the focus on, as Godot's `HSlider` does.
 ///
-/// It draws nothing of its own: its `Sprite` is the track, and its UI
+/// It draws nothing of its own: its `Sprite2D` is the track, and its UI
 /// children marked [`UiSliderPart`] are moved to the value — a fill
 /// stretched from the start, a handle placed at it — so either can be a
 /// 9-sliced image, a plain colour or absent. A row runs left to right; a
@@ -53,6 +53,11 @@ pub enum UiSliderPart {
     Handle,
 }
 
+impl UiSliderPart {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "UiSliderPart";
+}
+
 impl Default for UiSlider {
     fn default() -> Self {
         Self {
@@ -66,6 +71,9 @@ impl Default for UiSlider {
 }
 
 impl UiSlider {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "UiSlider";
+
     /// The range, low to high, whichever way round it was written; a range
     /// that is not a number is `0..1`.
     fn range(&self) -> (f32, f32) {

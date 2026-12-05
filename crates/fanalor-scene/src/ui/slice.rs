@@ -6,7 +6,7 @@ use fanalor_render::glam::{UVec2, Vec2};
 use super::edges::Edges;
 use super::rect::Rect;
 
-/// Draws this entity's `Sprite` as nine pieces over its [`UiRect`]: the
+/// Draws this entity's `Sprite2D` as nine pieces over its [`UiRect`]: the
 /// corners at their own size, the edges stretched along one axis, the
 /// middle along both — so a panel or a button face of any size keeps a
 /// crisp frame.
@@ -77,6 +77,9 @@ pub struct Image {
 }
 
 impl UiSlice {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "UiSlice";
+
     /// The pieces covering `rect` — in pixels, y down — with borders drawn
     /// at `pixels_per_point` times their size in points. Pieces of no area
     /// are left out, and so is the middle when [`center`](Self::center) is

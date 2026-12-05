@@ -9,17 +9,22 @@ use std::collections::HashMap;
 
 use fanalor_assets::{Atlases, Clips, Fonts, Handle, Textures};
 use fanalor_audio::Audio;
-use fanalor_ecs::{Entity, World};
-use fanalor_physics::Contact;
-use fanalor_render::{wgpu, Camera2D, LineBatch, Texture};
-use fanalor_scene::sprite::sheets::Sheets;
-use fanalor_scene::{AudioSource, Prefabs, Sprite, Tilemap};
+use fanalor_ecs::World;
+use fanalor_physics2d::Contact2D;
+use fanalor_render::{wgpu, LineBatch, Texture, View2D};
+use fanalor_scene::Prefabs;
 
 use super::simulation::Simulation;
 use super::window_requests::WindowRequests;
 use crate::ui::TextureId;
 
+mod assets;
+mod previews;
+mod resolve;
+mod simulation;
 mod window;
+
+pub(super) use resolve::{resolve_world_atlases, resolve_world_clips, resolve_world_textures};
 
 /// What the UI may reach while it is being laid out.
 ///
@@ -30,7 +35,7 @@ pub struct UiFrame<'a> {
     /// The scene. Panels add, remove and edit entities through it.
     pub world: &'a mut World,
     /// The camera the scene was drawn with, so a viewport panel can pan it.
-    pub camera: &'a mut Camera2D,
+    pub camera: &'a mut View2D,
     /// Loaded textures, shared with the renderer's draws for this frame.
     ///
     /// A panel that edits a sprite's texture path resolves through this —
@@ -89,7 +94,7 @@ pub struct UiFrame<'a> {
     /// physics is off, which is the default — see [`App::with_simulation`].
     ///
     /// [`App::with_simulation`]: crate::app::App::with_simulation
-    pub(super) contacts: &'a [Contact],
+    pub(super) contacts: &'a [Contact2D],
     /// The simulation switch, so a play-mode panel can turn stepping on and
     /// off, ask for a single step, or clear the solver after a restore.
     ///
@@ -100,6 +105,24 @@ pub struct UiFrame<'a> {
     pub(super) viewport: TextureId,
     pub(super) viewport_size: (u32, u32),
     pub(super) requested_size: &'a mut (u32, u32),
+    /// Set by [`show_game_frame`](Self::show_game_frame): the next frame
+    /// draws the viewport as the game draws its window.
+    pub(super) game_frame: &'a mut bool,
+    /// The exposure the game's screen camera was last drawn at, while the
+    /// game view draws the game's frame.
+    pub(super) exposure_3d: Option<crate::ExposureReadout>,
+    /// Set by [`show_view_3d`](Self::show_view_3d): the next frame draws
+    /// the viewport through the editor's 3D camera.
+    pub(super) editor_view: &'a mut Option<super::draw::EditorView3D>,
+    /// The editor view's picks: what [`take_picked_3d`](Self::take_picked_3d)
+    /// answers.
+    pub(super) picker: &'a mut super::draw::world3d::Picker3D,
+    /// The camera picture drawn beside the editor view: what
+    /// [`view_3d_inset`](Self::view_3d_inset) shows.
+    pub(super) inset: &'a super::draw::world3d::Inset3D,
+    /// The 3D meshes, once a 3D frame made them: what
+    /// [`mesh_bounds`](Self::mesh_bounds) reads.
+    pub(super) meshes: Option<&'a fanalor_assets::Meshes>,
     /// Loaded textures as egui knows them, for a panel that draws one.
     pub(super) thumbnails: &'a HashMap<Handle<Texture>, TextureId>,
     /// The scene as this frame drew it, graded: what `capture_viewport`
@@ -121,6 +144,11 @@ pub struct UiFrame<'a> {
     /// Whether the renderer can simulate GPU particles; see
     /// [`UiFrame::gpu_particles`].
     pub(super) gpu_particles: bool,
+    /// Surface materials asked for on a sphere; see
+    /// [`UiFrame::surface_preview`].
+    pub(super) previews: &'a mut super::draw::world3d::SurfacePreviews,
+    /// Models asked for framed whole; see [`UiFrame::model_preview`].
+    pub(super) model_previews: &'a mut super::draw::world3d::ModelPreviews,
 }
 
 impl<'a> UiFrame<'a> {
@@ -186,7 +214,7 @@ impl<'a> UiFrame<'a> {
     /// Tied to the frame's own lifetime rather than the borrow of `self`, so
     /// reading it does not keep the frame borrowed — an overlay that draws
     /// contacts needs [`UiFrame::world_and_lines`] straight afterwards.
-    pub fn contacts(&self) -> &'a [Contact] {
+    pub fn contacts(&self) -> &'a [Contact2D] {
         self.contacts
     }
 
@@ -209,51 +237,80 @@ impl<'a> UiFrame<'a> {
         self.gpu_particles
     }
 
-    /// Whether each frame runs the physics steps it owes.
-    pub fn simulating(&self) -> bool {
-        self.simulation.is_running()
+    /// Asks the next frame to draw the viewport as the game draws its
+    /// window — every camera of both dimensions composited, the HUD over
+    /// them — and answers whether it will: an active
+    /// [`Camera3D`](fanalor_scene::Camera3D) draws to the screen. A 2D scene's game view is the
+    /// game camera framing the 2D view, as before. Honoured the next frame,
+    /// as [`request_viewport_size`](Self::request_viewport_size) is; asked
+    /// every frame the game view is shown, and forgotten when it is not.
+    pub fn show_game_frame(&mut self) -> bool {
+        *self.game_frame = true;
+        fanalor_scene::camera::shots_3d(self.world)
+            .iter()
+            .any(|s| s.target.is_none())
     }
 
-    /// Turns per-frame stepping on or off, from the next frame onwards.
-    ///
-    /// One frame of latency by construction: `App::update` runs before this
-    /// callback, so a switch thrown here first applies on the next frame. At
-    /// 60 Hz nobody can see it, and the alternative — the UI reaching back into
-    /// the frame that already ran — is worse.
-    pub fn set_simulating(&mut self, simulating: bool) {
-        self.simulation.set_running(simulating);
+    /// The exposure the game's 3D screen camera was last drawn at, while the
+    /// game view shows the game's frame ([`show_game_frame`](Self::show_game_frame));
+    /// `None` otherwise. For a readout over the view.
+    pub fn exposure_3d(&self) -> Option<crate::ExposureReadout> {
+        self.exposure_3d
     }
 
-    /// Runs `game` from the next turn on, in place of whatever ran before,
-    /// which is dropped here; `None` runs none. The game starts afresh: its
-    /// [`start`](crate::Game::start) comes before its first turn.
-    ///
-    /// Registers nothing: a game loaded at run time has its components named
-    /// in [`UiFrame::registry`] before any scene holding them is read, which
-    /// is earlier than the play that runs it.
-    pub fn set_game(&mut self, game: Option<Box<dyn crate::Game>>) {
-        *self.game = game.map(crate::game::Running::new);
+    /// Asks the next frame to draw the viewport as the editor's 3D view:
+    /// the 3D world through `view`'s camera — no entity's — lit by its
+    /// preview where the scene has no light or environment of its own,
+    /// with its grid, opaque, no 2D over it. Honoured the next frame, as
+    /// [`request_viewport_size`](Self::request_viewport_size) is; asked
+    /// every frame the 3D view is shown, and forgotten when it is not —
+    /// the 2D view is drawn then. The game view
+    /// ([`show_game_frame`](Self::show_game_frame)) wins over it.
+    pub fn show_view_3d(&mut self, view: super::draw::EditorView3D) {
+        *self.editor_view = Some(view);
     }
 
-    /// Whether a game is running its turns.
-    pub fn has_game(&self) -> bool {
-        self.game.is_some()
+    /// The answers to the picks the 3D view asked for
+    /// ([`EditorView3D::picks`](super::draw::EditorView3D::picks)) that
+    /// have come back from the GPU since the last call, oldest first,
+    /// taken — each a frame or more after it was asked. Each tag says
+    /// which ask it answers; every ask is answered once.
+    pub fn take_picked_3d(&mut self) -> Vec<super::draw::Picked3D> {
+        self.picker.take()
     }
 
-    /// Runs `count` fixed steps on the next frame regardless of the switch.
-    ///
-    /// Additive, so two requests in one frame run two steps.
-    pub fn request_steps(&mut self, count: u32) {
-        self.simulation.request_steps(count);
+    /// The camera picture the 3D view asked for
+    /// ([`EditorView3D::inset`](super::draw::EditorView3D::inset)), as last
+    /// drawn: its id for egui, its size in pixels and the camera it shows.
+    /// `None` until the frame after it is first asked for, and while the
+    /// camera asked for has no `Camera3D`.
+    pub fn view_3d_inset(&self) -> Option<(TextureId, (u32, u32), fanalor_ecs::Entity)> {
+        self.inset.shown()
     }
 
-    /// Forgets the accumulated impulses and the clock's banked time, before
-    /// the next frame steps anything.
-    ///
-    /// For a world that is no longer the same world: an editor's Stop, which
-    /// despawns and respawns every entity the scene holds.
-    pub fn reset_physics(&mut self) {
-        self.simulation.request_reset();
+    /// The camera picture as last drawn, read back to the CPU — what
+    /// [`view_3d_inset`](Self::view_3d_inset) shows; `None` when it shows
+    /// nothing.
+    pub fn capture_view_3d_inset(&self) -> Option<crate::Screenshot> {
+        let target = self.inset.target()?;
+        let (width, height) = (target.width(), target.height());
+        let rgba =
+            fanalor_render::read_rgba8(self.device, self.queue, target.texture(), width, height);
+        Some(crate::Screenshot {
+            width,
+            height,
+            rgba,
+        })
+    }
+
+    /// The bounds of the mesh `path` names about its origin, as the 3D
+    /// view draws it: `None` before the first 3D frame and for a mesh file
+    /// not stored (see [`Meshes::bounds_of`](fanalor_assets::Meshes::bounds_of)).
+    pub fn mesh_bounds(
+        &self,
+        path: &fanalor_assets::MeshPath,
+    ) -> Option<fanalor_render::render3d::Aabb3> {
+        self.meshes?.bounds_of(path)
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.
@@ -264,205 +321,5 @@ impl<'a> UiFrame<'a> {
     /// price, and it is not visible.
     pub fn request_viewport_size(&mut self, width: u32, height: u32) {
         *self.requested_size = (width.max(1), height.max(1));
-    }
-
-    /// Re-resolves every runtime asset handle in the world from its path:
-    /// textures, atlases and clips.
-    ///
-    /// For after a world-replacing edit — Open and undo are the callers.
-    /// Handles from whatever was in the world before mean nothing once the
-    /// entities they pointed at are gone, so this reloads every component
-    /// unconditionally rather than trying to detect which ones changed. Not
-    /// for per-frame use: a path whose handle is already correct still pays
-    /// for a store's cache lookup.
-    ///
-    /// Named for the whole job rather than the first part of it. It has
-    /// resolved atlases since sheets existed and clips since sound did, and a
-    /// name that still said `sprite_textures` would be the one place a caller
-    /// could reasonably believe a scene had loaded when a third of it had not.
-    pub fn resolve_scene_assets(&mut self) {
-        resolve_world_textures(self.world, self.textures, self.device, self.queue);
-        resolve_world_atlases(self.world, self.atlases);
-        fanalor_scene::text::resolve_fonts(self.world, self.fonts);
-        resolve_world_clips(self.world, self.clips);
-    }
-
-    /// [`UiFrame::resolve_scene_assets`] for just `entities`.
-    ///
-    /// What a panel that spawned a handful of entities wants: a prefab
-    /// dropped into a large level must not pay for re-resolving the level.
-    /// A despawned entity is skipped.
-    pub fn resolve_assets_of(&mut self, entities: &[Entity]) {
-        for &entity in entities {
-            if !self.world.is_alive(entity) {
-                continue;
-            }
-            super::spawning::resolve_entity(
-                self.world,
-                entity,
-                Some((self.textures, self.device, self.queue)),
-                Some(self.atlases),
-                Some(self.fonts),
-                Some(self.clips),
-            );
-        }
-    }
-
-    /// The stores a sprite's geometry resolves against, as the batch has them.
-    ///
-    /// A panel picking an entity has to ask the same question the draw asked,
-    /// or a click lands somewhere other than the pixels it appears to.
-    /// What a caster shaped by its sprite needs to find its outline, when
-    /// silhouettes are loaded.
-    pub fn sprite_shapes(&self) -> Option<fanalor_scene::shadow_caster::SpriteShapes<'_>> {
-        self.silhouettes
-            .as_deref()
-            .map(|silhouettes| fanalor_scene::shadow_caster::SpriteShapes {
-                sheets: self.sheets(),
-                silhouettes,
-            })
-    }
-
-    /// `entity`'s sprite outline in its own space, traced now if it has not
-    /// been: what a collider is fitted to. Empty without silhouettes, a
-    /// textured sprite or any opaque texel.
-    pub fn sprite_silhouette(
-        &mut self,
-        entity: fanalor_ecs::Entity,
-    ) -> Vec<Vec<fanalor_render::glam::Vec2>> {
-        let Some(silhouettes) = self.silhouettes.as_deref_mut() else {
-            return Vec::new();
-        };
-        let sheets = Sheets::new(self.atlases, self.textures)
-            .with_fonts(self.fonts)
-            .seen_from(self.camera.position)
-            .with_layers(self.sorting_layers);
-        fanalor_scene::shadow_caster::sprite_silhouette(
-            self.world,
-            entity,
-            fanalor_assets::silhouette::ALPHA_THRESHOLD,
-            sheets,
-            silhouettes,
-        )
-    }
-
-    /// The sprite sheets the world is drawn with: atlases, textures and fonts, seen from the camera.
-    pub fn sheets(&self) -> Sheets<'_> {
-        Sheets::new(self.atlases, self.textures)
-            .with_fonts(self.fonts)
-            .seen_from(self.camera.position)
-            .with_layers(self.sorting_layers)
-    }
-}
-
-/// Re-resolves every [`Sprite`]'s texture handle from its path.
-///
-/// Visible to `app` as well as to [`UiFrame`] because the world can arrive
-/// already populated: [`App::world`](crate::app::App::world) is public and
-/// documented to be filled before `run`, and those sprites have never met a
-/// [`Textures`].
-pub(super) fn resolve_world_textures(
-    world: &mut World,
-    textures: &mut Textures,
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-) {
-    // Decoded across the cores first, then resolved below from the cache:
-    // a scene opening with dozens of sheets decodes them at once rather than
-    // one after another. A pool for the occasion — Open, undo, start — so no
-    // thread waits idle between scenes.
-    let paths: Vec<_> = world
-        .query::<Sprite>()
-        .flat_map(|(_, sprite)| [sprite.texture.clone(), sprite.normal_map.clone()])
-        .flatten()
-        .chain(
-            world
-                .query::<Tilemap>()
-                .flat_map(|(_, map)| [map.texture.clone(), map.normal_map.clone()])
-                .flatten(),
-        )
-        .chain(
-            world
-                .query::<fanalor_scene::ParticleEmitter>()
-                .filter_map(|(_, emitter)| emitter.texture.clone()),
-        )
-        .chain(
-            world
-                .query::<fanalor_scene::PointLight2D>()
-                .filter_map(|(_, light)| light.cookie.clone()),
-        )
-        .filter(|path| textures.by_path_handle(path).is_none())
-        .collect();
-    if paths.len() > 1 {
-        let jobs = fanalor_jobs::JobPool::with_available_parallelism();
-        textures.preload(device, queue, paths, &jobs);
-    }
-    for (_, sprite) in world.query_mut::<Sprite>() {
-        let path = sprite.texture.clone();
-        sprite.set_texture(path, textures, device, queue);
-        let normal = sprite.normal_map.clone();
-        sprite.set_normal_map(normal, textures, device, queue);
-    }
-    for (_, map) in world.query_mut::<Tilemap>() {
-        let path = map.texture.clone();
-        map.set_texture(path, textures, device, queue);
-        let normal = map.normal_map.clone();
-        map.set_normal_map(normal, textures, device, queue);
-    }
-    for (_, emitter) in world.query_mut::<fanalor_scene::ParticleEmitter>() {
-        let path = emitter.texture.clone();
-        emitter.set_texture(path, textures, device, queue);
-    }
-    for (_, light) in world.query_mut::<fanalor_scene::PointLight2D>() {
-        let path = light.cookie.clone();
-        light.set_cookie(path, textures, device, queue);
-    }
-    for (_, line) in world.query_mut::<fanalor_scene::Line2D>() {
-        let path = line.texture.clone();
-        line.set_texture(path, textures, device, queue);
-    }
-    for (_, polygon) in world.query_mut::<fanalor_scene::Polygon2D>() {
-        let path = polygon.texture.clone();
-        polygon.set_texture(path, textures, device, queue);
-    }
-    for (_, trail) in world.query_mut::<fanalor_scene::Trail2D>() {
-        let path = trail.texture.clone();
-        trail.set_texture(path, textures, device, queue);
-    }
-    for (_, skinned) in world.query_mut::<fanalor_scene::SkinnedSprite>() {
-        let path = skinned.texture.clone();
-        skinned.set_texture(path, textures, device, queue);
-    }
-}
-
-/// Re-resolves every [`AudioSource`]'s clip handle from its path.
-///
-/// The audible member of the same family as [`resolve_world_textures`] and
-/// [`resolve_world_atlases`], and needed for the same two reasons: a world can
-/// arrive already populated, and Open replaces every entity in it.
-pub(super) fn resolve_world_clips(world: &mut World, clips: &mut Clips) {
-    for (_, source) in world.query_mut::<AudioSource>() {
-        let path = source.clip.clone();
-        source.set_clip(path, clips);
-    }
-}
-
-/// Re-resolves every [`Sprite`]'s, [`Tilemap`]'s and particle flipbook's
-/// atlas handle from its path.
-///
-/// The slicing half of [`resolve_world_textures`], and separate from it
-/// because it needs no device: a world can be re-sliced headless, and only the
-/// pixels need a GPU.
-pub(super) fn resolve_world_atlases(world: &mut World, atlases: &mut Atlases) {
-    for (_, sprite) in world.query_mut::<Sprite>() {
-        let path = sprite.atlas.clone();
-        sprite.set_atlas(path, atlases);
-    }
-    for (_, map) in world.query_mut::<Tilemap>() {
-        let path = map.atlas.clone();
-        map.set_atlas(path, atlases);
-    }
-    for (_, emitter) in world.query_mut::<fanalor_scene::ParticleEmitter>() {
-        emitter.resolve_atlas(atlases);
     }
 }

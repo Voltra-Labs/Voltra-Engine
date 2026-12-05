@@ -84,11 +84,13 @@ version bump is a one-line change.
 | `fanalor-ecs` | Entity handles and component storage. No dependencies at all | `World`, `Entity`, `SparseSet` |
 | `fanalor-jobs` | The worker pool and scoped jobs that borrow from their caller. Standard library only | `JobPool`, `Scope` |
 | `fanalor-profile` | Where a frame's time goes: named scopes and counters, recorded per thread, summarised as a tree. Standard library only | `scope`, `count`, `end_frame`, `Summary`, `Recorder` |
-| `fanalor-assets` | Asset identity, the texture, atlas and clip caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips` |
+| `fanalor-gltf` | glTF 2.0 bytes into engine-neutral model data: checked accessors, caps, URIs judged, refusals with reasons, MikkTSpace tangents. No file system, no GPU. Owns `gltf` and `bevy_mikktspace` | `parse`, `Model`, `Limits`, `GltfError` |
+| `fanalor-assets` | Asset identity, the texture, atlas, clip, mesh and model caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips`, `Meshes`, `Models` |
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
 | `fanalor-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
 | `fanalor-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
-| `fanalor-physics` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld`, `PhysicsClock`, `candidate_pairs`, `Contact`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent`, `query::ray`, `QueryFilter`, `RayHit`, `PoseHistory`, `Rewound` |
+| `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld2D`, `PhysicsClock`, `candidate_pairs`, `Contact2D`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent2D`, `query::ray`, `QueryFilter`, `RayHit2D`, `PoseHistory2D`, `Rewound2D` |
+| `fanalor-physics3d` | The 3D simulation over `parry3d` geometry — the only crate naming `parry3d`: shapes from `Collider3D`, a sweep-and-prune broad phase, parry's manifolds, TGS Soft with two-tangent friction; stepped after 2D | `PhysicsWorld3D`, `SolverParams`, `Contact3D`, `step::step`, `broad::sweep`, `narrow::Narrow`, `cache::ImpulseCache` |
 | `fanalor-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
 | `fanalor-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
 | `fanalor-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
@@ -103,11 +105,9 @@ version bump is a one-line change.
 
 ### Planned crates
 
-Added only when there is code to put in them:
-
-| Crate | Purpose | Blocked on |
-| --- | --- | --- |
-| — | Every crate planned here exists | — |
+Added only when there is code to put in them. None is planned now: the
+last two, `fanalor-gltf` (stage 143) and `fanalor-physics3d` (stage 148),
+are built.
 
 ## Frame flow
 
@@ -141,6 +141,836 @@ The scene has to be drawn before egui can sample it, but a panel only learns how
 much room it has *while* egui is laying out. So `UiFrame::request_viewport_size`
 takes effect on the next frame. Dragging a splitter shows the previous size for
 one frame, which is not visible; the alternative is two egui passes per frame.
+
+## 3D: a parallel subsystem (stage 132+)
+
+**Designed, being built.** This section is the shape 0.5 builds, stage by
+stage, from `docs/superpowers/specs/0.5-3d.md`. **Built so far**: stage 132 —
+the paired names ("Naming") and format version 2 ("The migration"), see
+*2D types are named for their dimension, and scene files are version 2*
+under Decisions; stage 133 — `Transform3D` ("Conventions of the 3D world"),
+the hierarchy in both dimensions and `Placement` (the prefab part of
+"Animation, prefabs and replication over both transforms"), see
+*`Transform3D` and the hierarchy in two dimensions* under Decisions;
+stage 134 — 3D values in keyframes, interpolation, prediction and
+interest (the rest of that part but the wire form), see *A 3D transform
+is keyed, drawn between snapshots and placed for interest* under
+Decisions; stage 135 — the depth pass, `Camera3D`, meshes, culling and
+unlit instanced drawing (the first part of "The 3D pass" and the camera
+lines of "Conventions of the 3D world"), see *A 3D camera draws meshes
+through a reversed-Z depth pass* under Decisions; stage 136 — one frame of
+both worlds, HDR, MSAA and the tone curves, 3D into render textures ("One
+frame, both worlds" and the MSAA line of "The 3D pass"), see *2D and 3D
+cameras draw one frame by priority* under Decisions; stage 137 — standard
+surface materials, one directional light and the ambient ("Materials",
+the alpha and draw-order lines of "The 3D pass", the directional light,
+`Environment3D`'s ambient and the light units' stored value of "Lights,
+shadows and the environment"), see *A mesh draws through a standard
+surface material, lit by one sun and an ambient* under Decisions; stage
+138 — custom surface materials (the "Custom" and "Every pass runs the
+material" lines of "Materials"), see *A surface material may write its own
+`surface()`, composed around the engine's vertex stage and lighting* under
+Decisions; stage 145 — the editor's 3D view, its camera, grid, preview
+sun and sky and the cascade debug view (the first three bullets of "The
+editor in 3D"), see *The editor's 3D view is a pivot, a turn and a
+distance, drawn through no entity* under Decisions; stage 146 — picking,
+the marquee, the drop and the outline in the 3D view (the "Picking"
+bullet of "The editor in 3D", and the ID pass of "Materials"), see *The
+3D view picks through an ID pass, read back a frame later, and boxes on
+the CPU* under Decisions; stage 148 — the first part of "Physics:
+`parry3d` geometry, our dynamics" (bodies, colliders, the step and the
+solver; the parenting rules but compounds), see *3D bodies step through
+parry's manifolds and our TGS Soft* under Decisions. Everything else below is still a plan. Each stage that lands writes
+its detail as a Decisions entry of its own and edits this section to say what
+is built; until then, every sentence here about 3D is a plan. It replaces
+the direction recorded in "When 3D arrives: one world, two render paths",
+which it keeps and makes concrete. Stage numbers below are the spec's.
+
+### The rule: shared above the geometry, separate where it differs
+
+3D is a second subsystem beside 2D in the **same engine and the same
+`World`**, Godot-shaped: two transforms, two cameras, two physics engines,
+two render paths, and one of everything else.
+
+| Shared by 2D and 3D | Separate, one per dimension |
+| --- | --- |
+| `fanalor-ecs`, the `World`, `SceneId`, `Name`, `Parent` | `Transform2D` / `Transform3D`, and the composed `WorldTransforms2D` / `WorldTransforms3D` |
+| Assets, handles, hot reload, the asset root and the web funnel | `Camera2D` / `Camera3D` |
+| Scenes, prefabs, variants, overrides, the component registry | `fanalor-physics2d` / `fanalor-physics3d`, with `RigidBody2D`/`3D`, `Collider2D`/`3D`, `CharacterBody2D`/`3D`, `Joint2D`/`3D` |
+| The editor shell: dock, hierarchy, inspector, undo, play mode, console, asset browser, bridge, MCP | The viewport's scene view: a 2D view and a 3D view, chosen per scene |
+| Audio: `AudioSource`, `AudioListener`, buses, the mixer | The spatialiser's maths: a pan in the plane, a pan around a listener's head |
+| Input, actions, gamepads, touch, mouse look | The 2D painter's-order pass / the 3D depth-tested pass |
+| Networking and replication: snapshots, deltas, interpolation, prediction, interest, lag compensation, the lobby | The wire form of each transform; the rewound shapes of each physics |
+| UI and the HUD (screen space, already neither) | 2D lights and shadows / 3D lights and shadow maps |
+| Keyframes, the animator, the timeline; fixed-step pose interpolation | The properties each transform offers to a clip |
+| `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Replicated`, `NetOwner`, `LagCompensated`, `SpriteAnimation` — marks and numbers with no geometry in them | `Sprite2D` / `Sprite3D` |
+
+**2D is never "3D with z = 0".** The 2D pass keeps no depth buffer,
+`Vertex2D::position` stays `[f32; 2]`, `Transform2D` stays `Vec2` + angle,
+`sort_order` stays a 2D-only concept. 3D sorts by depth and has no
+`sort_order`; 2D sorts by key and has no depth. A system both dimensions
+use is made generic over the two by a trait or a two-variant enum — never by
+widening the 2D type until it can hold the 3D one.
+
+**One frame can hold both**: by default the 3D world is drawn first, then
+the 2D world layers over it, then the UI/HUD once over everything ("One
+frame, both worlds", below).
+
+**Nothing locks a project to a dimension.** A scene holds whichever
+components it holds and the editor's viewport shows the view that scene
+asks for. The only project-level choice is which view a *new* scene opens
+in (`editor.ron`'s `default_view`, below) — a convenience `cargo xtask
+new-game --3d` sets, like every other default it changes.
+
+### What the established engines do, and what we take
+
+| Engine | What it does | What Fanalor takes |
+| --- | --- | --- |
+| **Godot 4** | `Node2D` and `Node3D` are separate trees; the `RenderingServer` has a canvas API and a scene API with their own renderers; `PhysicsServer2D` and `PhysicsServer3D` are separate, and since 4.6 new projects default to Jolt rather than Godot's own 3D physics. `Sprite3D` puts a 2D picture in a 3D world; a `SubViewport` renders a world into a `ViewportTexture` any material can show. The Mobile and Compatibility renderers light each mesh with at most 8 omni + 8 spot lights; Forward+ clusters. Light energy is unitless by default; "physical light units" is a project setting. Physics interpolation (4.3) is a project setting | The split itself and its paired names; `Sprite3D` with Godot's billboard modes; render-to-texture as a camera into a texture, which stage 84 already built Godot's way; the per-object light list as the first lighting model, because it is what runs on WebGL2; unitless energy by default with physical units as a project opt-in; physics interpolation as a project setting; and the evidence from 4.6 that 3D collision geometry is the wrong place to be original |
+| **Unity** | 2D and 3D project templates differ only in defaults; `Physics` and `Physics2D` are separate engines with separate components (`Rigidbody`/`Rigidbody2D`, `Collider`/`Collider2D`), and child colliders join their parent rigidbody as a compound; `Rigidbody.interpolation`; URP has a 2D Renderer and a Universal (3D) Renderer; cameras stack, a base then overlays; the editor picks by rendering object IDs | Templates as defaults only; paired component names a user can guess; compound bodies from child colliders; overlays over a base for one screen; picking by an ID pass |
+| **Bevy** | One `World`, one `Transform` (always 3D); a `Camera2d` runs the `Core2d` render graph and a `Camera3d` runs `Core3d`; a reversed-Z infinite perspective; glTF sub-assets named by label (`model.glb#Mesh0/Primitive0`); `Mesh2d` / `Mesh3d` components; `bevy_mikktspace` for tangents | Per-camera choice of pipeline (a camera's dimension picks its pass); reversed-Z with an infinite far plane; `#label` sub-asset paths; `bevy_mikktspace`. **Not** the shared transform: our storage is one sparse set per component, so a 2D entity pays nothing for a 3D transform it does not have — the reason recorded in "When 3D arrives" stands |
+| **Avian** (Bevy's ECS-native physics) | Collision geometry from `parry`, its own solver, bodies stored in place in the ECS — written to avoid `bevy_rapier`'s second world; child colliders form compounds | The shape of `fanalor-physics3d` (below) |
+| **Unreal** | The Replication Graph's spatial node is a **2D** grid (`GridSpatialization2D`) for 3D worlds; Paper2D sprites are quads in the 3D world; auto-exposure from scene luminance | Interest management for 3D over the ground plane with the existing grid; sprites in 3D as quads of the 3D pass; eye adaptation as an exposure mode |
+| **Filament / glTF 2.0** | Metallic-roughness PBR: GGX, height-correlated Smith, Schlick Fresnel, Lambert diffuse; photometric lights with an EV100 camera exposure; the glTF material is exactly these inputs | The standard material: what a glTF file says is what we draw; the photometric model behind both light-unit views |
+
+### Conventions of the 3D world
+
+**Built (stage 133)** for the transform: `Transform3D`, its Euler view and
+the inspector's hint; **(stage 135)** for the camera and the projection:
+`Camera3D` looks down −Z through `View3D`, reversed as written below.
+
+- **Y up, right-handed, forward is −Z, one unit is a metre.** glTF's
+  convention, and Godot's and Bevy's; a glTF file needs no axis conversion.
+  2D is Y up too, so "up" means the same thing in both.
+- **`Transform3D` is `translation: Vec3`, `rotation: Quat`, `scale: Vec3`**,
+  composed scale → rotate → translate (as 2D). A file stores the quaternion
+  — exact, no gimbal lock, no order ambiguity. The inspector shows Euler
+  angles in degrees, in Godot's YXZ order, and keeps an editor-side hint
+  per entity so a field typed as 180° stays 180° instead of jumping to its
+  equivalent (Unity's `m_LocalEulerAnglesHint`, kept in the editor rather
+  than the file).
+- A camera, a spot light and a directional light look down their entity's
+  **−Z**; a billboard faces **+Z** toward the camera.
+- **Projection**: `glam::camera::rh::proj::directx::*` (Z in `[0, 1]`, Y up:
+  wgpu's NDC). The infinite reversed perspective is
+  `perspective_infinite_reverse`; a finite reversed one is `perspective(fov,
+  aspect, far, near)` and a reversed orthographic one `orthographic(…, far,
+  near)` — glam has no named variants, and asserts only that both are
+  positive. Default `near` is **0.1 m** (Bevy's; Unity uses 0.3, Godot
+  0.05).
+
+### Naming
+
+1. **A name carries a dimension when the other dimension has, or in the same
+   release gets, a component of the same role.** Both twins are suffixed:
+   `Transform2D`/`Transform3D`, `Camera2D`/`Camera3D`, `Sprite2D`/`Sprite3D`,
+   `RigidBody2D`/`RigidBody3D`, `Collider2D`/`Collider3D`,
+   `CharacterBody2D`/`CharacterBody3D`, `Joint2D`/`Joint3D`,
+   `PointLight2D`/`PointLight3D`. Godot's rule, which is also why its users
+   can guess our names.
+2. **A 2D component with no twin keeps its name** (`Tilemap`, `Parallax`,
+   `ParticleEmitter`, `Text`). When its twin lands, both are renamed
+   through the migration table stage 132 builds — one more entry, not a
+   new mechanism. **A new 3D component always carries `3D`**, twin or not
+   (`MeshInstance3D`, `Environment3D`, `Skin3D`, Godot's names): an
+   unsuffixed name has meant 2D for four releases.
+3. **Shared components have no suffix**: `AudioSource`, `AudioListener`,
+   `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Replicated`,
+   `LagCompensated`, `SpriteAnimation` (it drives a frame index on
+   whichever sprite the entity has), every `Ui*`.
+4. **No 2D concept is named after an axis it is not.** `sort_order` stays;
+   nothing in 2D is called `z`, `depth` or `z_index`. 3D has no
+   `sort_order` — depth decides.
+5. **Render-level twins follow the scene's**: the view maths in
+   `fanalor-render` is `View2D` / `View3D` (the scene's `Camera2D` is the
+   component; `fanalor-render`'s old `Camera2D` becomes `View2D`, with **no**
+   deprecated alias — it would collide with `fanalor_scene::Camera2D` in a
+   glob import), vertex types are `Vertex2D` / `Vertex3D`.
+6. **Functions follow their types**: the hierarchy's `world_matrix`,
+   `world_transform`, `set_world_transform` and `parent_matrix` become
+   `…_2d` in stage 132, so their `…_3d` twins are guessable.
+7. **Crates are suffixed when their twin exists**: `fanalor-physics` becomes
+   `fanalor-physics2d` in the stage that creates `fanalor-physics3d`.
+   Game-facing types of a dimension crate carry the suffix too
+   (`PhysicsWorld2D`, `RayHit3D`), so one file can import both without
+   aliasing.
+8. **Clip properties are named by what they write.** Transform properties
+   per dimension (`Translation2D`, `Rotation3D`, …). The sprite properties
+   (`SpriteColor`, `SpriteFrame`) key whichever sprite the entity has, as
+   `SpriteAnimation` does. The 2D light properties become
+   `PointLight2DColor`/`Intensity`/`Radius`; 3D lights get `Light3DColor`,
+   `Light3DEnergy`, `Light3DRange` (any 3D light kind, so a torch can
+   flicker) and meshes `MeshColor`.
+9. **A registered name is written once**: every registered type has a
+   `NAME` const (as `Replicated::NAME` already is) and no code spells the
+   string — so a rename is one line, and stage 132's is the last big one.
+
+| Today (0.4) | 0.5 | Migration |
+| --- | --- | --- |
+| `Transform` | `Transform2D` | scene key renamed; `#[deprecated]` Rust alias for 0.5 only |
+| `Camera` (scene) | `Camera2D` | scene key renamed; alias |
+| `Camera2D` (render) | `View2D` | Rust only, no alias |
+| `Vertex`, `Mesh` (render) | `Vertex2D`, `Mesh2D` | Rust only; alias |
+| `Sprite` | `Sprite2D` | scene key renamed; alias |
+| `RigidBody`, `Collider` | `RigidBody2D`, `Collider2D` | scene keys renamed; aliases |
+| `WorldTransforms`, `world_matrix`, `world_transform`, `set_world_transform`, `parent_matrix` | `WorldTransforms2D`, `…_2d` | Rust only; aliases |
+| `Property::{Translation, Rotation, Scale}` | `Translation2D`, `Rotation2D`, `Scale2D` | `#[serde(alias)]` on the variants |
+| `Property::{LightColor, LightIntensity, LightRadius}` | `PointLight2DColor`, `…Intensity`, `…Radius` | `#[serde(alias)]` |
+| `fanalor-physics` | `fanalor-physics2d` (stage 148) | crate rename, move-only commit |
+
+### The migration: format version 2
+
+**Built (stage 132).** Stage 132 bumps the scene format (`format::VERSION`) from 1 to 2. Version 2
+is version 1 with the components renamed; nothing else changes.
+
+- **The loader migrates, the writer writes the current version.** A
+  `format/migrate.rs` table maps each older version to the renames that
+  reach the next; a v1 file is renamed in memory — record keys **and every
+  place a component name is a value**: `PrefabPart::overridden`, a
+  variant's overrides — then read as v2. Old files keep loading in every
+  later release; a file newer than the build is refused, as today.
+- **Nothing is rewritten behind the author's back.** Opening a v1 scene in
+  the editor loads it and says once in the Console that the next save
+  writes version 2; it does not mark the scene dirty. `cargo xtask migrate
+  [folder] [--check]` rewrites every scene, prefab and clip under a folder
+  through the engine's own loader and writer, so the output is
+  byte-identical to an editor save; `--check` lists what is out of date and
+  fails, which CI runs over `assets/` and `games/`.
+- **Rust callers** get `#[deprecated]` type aliases (`pub type Transform =
+  Transform2D;`) for 0.5 only, so an out-of-tree game compiles with
+  warnings and is told the new name; the tree itself uses none of them
+  (clippy `-D warnings`).
+- A v1 fixture is kept under `crates/fanalor-scene/tests/fixtures/` so "old
+  files still load" is pinned rather than remembered.
+
+### Where settings live
+
+- **`default.render.ron`** at the asset root, beside `default.input.ron`,
+  `default.layers.ron` and `default.buses.ron`, read by the engine by the
+  same convention and edited as text in Project Settings: `msaa`, the
+  shadow map's `shadow_resolution` (stage 140; cascades and distance are
+  the light's own, `Shadows3D`), image-based-light cube size,
+  `light_units: Simple | Physical`, `physics_interpolation`. Missing means
+  defaults. The options screen exposes the player-facing ones (MSAA,
+  shadow quality), saved through the saves storage as rebound controls
+  are.
+- **`editor.ron`** beside a game's `build.ron`: the editor's project-level
+  defaults — `(version: 1, default_view: D3)`, `D2 | D3`, for a scene with
+  no remembered view and no 3D content (stage 145). Not in `build.ron`,
+  whose `Manifest` is what a *build* is told. The view each scene was last
+  shown in is per-user editor state, not committed:
+  `.fanalor/editor-state.ron` beside `build.ron`, git-ignored.
+
+### Crate boundaries
+
+No new crate per dimension where the boundary is not real. The rule stays
+"a crate per responsibility", and "draws 3D" is not a responsibility apart
+from "draws": the 3D pass needs the device, the targets, the render graph,
+the texture pool, bloom and the material compiler the 2D pass already owns,
+and `wgpu` may only be named by `fanalor-render`. Likewise 3D components must
+be in `fanalor-scene` for the reason 2D physics components are: the registry
+that makes a scene file complete lives there.
+
+| Crate | Gains in 0.5 | Stages |
+| --- | --- | --- |
+| `fanalor-scene` | `Transform3D`, `WorldTransforms3D`, `Placement`, `Camera3D`, `MeshInstance3D`, `Sprite3D`, `DirectionalLight3D`, `PointLight3D`, `SpotLight3D`, `Environment3D`, `RigidBody3D`, `Collider3D`, `CharacterBody3D`, `Joint3D`, `CameraFollow3D`, `Skin3D`, `UiFollow`; the draw list a 3D view turns the world into (`draw3d/`, the twin of `batch/`); model instancing (`model/`) | 133–157 |
+| `fanalor-render` | `render3d/`: `View3D`, `Vertex3D`, `Mesh3D` (GPU buffers), the depth pass, the PBR shader and its composer, lights, shadow maps, environment and image-based light, exposure, the ID pass for picking, 3D skinning. No 2D file moves | 135–155 |
+| `fanalor-assets` | `Meshes` (built-in primitives and glTF meshes under handles), `Models` (resolving a glTF's buffers and images through the asset funnel), surface materials in the existing `Materials`, environment maps | 135–144 |
+| **`fanalor-gltf`** (new) | Parses `.gltf`/`.glb` bytes it is handed into engine-neutral data — meshes as arrays, materials as numbers and image references, the node tree, skins, animation channels. No file system, no GPU, no ECS. **Only crate that names `gltf` and `bevy_mikktspace`** | 143 |
+| **`fanalor-physics3d`** (new) | Bodies, colliders, the solver, sleeping, events, queries, CCD, characters, joints, rewind — over `parry3d` geometry. **Only crate that names `parry3d`** | 148–156 |
+| `fanalor-physics` → **`fanalor-physics2d`** | Renamed when its twin is created; its code does not change | 148 |
+| `fanalor-audio` | `spatial3d.rs`: the pan around a listener's head, the same attenuation curve | 158 |
+| `fanalor-replication` | Interest over either dimension and `InterestPoint` (134); the `Transform3D` wire form (156); prediction over either transform (134) | 134, 156 |
+| `fanalor-editor` | The 3D view (`view3d/`), its camera, ID-pass picking, 3D gizmos | 145–147 |
+| `fanalor-core` | Both physics worlds in the fixed tick; fixed-step pose interpolation; raw mouse motion, cursor grab and pointer lock; 3D shots in the frame; audio and replication wiring | 136, 148–151, 156, 158 |
+| `xtask` | `migrate`, `new-game --3d` | 132, 159 |
+
+Rejected: **`fanalor-render3d` / `fanalor-scene3d` crates**. The first would
+have to name `wgpu` (breaking the one-crate rule) or reach every 2D-pass
+resource through a public API built for one caller; the second would split
+the registry and reintroduce the "a caller forgets a `register` and a save
+silently drops data" failure the physics decision already refused.
+
+```
+  fanalor-editor   fanalor-player   fanalor-server   games/*
+         └──────────────┬───────────────┘
+                 fanalor-core (winit)
+        ┌──────────────┼────────────────────┐
+fanalor-physics2d  fanalor-physics3d (parry3d)  fanalor-replication
+        └──────────────┼────────────────────┘
+                 fanalor-scene ── components of both dimensions, draw lists
+           ┌───────────┴───────────┐
+       fanalor-ecs            fanalor-assets ── fanalor-gltf (gltf, bevy_mikktspace)
+                         ┌──────────┴──────────┐
+                  fanalor-render (wgpu)   fanalor-audio (cpal, symphonia)
+```
+
+### One frame, both worlds
+
+**Built (stage 136)**, as below, with three differences recorded in *2D
+and 3D cameras draw one frame by priority*: a `Camera2D` has no `clear`
+yet, so a 2D camera over a 3D one is always an overlay; a glow over an
+overlay's transparent pixels is left out; and two cameras of different
+dimensions into one render texture replace rather than overlay each
+other. Exposure is `Camera3D::exposure` since stage 142, `post.exposure` a
+multiplier on top.
+
+```
+texture shots (CameraTarget), a producer before every shot that samples it
+screen shots, by priority; at equal priority 3D before 2D:
+  a 3D shot   depth (Depth32Float), MSAA, HDR Rgba16Float
+              → bloom → exposure → tonemap → grade → picture (sRGB)
+  a 2D shot   painter's order, light map, grade → picture (sRGB)
+  either clears transparent when an earlier shot of the other dimension
+  overlaps its viewport: it is an overlay
+composite: pictures in that order, premultiplied alpha over, into the output
+HUD (UiRect …) once, over everything
+```
+
+- **Priority is the order**, as stage 84 made it; the only new key is a
+  tie-break, 3D before 2D at equal priority. With every camera at the
+  default priority 0, the 3D world is the backdrop and 2D draws over it —
+  and a game that wants a 3D character preview over a 2D menu gives that
+  camera a higher priority. A hard "all 3D first" rule would make that
+  impossible.
+- **Overlay or framing.** A shot whose viewport an earlier shot of the
+  *other* dimension overlaps (in any part) is an overlay — Unity's overlay
+  camera, Godot's canvas over its world — and clears transparent. Stage
+  84's pruning stays **per dimension**: a 2D screen camera wholly under a
+  later full-screen 2D camera is still left out (several framings of one
+  world, the highest wins), and the same holds 3D under 3D. A 3D shot is
+  never pruned by a 2D one or the reverse. `clear: Color` forces a camera
+  opaque.
+- **Texture shots** are ordered producer before consumer: a shot whose
+  world shows a render texture draws after the shot that fills it (2D on
+  a 3D surface, a 3D minimap in a 2D HUD). A cycle draws the consumer with
+  last frame's picture and is warned once.
+- **An overlay is graded straight, not premultiplied.** Sprites blend with
+  `ALPHA_BLENDING`, so a 2D layer drawn into a transparent target comes
+  out premultiplied, and the grade (contrast about mid grey, saturation)
+  on premultiplied colour would halo every soft edge. The overlay path
+  unpremultiplies, grades, and premultiplies again; pinned at an alpha-0.5
+  edge.
+- **HDR is 3D's.** The 3D target is `Rgba16Float`, linear; exposure and
+  the tonemap (AgX by default; `None`/`Reinhard`/`Aces`) run in the 3D
+  shot's post pass, before the existing grade, and write the same sRGB
+  picture a 2D shot writes. After that a 3D picture and a 2D one are the
+  same kind of thing, which is what lets the composite, the editor viewport
+  and render textures stay as they are. A 3D overlay's background is
+  transparent and its alpha passes through the tonemap.
+- **Colour space** follows the rules under "egui for the editor UI": the
+  picture is an sRGB target, blending happens in linear inside it, and
+  egui samples it through the raw view. The tonemap pass is pinned by a
+  headless readback like `headless_post.rs`: one conversion each way.
+- **The editor** draws its scene view in the view's dimension only (the 2D
+  view shows 2D entities, the 3D view 3D ones, Godot's two tabs); the game
+  preview and play mode draw the full composite.
+
+### The 3D pass
+
+**Built (stage 135)**: the depth target, the precision split, instancing
+with the layout pinned, CPU culling and the built-in meshes, drawn unlit
+by a lone 3D camera — see *A 3D camera draws meshes through a reversed-Z
+depth pass*; **stage 136** the HDR target, MSAA and the frame shared with
+2D — see *2D and 3D cameras draw one frame by priority*; **stage 137**
+materials, alpha modes, the draw order and alpha to coverage — see *A mesh
+draws through a standard surface material*. The light list is still the
+plan below.
+
+- **Depth**: `Depth32Float`, **reversed-Z** (`CompareFunction::GreaterEqual`,
+  cleared to 0), an infinite far plane by default (`far: None`), Bevy's
+  choice. wgpu 30's `DepthStencilState` takes `depth_write_enabled:
+  Option<bool>` and `depth_compare: Option<CompareFunction>` (vendored
+  source; see the API notes).
+- **The precision gain is native and WebGPU only.** On the GL backend
+  (WebGL2 included) wgpu-hal always sets naga's `ADJUST_COORDINATE_SPACE`,
+  which writes `gl_Position.z = z * 2 - w` and has no clip control, so the
+  depth is remapped to GL's `[-1, 1]` and reversed-Z's even spread is lost:
+  the error grows as about ULP(1)·d²/near (some 3 mm at 50 m, some 30 cm
+  at 500 m with the 0.1 m near plane). Reversed-Z is still *correct*
+  there — the comparison is unchanged — only less precise. Recorded in the
+  API notes and `docs/WEB.md`; far scenes on WebGL2 raise `near`.
+- **Forward, one pass**: opaque and alpha-mask draws front to back, grouped
+  by pipeline → material → mesh; alpha-blended draws after, back to front
+  by view depth, depth-tested and not written. No depth prepass until a
+  measured scene's overdraw asks for one.
+- **Instanced**: every `MeshInstance3D` sharing a mesh and a material in a
+  run is one draw. Per instance: the model matrix as an affine `3×vec4`,
+  its normal matrix `3×vec4`, a tint `vec4`, and the draw's light list as
+  8 `u8` indices packed in one `Uint32x2`. **The vertex-attribute budget**
+  (WebGL2: 16 attributes, 255-byte stride, 15 inter-stage variables) is
+  `Vertex3D` 4 + instance 8 + skin 2 = **14**, leaving 2. A skinned mesh
+  binds its own joint palette, so skinned meshes do not share an instanced
+  draw.
+- **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
+  off), resolved before the post chain; alpha-mask materials use alpha to
+  coverage when MSAA is on. The 2D pass is unchanged.
+- **Culling** on the CPU: each instance's world bounds against the view
+  frustum, over `fanalor-jobs` when the list is long — the batch's model.
+- **Meshes** are `Mesh3D` GPU buffers under `fanalor-assets` handles:
+  built-in primitives (`builtin:cube`, `sphere`, `plane`, `capsule`,
+  `cylinder`), glTF primitives (`models/crate.glb#Mesh0/Primitive0`). A
+  missing mesh draws a magenta cube and is warned once — the asset rule
+  "a bad name draws magenta".
+
+### Materials
+
+**Built (stage 137)** for the standard block, the format's `domain`, the
+pipeline bank's alpha, sides and winding, and the main pass — see *A mesh
+draws through a standard surface material, lit by one sun and an
+ambient*. **Built (stage 138)** for custom surfaces — the composer, the
+bank's shader revision and vertex layout, the four custom textures, and
+the depth-only cut-out entry the shadow and ID passes will bind — see *A
+surface material may write its own `surface()`, composed around the
+engine's vertex stage and lighting*. The shadow and ID passes themselves
+are 140's and 146's (both built).
+
+**One `.material.ron` format with a `domain`**, as Godot has one shader
+language with `shader_type canvas_item` and `shader_type spatial`. `domain:
+Sprite` is stage 83's material, and the default (every existing file
+loads); `domain: Surface` is a 3D material.
+
+- **Standard** (`standard: (...)`): glTF 2.0's metallic-roughness inputs —
+  base colour and texture, metallic, roughness, their texture (G roughness,
+  B metallic), normal map and scale, occlusion and strength, emissive
+  colour, texture and strength, `alpha: Opaque | Mask(cutoff) | Blend`,
+  `double_sided`, `unlit` (`KHR_materials_unlit`), and `uv_transform`
+  (offset, scale, rotation: `KHR_texture_transform`). Lit by Filament's
+  BRDF. A glTF material maps onto it one to one, so an imported model looks
+  as its author's tool showed it.
+- **Custom** (`shader: "materials/x.wgsl"`): the file defines `fn
+  surface(in: SurfaceInput) -> Surface`, returning the standard's inputs
+  (base colour, metallic, roughness, normal, emissive, occlusion, alpha);
+  the engine composes the vertex stage, the lighting and the uniforms
+  around it, exactly as stage 83 composes a sprite material. It may start
+  from `standard_surface(in)` — the file's `standard` block evaluated — and
+  change what it wants (Bevy's `ExtendedMaterial`, Godot's spatial shader
+  writing `ALBEDO`). `lighting: Unlit` skips the lighting. Uniforms by
+  stage 83's rules, plus up to four named textures. Checked with naga when
+  the material loads; a broken one draws the standard material and shows
+  its error in the inspector.
+- **Every pass runs the material.** `MaterialBank` compiles a pipeline per
+  (revision, alpha mode, double-sided, vertex layout — plain or skinned —,
+  pass — main, shadow, ID —, target format, MSAA). A masked material's
+  shadow and ID variants run `surface()` for its alpha, so a cut-out leaf
+  casts and picks as it is drawn.
+- **Fragment textures** stay inside WebGL2's 16: five standard, four custom,
+  the shadow array, the specular cube and the BRDF table = 12.
+- Rejected: a separate `.material3d.ron` (two asset kinds a user must tell
+  apart in the browser, two loaders), a shader graph (as in stage 83), and
+  materials writing the vertex stage (skinning and instancing are the
+  engine's; it can come later as its own stage).
+
+### Lights, shadows and the environment
+
+**Built (stage 137)**: one `DirectionalLight3D` (`color`, `energy`) a
+view, `Environment3D`'s `ambient`, and `energy` stored as below — see *A
+mesh draws through a standard surface material, lit by one sun and an
+ambient*. **Built (stage 139)**: the three lights with layers, the
+forward per-object list, the background's colour and gradient sky, the
+ambient energy and the fog — see *A view's lights are one array; each
+instance is lit by the eight that matter most to it*. **Built (stage
+140)**: one directional light's shadows, cascaded — see *One sun a view
+casts shadows, through cascades fitted to spheres and snapped to
+texels*. **Built (stage 141)**: the HDR panorama sky and image-based
+light — see *A sky lights by nine harmonics and a cube prefiltered per
+roughness, made when its panorama loads*. **Built (stage 142)**: the
+light units and the exposure, as below — see *Light is authored in simple
+or physical units, and a 3D camera is exposed by EV100, fixed or adapted
+on the GPU*, which also decides a sky's units. The rest is the plan.
+
+- **`DirectionalLight3D`, `PointLight3D`, `SpotLight3D`**: colour,
+  `energy`, range, a spot's inner and outer cone angles, layers.
+- **Light units: one stored value, two authoring views.** A light stores
+  `energy`. The engine's lighting is Filament's photometric model, and
+  `energy` is the light's photometric quantity divided by one constant,
+  **K = 1.2 · 2¹⁵ ≈ 39 322**, the scene-referred value an EV100 15 exposure
+  maps to 1.0: a directional light's illuminance is `energy · K` lux, a
+  point or spot light's intensity `energy · K` candela (lumens `4π` times
+  that for a point, `π` times for a spot, Filament's decoupled spot), a
+  sky's or an emissive surface's luminance `energy · K` nits.
+  - **`light_units: Simple`** (the default, `default.render.ron`): the
+    inspector edits `energy`, Godot's unitless default — 1.0 is a usable
+    light — and exposure is fixed at EV100 15, so there is nothing to tune.
+  - **`light_units: Physical`** (Godot 4's "physical light units"): the
+    inspector shows and accepts lux, lumens or candela, and nits,
+    converting through K, and `Camera3D::exposure` becomes active.
+  - **Switching never rewrites a light or a material.** The file holds the
+    same number either way, and Physical's default exposure is EV100 15,
+    so a scene looks identical the moment it is switched; it changes only
+    when the author changes the exposure. The glTF importer converts
+    `KHR_lights_punctual`'s candela and lux through K.
+- **Exposure** (`Camera3D::exposure`, read in Physical): `Manual { ev100 }`
+  or `Auto { min_ev100, max_ev100, compensation, speed_up, speed_down }` —
+  the scene's log-average luminance, centre-weighted, by a fragment
+  downsample chain to 1×1 (the bloom chain's machinery; WebGL2 has no
+  compute), adapted over time on the GPU in a pair of 1×1 targets, read by
+  the tonemap without a CPU readback. Auto is in because the scenes that
+  need physical units — indoors to daylight — are the ones a fixed exposure
+  cannot serve. A histogram with percentile clipping (Unreal, Bevy) needs
+  compute and is **Not yet**.
+- **Forward with a per-object light list.** The frame's lights go into one
+  uniform array (up to 4 directional and 128 point/spot at ≤ 64 bytes each,
+  with the cascades and the SH ambient inside one 16 KiB block — WebGL2's
+  limit); each instance is given its 8 most important point/spot lights by
+  the CPU, Godot's Mobile/Compatibility model. Chosen because WebGL2 has no
+  storage buffers (`max_storage_buffers_per_shader_stage: 0`), which a
+  clustered light grid needs. Clustered forward is **Not yet**: when a
+  measured scene needs more than 8 lights on one mesh, it is added for
+  WebGPU/native with this as the WebGL2 path; the light array's layout is
+  the one a cluster lookup would index.
+- **Shadows: one directional light, cascaded** (1–4 cascades, default 3,
+  2048² each in a `Depth32Float` array), split by Unity's and Godot's
+  practical blend of logarithmic and uniform, stabilised by fitting each
+  cascade to a bounding sphere and snapping it to texels so it does not
+  shimmer as the camera moves, filtered by a comparison sampler with PCF,
+  biased by slope and normal offset. Casters behind the near plane are
+  clamped in the vertex stage ("pancaking") rather than through
+  `unclipped_depth`, which needs `DEPTH_CLIP_CONTROL`, absent on WebGL2.
+  Spot and point shadows are **Not yet**.
+- **`Environment3D`** (on the camera or one world entity, Godot's
+  `WorldEnvironment`): background (colour, a gradient sky, or an HDR
+  panorama), ambient light (a colour or taken from the sky), distance and
+  height fog. With a panorama it also lights: a diffuse irradiance as nine
+  spherical-harmonic coefficients (CPU, from a downsampled copy) and a
+  prefiltered specular cube with a split-sum BRDF table (GPU, fragment
+  passes from a separate source texture into a separate target cube —
+  WebGL2 has no compute, and GL cannot sample a texture it draws into),
+  made once per load and on hot reload. A panorama larger than the
+  adapter's `max_texture_dimension_2d` (2048 guaranteed on WebGL2) is
+  downsampled first. Without image-based light, metals render black, which
+  is the first thing a user would see on an imported model.
+
+### Models: glTF
+
+**Built (stage 143)** for parsing and assets — the crate, the refusals,
+`Models` and the sub-asset paths, meshes into `Meshes`, materials as
+surface materials, images through `Textures`, hot reload — see *A glTF
+file is parsed from bytes, refused whole or stored as parts under
+sub-asset paths*. **Built (stage 144)** for the scene half — the node
+tree as a prefab, instances following re-imports, import settings, the
+browser's thumbnail and Instantiate — see *A model is a prefab its file
+generates, its records named by node paths*. Skins and animations are
+154–155's.
+
+- **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
+  `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
+  `KHR_materials_unlit`, `KHR_texture_transform`,
+  `KHR_materials_emissive_strength` — its default `import` feature reads
+  the file system, decodes images with its own `image` and base64 0.13, and
+  would bypass the asset root, the web funnel and `Textures`. Documents are
+  read with `Gltf::from_slice`; buffers and images are resolved by
+  `fanalor-assets` through the one asset funnel; `data:` URIs are decoded in
+  house (the workspace `base64`).
+- **A model's meshes become `Mesh3D`s, its materials surface materials,
+  its images textures** (PNG and JPEG — the workspace `image` gains
+  `jpeg`), its node tree entities with `Transform3D` and `MeshInstance3D`,
+  its skins `Skin3D`, its animations clips over those entities. Tangents
+  missing from a file are generated with `bevy_mikktspace` (no runtime
+  dependencies, no `unsafe`; the `mikktspace` crate forces a second, stale
+  maths crate and is c2rust output with `unsafe`).
+- **What it cannot draw it says.** A file whose `extensionsRequired` names
+  an extension we do not read (Draco, meshopt, KTX2/BasisU, WebP) is
+  refused with that name. `COLOR_0`, `TEXCOORD_1` and morph targets have
+  no place in `Vertex3D`; they are warned once and ignored.
+- **A model in a scene is a prefab instance of the file** — Unity's model
+  prefab, Godot's imported scene. Dropping it in makes an instance that
+  follows the file on re-import, keeping what the instance overrides
+  (stage 64's machinery, unchanged). The model's records get ids derived
+  from each **node's path** (names from the root, an index only where
+  siblings share a name), so a re-export that keeps the tree keeps every
+  override; the entities of an instance are `SceneId::derived` from the
+  instance root and the record, which are UUID v7 carrying the root's
+  timestamp, so they sort among their instance as every derived id does.
+- **Import settings beside the file**: `crate.glb.import.ron` (scale,
+  colliders to generate — convex hulls or a static mesh —, material
+  overrides by name), Godot's `.import` files. Missing means defaults.
+  Saving them re-imports the model and re-syncs every instance, as a
+  prefab's save does.
+- **Untrusted input.** A buffer URI may name only a file under the asset
+  root (no `..`, no scheme other than `data:`), counts and indices are
+  checked against their buffers before use, and sizes are capped; a model
+  that fails a check is refused with the reason, never partly spawned.
+
+### Physics: `parry3d` geometry, our dynamics
+
+The decision that most needed weighing. Three options:
+
+1. **In-house, as 2D.** Consistent with "writing those in-house is the
+   point". But in 3D the narrow phase — GJK/EPA, convex–convex manifolds,
+   triangle-mesh contacts with their internal-edge problems, the BVH under
+   them — is most of the work and most of the bugs, and it is the part a
+   game author cannot see past: a crate that falls through a mesh's seam is
+   a broken engine. Godot is the evidence: it wrote its own 3D physics and,
+   in 4.6, made Jolt the default for new projects.
+2. **`rapier3d`.** High quality and current (0.36). But it is a complete
+   engine with its own sets of bodies, colliders, joints and islands —
+   the second world the 2D physics decision refused, which must be
+   synchronised with ours every step. Its knobs would also differ from
+   2D's, so the same scene concept would behave differently by dimension.
+3. **`parry3d` for geometry, the dynamics ours** — Avian's shape. Parry is
+   a library of shapes and questions about them: contact manifolds with
+   feature ids (what warm starting matches on), ray and shape casts, time
+   of impact, a BVH. It has no world and no bodies. `fanalor-physics3d`
+   owns everything that is engine: bodies stored in place in the `World`,
+   integration, the broad phase, the solver (stage 11b's TGS Soft — sub-step,
+   relax, restitution — with the same `SolverParams` names), warm starting,
+   sleeping islands, events through the same channel, sensors, layers,
+   CCD, the character controller, joints, rewind.
+
+**Chosen: 3.** It keeps the part that is the engine's own design in-house
+and adopts the part that is numerical geometry, which is where this repo
+already draws the line: `rustybuzz` shapes text and `fontdue` rasterises
+it, the runs, fallback and layout are ours. The 2D and 3D solvers share a
+design and a vocabulary, so tuning learned in one carries to the other.
+
+**Bodies, children and compounds** — decided here, because glTF models
+(143–144) and the sample's characters, crates and doors depend on it.
+Today `hierarchy::can_parent` refuses a physics entity as a child *and* as
+a parent (`HierarchyError::PhysicsBody`, through `takes_part_in_physics`).
+In 3D that would forbid a character with its model under it, a crate made
+of several nodes, and every import-generated collider. So, for 3D:
+
+- **A `RigidBody3D` (or `CharacterBody3D`) is a root.** It may not be
+  parented; the solver reads and writes its `Transform3D` as world space,
+  as 2D does.
+- **Non-physics children of a body follow it** through the hierarchy: a
+  model, a skeleton, a light, a camera arm.
+- **A `Collider3D` on a body's descendant** (with no other body between)
+  **joins that body's compound shape**, its pose relative to the body
+  composed from the hierarchy at gather — Unity's, Godot's and Avian's
+  rule. Mass and inertia are summed over the compound.
+- **A `Collider3D` with no body above it is static**, its world pose
+  composed from the hierarchy: a level model's generated mesh colliders
+  stay under the level's root. Moving a static collider's ancestor
+  teleports it, as moving a static body does.
+- `takes_part_in_physics` learns the 3D components and `can_parent`
+  enforces these rules per dimension; a file that breaks them is warned
+  about on load and left alone, as today.
+- **2D gains the free half**: a 2D body may have non-physics children too
+  (they follow; the solver does not care). 2D compound colliders are **Not
+  yet** — they touch the 2D solver's gather, which this release does not
+  reopen.
+
+**Versions and the gate.**
+
+- `parry3d` 0.31 depends on `glamx` 0.3, which needs `glam ^0.33.7`. The
+  workspace's `glam = "0.33.3"` is a caret requirement, so the lock simply
+  resolves to the newest 0.33: one `glam`, and parry's `Vector` *is*
+  `Vec3`. The cost: the workspace's glam is now tied to parry's (glam 0.34
+  is out; we move when parry does). parry's `enhanced-determinism` stays
+  off — it turns on glam's `scalar-math` for the whole workspace.
+- **Revisit** if stage 148's benchmark gate fails after tuning (in release,
+  on the CI runner, 60 Hz with default `SolverParams`): a ten-box stack
+  must keep its top box within 1 cm and 1° of where it settled after 10 s,
+  and a 1000-body pile must step in under 4 ms median. Then `rapier3d`
+  becomes the fallback *behind the same components* (`RigidBody3D`,
+  `Collider3D` live in `fanalor-scene` and do not change), the user decides,
+  and this entry records why. **Measured at stage 148: both pass**
+  on the development machine; CI's `physics3d-gate` job times it on the
+  runner, and that number is pending — see *3D bodies step through
+  parry's manifolds and our TGS Soft*.
+- The two physics worlds never interact. Both step in core's fixed tick,
+  2D then 3D, each only when it has bodies.
+
+### Fixed-step pose interpolation, both dimensions
+
+Bodies move in core's fixed tick and are drawn at their last tick's pose,
+so at a display rate that is not a multiple of the tick a followed body
+judders — in 2D today, and worse under a third-person 3D camera.
+`physics_interpolation` (`default.render.ron`, off by default, on in the
+`--3d` template) draws every body, character and `InterpolatedPose`-marked
+entity at its pose blended between the last two ticks by the frame's
+leftover fraction — Godot 4.3's physics interpolation, Unity's
+`Rigidbody.interpolation`. The blend is a draw-time override fed into
+`WorldTransforms2D`/`3D`, never a write to the component, so game code,
+physics and the network read the true pose; children follow because they
+compose from the blended root. `reset_interpolation(entity)` (Godot's
+`reset_physics_interpolation`) makes a teleport not slide. Camera rigs
+read the drawn pose.
+
+### Mouse look
+
+A 3D game needs it and `Input` cannot yet give it: `Input::mouse_delta` is
+made from cursor positions, so it stops at the screen edge, `Binding` has no
+mouse-motion variant, and nothing grabs or hides the cursor. So
+`fanalor-core` gains (stage 151, before characters and camera rigs):
+`DeviceEvent::MouseMotion` deltas as a raw motion; a mouse-axis binding
+(`MouseMotion { axis, scale }`) the action map can bind look actions to,
+beside the right stick; cursor grab (`Locked`, falling back to `Confined`
+where a platform has no lock) and visibility through `fanalor-core`, the
+only crate that names `winit`; web pointer lock, which the browser grants
+only during a user gesture — asked for at the end of a frame that saw one,
+as fullscreen is. The grab is released on focus loss and, in the editor's
+play mode, on Esc, so a playing game can never trap the editor's cursor.
+
+### The editor in 3D
+
+**Built** (stage 145): the switch, navigation, the grid and the preview
+sun and sky — the first three bullets — see *The editor's 3D view is a
+pivot, a turn and a distance, drawn through no entity* under Decisions.
+**Built** (stage 146): picking, the marquee, the drop and the selection
+outline — the "Picking" bullet — see *The 3D view picks through an ID
+pass, read back a frame later, and boxes on the CPU*.
+**Built** (stage 147): the gizmos, the overlays and the camera inset —
+see *The 3D gizmo is the 2D one's screen-space handles, laid out in
+points and dragged in world space*. A surface material's live preview
+is not built.
+
+- **One editor; the scene view switches.** A toolbar toggle chooses 2D or
+  3D; a scene opens in the view it was last shown in, else in 3D when it
+  holds any `Transform3D`, else in `editor.ron`'s `default_view` (Godot
+  switches its main tab by the scene's root the same way).
+- **Navigation**: right mouse held flies (WASD/QE, the wheel changes speed,
+  Shift is faster — Unity and Unreal); middle mouse orbits a pivot,
+  Shift + middle pans, the wheel dollies toward the pivot (Godot; Alt + left
+  orbits as in Unity); `F` frames the selection, as in 2D; numpad 1/3/7 and
+  a clickable axis widget give front/right/top, numpad 5 toggles
+  orthographic (Blender and Godot). A grid on the ground plane fades with
+  distance.
+- **A preview sun and sky** light a scene that has no light or
+  environment of its own, in the editor only and never saved (Godot 4's
+  preview environment), so a model dropped into a new scene is seen lit;
+  a toolbar toggle turns them off.
+- **Gizmos are hit-tested in screen space**, the 2D decision carried over:
+  arrows, plane squares and rings are projected and tested against the
+  pixels they are drawn at, with the same grab margin, at a constant screen
+  size; an axis seen end-on fades and cannot be grabbed (Unity). Local and
+  global space, pivot or centre of the selection, grid and angle snapping
+  through stage 85's `snap.rs`. One `Gizmo` still serves the three tools.
+- **Picking is an ID pass**: the 3D view's draw list drawn once more into
+  an `Rgba32Uint` target holding the id and the depth's bits (stage 146:
+  WebGL2 copies no depth texture and reads integers back only as four
+  channels), and the pixels under the cursor read
+  back — the entity, and with the depth the world point under it (a drop
+  lands on the surface). Unity picks the same way. The 2D decision's
+  principle — *one definition used twice*, so a click selects what is
+  visible — now means the draw list and not a CPU copy of it: skinned
+  meshes, alpha-masked leaves and billboards pick by what they show.
+  Marquee selection tests world bounds against the marquee's sub-frustum
+  on the CPU. Icons (lights, cameras, sound sources) are screen-space
+  handles tested before the ID pass, like gizmo handles.
+- **A selected `Camera3D` shows its picture** in an inset of the view
+  (Unity's camera preview); a surface material's inspector shows a live
+  lit preview of it.
+
+### Animation, prefabs and replication over both transforms
+
+Generic from the stages `Transform3D` appears in (133–134), not
+retrofitted:
+
+- **Prefabs** (**built, stage 133**): an instance's placement is its root's transform, whichever
+  it is: `Placement`, `From` both transforms. Every place that today names
+  the root `Transform` takes it — `prefab::spawn`, `sync`, `compare`
+  (a root's transform is never an override), `apply` (the file's own root
+  transform is kept), `fragment` (a prefab made from a selection is zeroed
+  at its root), `variant`, and the replication client's prefab spawn.
+  Missing one would let a moved 3D instance root record an override, and
+  Apply write a world placement into the prefab.
+- **Keyframes** (**built, stage 134**): `Value` gains `Vec3` and `Quat`;
+  `Property` gains `Translation3D`, `Rotation3D`, `Scale3D`. A rotation
+  mixes the short way
+  (`slerp`, the 2D angle rule in its 3D form) in crossfades, blend trees
+  and layers; additive layers compose rotations by multiplication.
+- **Interpolation** (**built, stage 134**): `Interpolate for Transform3D`
+  (lerp, slerp, lerp) — the trait stage 115 made for exactly this.
+  Prediction's error metric is `Placement::distance`, over either
+  transform.
+- **Interest** (**built, stage 134**): the server's `Place` takes either
+  transform. A 2D entity is placed at its (x, y); a 3D entity in the same
+  grid at its
+  **(x, z)** — the ground plane, Unreal's 2D spatialisation for 3D worlds —
+  with the final relevance test a 3D distance, so a tall level costs
+  nothing extra and a flying entity is still out of range. A game's
+  interest points are `InterestPoint::{D2(Vec2), D3(Vec3)}`; a point sees
+  only entities of its own dimension. Until 134 a 3D entity would have no
+  place and be relevant to everyone, so this lands with the transform, not
+  with the wire form.
+- **Wire form (156)**: `Transform3D`'s is its translation as three `f32`s,
+  its rotation as the **smallest three** (Gaffer on Games' snapshot
+  compression: drop the largest component, send its index in 2 bits and
+  the others in 15 bits each — 6 bytes, **at most 1.5 × 10⁻⁴ rad**
+  (0.0085°) of error, measured worst case 1.48 × 10⁻⁴ over 2.5 M
+  quaternions), canonicalised so one rotation is one byte string and an
+  unchanged entity is unchanged in the delta, and its scale as one `f32`
+  when uniform. 16 bits a component (7 bytes, under 10⁻⁴) was not worth a
+  byte for a drawn pose. Bounded, bit-packed positions are **Not yet**.
+- **Lag compensation (156)** for 3D is `fanalor-physics3d`'s pose ring over
+  `Collider3D` shapes, queried by ray or shape at the client's view time,
+  with stage 128's `max_rewind` bound unchanged.
+
+### 2.5D bridges
+
+- **`Sprite3D`**: a texture or an atlas frame as a quad in the 3D pass,
+  `pixel_size` world units per texel (Godot's default 0.01), `billboard:
+  None | Full | YAxis`, alpha mask or blend, shaded or unlit, casting
+  shadows when masked. `SpriteAnimation` drives its frame as it drives a
+  `Sprite2D`'s. Sorted by depth with the other transparent draws; it has no
+  `sort_order`.
+- **A 2D scene on a 3D surface** is stage 84's render texture: a
+  `Camera2D` with a `CameraTarget` draws into `x.rendertexture.ron`, and a
+  surface material names that file as a texture. A 3D camera can draw into
+  one too (a security monitor, a minimap shown by the HUD). A camera never
+  draws a surface showing its own texture (stage 84's rule, applied to
+  materials). Pointer input on a 3D surface's UI is **Not yet**.
+- **The HUD over a 3D entity**: `Camera3D::world_to_viewport` and a
+  `UiFollow` component that places a `UiRect` over an entity's projected
+  position — a name tag, a health bar — working for either dimension.
+
+### 3D audio
+
+`AudioSource` and `AudioListener` stay one component each. A source is
+spatialised against the listener of its own dimension: a 2D source by
+today's pan in the plane, a 3D source by `fanalor_audio::spatial3d` —
+distance attenuation by the same curve, an equal-power pan from the source's
+direction in the listener's frame (its world `Transform3D`: right is +X,
+forward −Z). With no listener of its dimension a source plays unpositioned,
+as today with none at all. Head-related filtering and Doppler are **Not
+yet** (Godot and Unity both ship plain panning as the default).
+
+### WebGL2 is the floor
+
+Every 3D stage runs on WebGPU and on WebGL2 in the web test harness, so the
+design keeps to `downlevel_webgl2_defaults`: no storage buffers, no
+compute, 16 KiB uniform blocks, 16 vertex attributes, a 255-byte vertex
+stride, 15 inter-stage variables, no `DEPTH_CLIP_CONTROL`, 2048² textures
+guaranteed, and no reversed-Z precision gain. Where WebGPU or native could
+do better (clustered lights, compute prefiltering, histogram exposure), the
+WebGL2-capable path is built first and the better one is a Not-yet.
+`docs/WEB.md` lists what differs. The wasm build's size is measured when
+`gltf` and `parry3d` arrive and recorded there.
+
+### Not in 0.5
+
+Global illumination (baked or real-time), lightmaps, reflection probes;
+SSAO, SSR, TAA, depth of field, motion blur; spot and point shadows;
+clustered lighting; histogram auto-exposure; terrain rendering and editing;
+LOD and occlusion culling; decals; 3D particles; morph targets; 3D inverse
+kinematics and ragdoll tooling; 3D navigation meshes (`fanalor-nav` stays a
+2D grid); vehicles; a 3D text label; order-independent transparency;
+pointer input into a UI shown on a 3D surface; HRTF and Doppler; 2D
+compound colliders; a shader graph. Each is a later stage with its own
+spec, not scaffolding in this one.
+
+### Rejected
+
+- **3D as a parameter of 2D** (a `z` on `Transform`, a depth buffer on the
+  sprite pass, `Vec3` vertices): every 2D entity would pay for a dimension
+  it does not use, and painter's order and depth testing are different
+  mechanisms, not settings of one.
+- **One 3D `Transform` for both**, Unity's and Bevy's: decided against in
+  "When 3D arrives", for the per-entity cost our storage avoids. The price
+  is that a shared system is generic over two types; 133–134 pay it once.
+- **A project mode** (a 2D project, a 3D project): a 3D game with a 2D HUD
+  and a 2D game with a 3D background are both normal.
+- **Two `World`s**, Godot's two trees: we have an ECS, which already
+  separates by component.
+- **"All 3D shots before all 2D shots"** as a hard order: it forbids a 3D
+  picture over a 2D one. A tie-break at equal priority gives the same
+  default and keeps that possible.
+- **Physical light units as a different stored value** (Godot's
+  `light_intensity_lumens` beside `light_energy`): switching would change
+  every scene's look or need a rewrite. One stored value, two views.
 
 ## Decisions
 
@@ -221,26 +1051,26 @@ Checked against the engines that have already answered this:
 - Bevy ships no controller in `bevy_render`.
 
 Unanimous: **the render layer exposes a camera, the tool decides how it moves.**
-Navigation therefore lives in `fanalor-editor::camera::ViewportCamera`, and
+Navigation therefore lives in `fanalor-editor::camera2d::ViewportCamera2D`, and
 `App::update` touches no camera at all.
 
 Two consequences worth stating:
 
 - **Scroll and keyboard scoping to the viewport are both ours, not egui's.**
-  `ViewportCamera` reads `InputState::smooth_scroll_delta` only when
+  `ViewportCamera2D` reads `InputState::smooth_scroll_delta` only when
   `response.hover_pos()` is `Some`, so a scroll over the hierarchy never
   reaches it regardless of what egui does with the delta elsewhere. A
   `ScrollArea` does additionally zero `smooth_scroll_delta` once it has
   actually scrolled — gated on `scrolling_up || scrolling_down`, so a list
   that fits entirely, or one already at its end, leaves the delta untouched —
   but that is a courtesy to *other* consumers of the delta, not the reason
-  `ViewportCamera` gets this right; using the raw delta instead of the
+  `ViewportCamera2D` gets this right; using the raw delta instead of the
   smoothed one is what let the old code get it wrong, by zooming the scene
   on a scroll over the hierarchy. Keys get no such courtesy at all: `keys_down`
   is populated from the raw `Event::Key` regardless of focus, and
   `count_and_consume_key` only strips matched events out of `self.events`,
   never out of `keys_down`, so `i.key_down(Key::W)` reads true with a text
-  field focused. `ViewportCamera::navigate` therefore gates keys on two
+  field focused. `ViewportCamera2D::navigate` therefore gates keys on two
   things of its own: `response.hovered()` scopes them to the viewport, and
   `Context::egui_wants_keyboard_input` backs off again while a widget holds
   focus.
@@ -310,6 +1140,11 @@ quad test against every sprite's local space, textured or not, until
 pixel-perfect hit-testing is built on top of that per-sprite alpha.
 
 ### When 3D arrives: one world, two render paths
+
+**Made concrete by "3D: a parallel subsystem (stage 132+)"** and the entry
+after this one. Everything below still holds, with one change: today's
+`Transform` is renamed `Transform2D` (stage 132) so the pair is symmetric.
+The text is kept as the record of why.
 
 **Nothing in this entry is built.** The engine is 2D today and CLAUDE.md forbids
 building 3D scaffolding early. This records the *shape* 3D will take, so that
@@ -385,6 +1220,43 @@ separate components, which is the ECS-native form of the same idea.
 - **3D only, Unreal-style, with 2D as quads in a 3D world.** Coherent, and it is
   why Unreal has no 2D/3D split to maintain. Rejected because 2D is what this
   engine is for right now, and paying 3D's costs to get it would be backwards.
+
+### 3D is a parallel subsystem in the one world; names come in pairs
+
+Stage 132+, decided with the user before 0.5 began; the design is the
+top-level section "3D: a parallel subsystem (stage 132+)".
+
+- **Shape**: Godot's — separate transforms, cameras, physics engines and
+  render passes per dimension; one ECS, asset system, scene and prefab
+  format, editor, audio, input, networking, hot reload and UI. Unity's
+  templates-as-defaults and paired component names; Bevy's per-camera
+  pipeline choice and reversed-Z; Avian's parry-plus-own-solver physics;
+  Unreal's ground-plane interest grid.
+- **Priorities**, in the user's order: comfort for the game developer,
+  then code that is easy to keep developing. Breaking changes that buy
+  either are accepted: `Transform` → `Transform2D` (and its siblings) with
+  a format version bump, a loader migration and `cargo xtask migrate`.
+- **Frame**: shots by priority, 3D before 2D at equal priority; a shot
+  over one of the other dimension is a transparent overlay, graded
+  unpremultiplied; then the HUD once.
+- **Generic from the start**: prefabs (every root-transform user),
+  keyframes, interpolation, prediction and interest take either transform
+  in the stages `Transform3D` lands in (133–134).
+- **Physics 3D**: `parry3d` for collision geometry, the dynamics written
+  here on the 2D solver's design; a body is a root whose non-physics
+  children follow and whose descendant colliders form its compound;
+  `rapier3d` is the recorded fallback behind the same components if the
+  stage-148 benchmark gate fails. Fixed-step pose interpolation, opt-in,
+  for both dimensions.
+- **Lighting**: forward with a per-object list of 8 lights (WebGL2 has no
+  storage buffers for clusters); one cascaded directional shadow;
+  standard metallic-roughness materials, unlit, and custom WGSL surface
+  functions in the same `.material.ron` format as sprite materials.
+  Light units: one stored `energy`, shown as unitless (default) or as
+  lux/lumens/candela with a camera exposure, manual or automatic.
+- **Input**: raw mouse motion, a mouse-axis binding, cursor grab and web
+  pointer lock, for mouse look.
+- **Not yet**: the "Not in 0.5" list in that section.
 
 ### Scenes are RON, and unknown components survive
 
@@ -937,14 +1809,14 @@ problem `avian` was written to remove. A body is a `RigidBody` component in the
 one `World`, integration reads and writes it in place, and there is no second
 world to synchronise.
 
-**`RigidBody` and `Collider` are `fanalor-scene` components; `fanalor-physics`
+**`RigidBody` and `Collider` are `fanalor-scene` components; `fanalor-physics2d`
 owns no component at all.** This is forced rather than preferred.
 `ComponentRegistry::with_defaults` lives in `fanalor-scene`, and it is what makes
-a scene file round-trip. Putting the components in `fanalor-physics` gives two
+a scene file round-trip. Putting the components in `fanalor-physics2d` gives two
 options and both are worse:
 
-- `fanalor-scene` registers them, so `fanalor-scene → fanalor-physics`. Integration
-  needs `Transform`, so `fanalor-physics → fanalor-scene`. A cycle.
+- `fanalor-scene` registers them, so `fanalor-scene → fanalor-physics2d`. Integration
+  needs `Transform`, so `fanalor-physics2d → fanalor-scene`. A cycle.
 - Or the registry stops being complete on its own and every caller has to
   remember a second `register` call. Forgetting one does not fail — it silently
   drops the component from that save, and a format that loses data when a caller
@@ -952,7 +1824,7 @@ options and both are worse:
 
 So the split is the one the repo already has: `fanalor-scene` is components and
 the geometry they turn into, and the crate that *acts* on them is separate.
-`fanalor-physics` owns `PhysicsWorld`, `PhysicsClock`, `Contact`, the solver and
+`fanalor-physics2d` owns `PhysicsWorld`, `PhysicsClock`, `Contact`, the solver and
 its tuning, and nothing a scene file contains. Nothing depends on it but
 `fanalor-core` and `fanalor-editor`, so the cycle cannot reappear.
 
@@ -965,7 +1837,7 @@ overlay. A `Contacts` resource would be the same data behind a concept
 
 - **Rapier2D or `avian`.** Above. `avian` additionally is `bevy_ecs`, which is
   the crate this project exists to not depend on.
-- **Components in `fanalor-physics`.** The cycle, or a registry that silently
+- **Components in `fanalor-physics2d`.** The cycle, or a registry that silently
   loses data.
 - **A `Contacts` resource.** No reader; `fanalor-ecs` has no resource concept and
   inventing one for a single unbuilt caller is the shortcut the hard rules
@@ -1034,7 +1906,7 @@ impulse the solver applies. The same bound is what stops a body pairing with
 itself.
 
 **Stage 11b-1 detected contacts without resolving them, deliberately.**
-Detection is *visible*: `fanalor-physics`'s debug draw puts collider outlines and
+Detection is *visible*: `fanalor-physics2d`'s debug draw puts collider outlines and
 contact normals through stage 11a's line pipeline, so a wrong normal is a line
 pointing the wrong way rather than a number nobody reads. The solver was then
 built against contacts someone had already looked at — it is the next section,
@@ -1627,7 +2499,7 @@ therefore carries a second, non-sRGB view exactly as `RenderTarget` does, and
 
 ### A game camera is a component, and the viewport picks which camera it shows
 
-The editor camera is not a scene camera. `ViewportCamera` moves the renderer's
+The editor camera is not a scene camera. `ViewportCamera2D` moves the renderer's
 `Camera2D` and belongs to the tool ("The editor owns the editor camera" above);
 what a *shipped game* sees has to be authored, saved with the scene and present
 in a build with no editor in it. Every engine draws this line in the same place:
@@ -1807,7 +2679,7 @@ two places to forget the hook.
 `PhysicsWorld::owed_steps` exists because of the interleaving: `advance` runs
 the whole loop internally, and a caller that must do something *between* steps
 cannot use it. Splitting the count out keeps `step_once` the one place in
-`fanalor-physics` where a step happens, and stops `fanalor-core` from owning a
+`fanalor-physics2d` where a step happens, and stops `fanalor-core` from owning a
 second clock to work the count out for itself.
 
 **`with_physics` became `with_simulation`.** The switch was never only about
@@ -2557,7 +3429,7 @@ Stage 27b. `gilrs` 0.11 in `fanalor-core` only, in one file
 ### The broad phase is sweep-and-prune, and settled islands sleep
 
 Stage 28, measured before and after with `cargo run --release -p
-fanalor-physics --example stress` (10 simulated seconds, this machine):
+fanalor-physics2d --example stress` (10 simulated seconds, this machine):
 
 | Scene | Before (O(n²)) | Sweep-and-prune | + sleeping |
 | --- | --- | --- | --- |
@@ -6598,7 +7470,11 @@ second sprite pass.
   material. Uniform types are `f32`, `vec2` and `vec4`, laid out by
   WGSL's uniform rules in name order, at most 256 bytes.
 - **Checked before compiled**: the composed source is parsed and
-  validated with `wgpu::naga` when the material loads, because `wgpu`
+  validated with `wgpu::naga` when the material loads (since stage 138's
+  review, also written as WebGL2's GLSL ES 300, and an `override`
+  refused; and its pipeline drawn with only once the GPU, in an error
+  scope, has taken it — see *A surface material may write its own
+  `surface()`*), because `wgpu`
   reports a broken shader to an error scope, asynchronously, not to its
   caller. A material that will not read or validate is still a handle,
   its error logged once and shown in the inspector; its sprites draw
@@ -7575,7 +8451,7 @@ Pinned by `tile_data.rs` (a mirrored slope, a turned half tile, values
 read as RON literals), `colliders_tests.rs` (a slope a polygon beside the
 merged full run, empty nothing; a shape change rebuilds; values by cell),
 `query.rs`, the platformer's `ladder.rs`, and
-`fanalor-physics/tests/tile_slopes.rs`: a `CharacterBody2D` walked up a
+`fanalor-physics2d/tests/tile_slopes.rs`: a `CharacterBody2D` walked up a
 gentle slope of two tiles onto a platform, and up the same slope mirrored.
 
 ### A prefab is edited on its own while the scene waits; search is Unity's `t:`
@@ -8463,8 +9339,9 @@ replication message.
   so a game's interest applies to a dedicated or listen server it
   starts).
 
-Pinned by `fanalor-core/tests/interest.rs`: entering at the radius and
-leaving past it under 20 % loss, back again where the server has it, and
+Pinned by `fanalor-core/tests/interest/` (split by concern in stage 134):
+entering at the radius and leaving past it under 20 % loss, back again
+where the server has it, and
 let go of once despawned while away; what a late joiner swept let go
 of at a scene change; a child the server moved off its culled parent
 left in the world; the edge held for four seconds with
@@ -8497,7 +9374,7 @@ shot and tests each shot there.
   in a file; the inspector's checkbox under *Replicated*, shown on any
   replicated entity or one already marked). Each server tick, after the
   fixed step, the loop records every marked entity's `Collider` and
-  `Transform` (`PoseHistory::record`, `fanalor-physics/src/rewind.rs`) as
+  `Transform` (`PoseHistory::record`, `fanalor-physics2d/src/rewind.rs`) as
   that tick — the tick the snapshot carries, so the history and what the
   client draws are the same values. The *shape* is recorded with the pose
   (a `Collider` is `Copy`; a crouch that swaps the box is tested at the box
@@ -8551,7 +9428,7 @@ shot and tests each shot there.
   Pinned: with `max_rewind` 50 ms, shots are tested three ticks back at
   most and the laggy shooter misses; a forged client claiming the full
   cap on a quick link is held under ten ticks.
-- **The query** (`fanalor-physics/src/rewind/rewound.rs`): `Rewound` — the
+- **The query** (`fanalor-physics2d/src/rewind/rewound.rs`): `Rewound` — the
   same `ray`, `cast`, `point` and `overlap_aabb` as `query`, reading a
   table of past poses in place of the world's. Each marked collider is put
   between the two recorded ticks around the moment with the `Interpolate`
@@ -8936,6 +9813,3214 @@ to meet in throwaway probes — kept as tests where they found something.
   shake in the editor's three-client network play was read, not run — a
   shake is per camera entity and view-only, each client's world its own.
 
+### 2D types are named for their dimension, and scene files are version 2 (stage 132)
+
+The first 0.5 stage: no 3D yet, only the names that leave room for it and
+the format change that carries existing files across. The shape is the
+"Naming" and "The migration" parts of "3D: a parallel subsystem"; this is
+what was built and where it differs.
+
+- **One spelling per registered name.** Every component type the engine
+  registers has `pub const NAME` (the sample games' and the `new-game`
+  template's do too), and the registry, the prefab compare/apply/fragment/
+  adopt code, `format/texture_paths.rs`, the inspector, the MCP server and
+  the replication client's stash name components through it.
+  `tests/registered_names.rs` scans every crate's and game's `src/`,
+  `examples/`, `benches/` and the template (test modules aside) for a
+  registered name quoted — or quoted inside a string, `\"Sprite2D\"` —
+  outside its const, a game's own `NAME`s held to that game's code; the few
+  that are not the component — a new text's content, the editor's default
+  entity names, the lobby's "Name" field — are listed in the test with why.
+  The migration table (`RENAMES`, and only it) is the one other place,
+  on purpose: it is history.
+- **The renames** (ARCHITECTURE "Naming", the table): `Transform2D`,
+  `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D`, `WorldTransforms2D`,
+  `world_matrix_2d`/`world_transform_2d`/`set_world_transform_2d`/
+  `parent_matrix_2d`; in `fanalor-render` `View2D`, `Vertex2D`, `Mesh2D`;
+  clip properties `Translation2D`/`Rotation2D`/`Scale2D` and
+  `PointLight2DColor`/`Intensity`/`Radius` with `#[serde(alias)]` for the
+  old names. Done by a token-aware rename (code, backticked doc mentions
+  and doc links; never strings, never another enum's variant —
+  `CasterShape::Sprite`, `SceneDraw::Mesh` and egui's `Mesh`/`Vertex` keep
+  theirs), in commits of their own. The 0.4 names are `#[deprecated]`
+  aliases for 0.5 only — types in `fanalor_scene::renamed`, re-exported at
+  the crate root, the hierarchy functions as thin wrappers — and
+  `fanalor_render::{Vertex, Mesh}`, each also on the module path 0.4 code
+  wrote (`fanalor_scene::transform::Transform`, `sprite::Sprite`,
+  `camera::Camera`, `body::RigidBody`, `collider::Collider`,
+  `hierarchy::WorldTransforms`, `hierarchy::world_transform::*`,
+  `fanalor_render::mesh::{Mesh, Vertex}`; pinned by `tests/renamed.rs`), all
+  noting their removal in 0.6; `Camera2D` in `fanalor-render` has none.
+  Enum variants named after a component (`CasterShape::Sprite`) and the
+  editor's default entity names ("Sprite", "Camera") are not component
+  names and did not change.
+- **`format/migrate.rs`**: `VERSION = 2`, `OLDEST = 1`, and `RENAMES:
+  &[(u32, &[(&str, &str)])]`, one row per version. `upgrade` renames each
+  record's keys and each `PrefabPart::overridden` — the one place a
+  component name is a value; a variant's overrides are parts too, and a
+  clip's track `target` is an entity path, not a component — then bumps
+  the version, step by step. A version outside `OLDEST..=VERSION` is
+  `UnsupportedVersion` (0 included: no release wrote it). An old file
+  holding a key or an override that equals a step's *target* — no engine
+  component of that version had the name, so it is a game's own that took
+  it first — is refused, naming the entity and saying to rename the
+  component, rather than read as the engine's or one of two dropped. A
+  part whose overrides name nothing renamed keeps its text.
+- **A name registered twice is refused.** `ComponentRegistry::register`
+  keeps the first type under a name; a second is not registered, is
+  logged as an error naming both Rust types, and is listed by
+  `ComponentRegistry::refused` (the call still returns a builder, writing
+  into a discarded entry, so a game's chain of `with_template()` compiles
+  either way). Before, both were kept and every lookup found the first.
+- **Replication wire version 4.** `Control::Schema` sends registered
+  names; with `Transform` now `Transform2D` a 0.4 peer would connect and
+  match none of a 0.5 server's transforms, so the version is bumped and the
+  handshake refuses it (`REPLICATION_WIRE_VERSION`'s doc: a change of
+  registered names is a wire change).
+  `format::parse` (read + upgrade) is the only way the tree turns text into
+  a `SceneFile`: `load`, the prefab store, `StagedScene::read`, the MCP
+  server's `scene_read` and asset check, and the editor's clipboard (a
+  copy from an older editor); `from_scene_file`, `Prefab::new` and
+  `StagedScene::new` upgrade whatever they are handed, so a `SceneFile`
+  built in memory at version 1 works too.
+- **The editor** opens through `load_versioned` and, for a version 1 file,
+  logs once to the Console (Info) that its next save writes version 2; the
+  document is not marked dirty.
+- **`cargo xtask migrate [FOLDER]... [--check]`** (`crates/xtask/src/migrate.rs`):
+  with no folder, the asset root of every `build.ron`/`*.build.ron` at the
+  root and each game's. A file is a scene or prefab when its name is a
+  scene's (`watch::is_scene`) and it has `version` and `entities` (so a
+  theme or a material is skipped, and a broken scene is an error); a clip
+  by `.anim.ron`. A scene is loaded into a world and saved
+  (`to_scene_file` → `format::to_text`), a clip read and written with the
+  clip store's `ron_store::to_text` — what an editor save writes. Two
+  differences, both deliberate: the file's leading comment block is kept
+  (the shipped samples explain themselves there, and a rewrite must not
+  delete that), and a component the engine does not register — a game's —
+  is written back as the file had it, since xtask does not link the game.
+  "Out of date" is any difference from that save — an older version, or a
+  version 2 file not in the editor's canonical form (hand-trimmed fields,
+  keys out of order); a rewrite keeps the leading comments and drops any
+  other. Line endings: compared as LF (the writer's), written back in the
+  file's own — a CRLF checkout (Git for Windows' `core.autocrlf`) is not
+  out of date, and a mixed file comes out in the ending most of its lines
+  had; `.gitattributes` keeps `*.ron` and `*.ron.tpl` LF on every
+  checkout. The new-game template's scene is in canonical form, and a game
+  just made passes `--check` (`new_game.rs` tests).
+  `--check` prints each out-of-date file and fails; CI runs it. Ran over
+  `assets/` and `games/` in a commit of its own: every scene, prefab and
+  clip is version 2 / new names, comments kept.
+- **Tests**: `format/migrate/tests.rs` (renames reach registered names, a
+  row per version, unknown components and untouched overrides survive,
+  v0/v3 refused, both names refused); `tests/format_v1.rs` over
+  `tests/fixtures/v1` and its `v2` twin (a scene with every renamed
+  component, instances of a prefab and its variant overriding them, a clip
+  with every old property): each v1 file loads into the world its twin
+  does, saves byte-identical to it, syncs its instances with the old
+  prefabs as with the new, staged-loads, and a v3 copy is refused;
+  `tests/shipped_files.rs`: every shipped scene and prefab is current on
+  disk, every key and override names something registered (the engine or
+  a game's `NAME`), and a load-and-save loses no component; every shipped
+  clip keeps every track and key. xtask's `migrate/tests.rs`: `--check`
+  fails on the v1 fixtures and passes after a migration, whose output is
+  the v2 twins byte for byte. Replication of `Transform2D` round-trips in
+  `fanalor-core/tests/replication.rs` under the new name.
+- **Why Godot's names**: its users can guess ours, and its two-tree split
+  is the shape 0.5 takes; Unity's `Rigidbody`/`Rigidbody2D` leaves the
+  unsuffixed name to 3D, which would have made every 0.4 file's
+  `RigidBody` silently mean a different component. Bevy's one `Transform`
+  is the shape rejected in "When 3D arrives".
+- **The editor's `t:` search** takes a registered name, or — when no
+  component is called exactly that — the name without its `2D`/`3D`
+  suffix: `t:sprite` finds every `Sprite2D` (and, once it exists, every
+  `Sprite3D`), so a habit from 0.4 still works and "every sprite" stays one
+  term; a part of a name (`t:Sprit`) is still no type.
+- **Not yet**: a game's own component renamed has no migration hook (the table is the
+  engine's; a game renaming one edits its files); the bridge and MCP take
+  only the new names in tool arguments (a v1 file is read in new names);
+  `migrate` cannot normalise a game's components without linking the game.
+
+### `Transform3D` and the hierarchy in two dimensions; a prefab's placement is either transform (stage 133)
+
+The first 3D component, and every place the 2D transform was the only one
+named. The shape is "Conventions of the 3D world" and the prefab part of
+"Animation, prefabs and replication over both transforms"; it mirrors the
+2D entries "A transform is local, and the composed one is computed per
+frame", "The hierarchy is a link on the child" and "An instance follows its
+file". This is what was built.
+
+- **`Transform3D { translation: Vec3, rotation: Quat, scale: Vec3 }`**
+  (`fanalor_scene::transform3d`): default identity with scale one;
+  `matrix() -> Affine3A` (scale, rotate, translate, as 2D); `from_matrix`,
+  lossy for shear as 2D's is — the rotation comes back normalised, and a
+  matrix collapsed flat comes back unrotated with its axes' lengths as the
+  scale instead of NaN (glam's `to_scale_rotation_translation` divides by the
+  scale). **Collapsed is relative in 3D** (`Transform3D::is_collapsed`):
+  |det| over the product of the axis lengths below `FLATNESS` (10⁻⁶), or an
+  axis product `f32` cannot hold. An absolute determinant threshold is one on
+  scale³ — a centimetre glTF at 0.01 under a parent at 0.01 would have
+  counted as flat, and `set_world_transform_3d` refused under a parent at
+  10⁻⁴. 2D keeps picking's absolute 10⁻¹² on the area: it bites below 10⁻⁶ a
+  unit per axis, under a pixel at any zoom; `looking_at(target, up)` (forward −Z at the target;
+  left as it is when the target is where it stands, any perpendicular taken
+  as up when `up` is along the view); `forward()`/`right()`/`up()`;
+  `from_euler_degrees`/`euler_degrees`, `(x, y, z)` in Godot's YXZ order
+  (`Ry · Rx · Rz`, glam's intrinsic `EulerRot::YXZ`). **Gimbal lock is
+  handled explicitly**: read from an `f32` quaternion, cos pitch at ±90° is
+  noise of about 10⁻³, so glam's own lock test (`16 · EPSILON` of the type)
+  misses it — in `f64` it never fires and yaw and roll come out of `atan2`
+  of noise (up to 180° wrong composed back); in `f32` it fires at the lock
+  but not just off it (5.6° wrong at a pitch of 89.9999°). `euler_degrees`
+  reads in `f64` with a band of its own, `1 − |sin pitch| < EULER_LOCK`
+  (10⁻⁶, within about 0.08° of ±90°), where the pitch reads ±90°, the roll
+  0 and the turn is folded into the yaw. Measured worst cases, composed
+  back, over yaw and roll in 10° steps: 1.3 × 10⁻⁵° at the lock, 0.085° at
+  the band's edge, under 0.02° outside it — against `f32`'s 5.6° and
+  1.4° at 89.9999° and 89.999°. **Read from a file
+  through a repair** (`transform3d/file.rs`, `#[serde(from)]` a mirror
+  whose fields default): a quaternion outside glam's `is_normalized`
+  tolerance (2 × 10⁻⁴ on the length squared) is normalised, a zero or
+  non-finite one is the identity, a non-finite translation or scale is
+  reset — warned once per run. Within the tolerance the quaternion is kept
+  to the bit, so a file this build wrote reads back exactly. Registered
+  with a template; **not replicated** yet (interpolation and interest are
+  134, the wire form 156).
+- **One composition, two dimensions** (`hierarchy/compose.rs`). A crate-
+  private trait `Local` (`Transform2D` → `Mat3`, `Transform3D` →
+  `Affine3A`: the identity, the local matrix, `from_matrix`, determinant,
+  inverse) and, generic over it, the walk up a chain (`parent_matrix`,
+  `world_matrix`, `set_world`) and the memoised pass (`Composed<M>`, the
+  dense by-index store the 2D pass had, moved here whole). The
+  public names are thin and per dimension: `WorldTransforms2D` (with its
+  parallax displacement) and **`WorldTransforms3D`**; `world_matrix_2d`
+  and **`world_matrix_3d`**, `parent_matrix_3d`, `world_transform_3d`,
+  `set_world_transform_3d`. A chain composes only its own dimension's
+  transforms: an ancestor with none, or with the other one, adds no frame.
+  The 2D pass is the same code it was, monomorphised for `Mat3` (the
+  `batch/sprites/*` suites compose it; not re-measured here). Rejected: a second copy of the
+  pass for 3D (the spec's rule — a system both dimensions use is generic
+  over both), and a `GlobalTransform` component (the 2D decision's reasons
+  stand).
+- **`Parent` stays shared; a chain keeps to one dimension**
+  (`hierarchy/dimension.rs`, Godot's `Node2D`/`Node3D` trees, kept by rule
+  rather than by type). `Dimension::{D2, D3}` is which transform an entity
+  carries. `set_parent` refuses `HierarchyError::MixedDimensions` when the
+  nearest transform at or above the parent and the nearest at or below the
+  child, on every branch, are of different dimensions — an entity with no
+  transform passes the rule through, so a bare group under a 2D root takes
+  2D children and refuses 3D ones. `can_take_transform` answers the same
+  for *adding* a transform, and `HierarchyError::SecondTransform` for one
+  that would be the entity's second: `edit::set_component` (the bridge and
+  the MCP server) and the inspector's "add to the rest" ask it. A file that
+  breaks either rule is **warned about on load and left alone**
+  (`dimension::problems`, from `resolve_parents`, free for a world with no
+  `Transform3D`; each entity named once, a both-transforms entity's children
+  not flagged again; said once per problem per run, keyed by `SceneId`,
+  since `resolve_parents` runs per record of an undo): each dimension composes the entity by its own transform,
+  as if the other's link were not there. Physics parenting is unchanged
+  until stage 148 (`takes_part_in_physics` still names the 2D components).
+- **`Placement`** (`prefab/placement.rs`): `AsAuthored | D2(Transform2D) |
+  D3(Transform3D)`, `From` either transform and a reference to one, so
+  `prefab::spawn(…, &Transform2D::from_translation(at))` and
+  `Tick::spawn`/`App::spawn` read as before and a 3D caller passes a
+  `&Transform3D`. Every place that named the root `Transform2D` names it
+  through `Placement`: `spawn` places a root by its transform of the
+  placement's dimension (a root of the other dimension stays where its
+  file put it, warned unless the placement is the identity; a placement
+  that only moves adds, and one that turns without scaling composes the
+  quaternions, so authored values keep their bits); `sync` and `compare`
+  never track a root's transform of either dimension (`Placement::NAMES`),
+  so a moved 3D root records no override; `apply` keeps the file's root
+  transform per dimension the root carries, the root's own at the origin
+  where the file has none — and **no longer drops the root's record** when
+  neither had a 2D transform (a `continue` in the 0.4 code; a 3D or bare
+  root would have vanished from its file); `fragment` zeroes the root's
+  translation in either dimension; `variant` and the replication client
+  spawn `AsAuthored`, as does `Tick::duplicate`. Unity's prefab root
+  placement and Godot's instanced-scene root, for both dimensions at once.
+  **An instance whose root's dimension differs from its file's root** (an
+  Apply from an instance whose root changed dimension leaves the others so)
+  is not synced at all — its parts taking the file's other-dimension
+  transforms under a root that keeps its own would mix the two — and is
+  named in `SyncReport::other_dimension` and warned about, which the
+  editor's Console shows.
+- **Editor**: the inspector's `Transform3D` section — position and scale
+  as three numbers each (mixed `—` per axis), rotation as Euler degrees
+  through `EulerHints` (`euler_hint.rs`): per entity the last eight (angles,
+  quaternion) pairs, so a typed 180° stays 180° while the rotation is one it
+  made — through undo and redo — and a rotation changed elsewhere (a
+  script) is read from the quaternion. An edit writes the **whole**
+  quaternion across a multi-selection (a touch on `rotation`): field by
+  field it would mix two rotations into neither. The three angles are the
+  shared mixed number on that path: `—` while the rotations differ, and a
+  number typed and left is written to all even when it is the primary's. The other values written
+  per component (a translation or scale axis, a colour channel) are
+  independent, so per component is right for them — Unity's
+  `m_LocalEulerAnglesHint`, in the editor and not the file. The hierarchy's
+  **Create ▸ 3D ▸ Empty** makes a named `Transform3D` at the origin, one
+  undo entry. No 3D view yet: the 2D view draws and picks 2D entities only,
+  and the toolbar says how many 3D ones the scene holds that it does not
+  show.
+- **Tests**: `transform3d/tests.rs` (order, axes, YXZ against composed
+  quaternions, matrix round trip to 10⁻⁵, collapsed and sheared matrices,
+  `looking_at` incl. straight down, a value written and read back byte for
+  byte); `transform3d/file.rs` (unit kept to the bit, 0.7s normalised to
+  10⁻⁶, zero/NaN/∞ repaired, defaults); `world_transform_3d.rs` (a chain
+  rotates the offset then translates: (10, 5, −1) to 10⁻⁵, a group passes
+  through, world round trip through a turned parent to 10⁻⁴, a collapsed
+  parent refused); `world_transforms_3d.rs` (the pass equals the walk to
+  10⁻⁶ over a six-deep turned chain and a fork, a cycle terminates, a 2D
+  ancestor adds no frame); `dimension/tests.rs` (mixed links refused both
+  ways and through a group, a mixed file and a both-transforms entity
+  found and kept, second transforms refused); `prefab/tests/three_d.rs`
+  (a 3D placement places the root and turns it, a 2D placement leaves a
+  3D root, a moved 3D root records no override and a sync leaves it, Apply
+  keeps the file's root transform and writes the child's edit, a fragment
+  zeroed at its root, a variant spawning as its base and following its
+  edits); `tests/transform3d_scene.rs` (a 3D scene saves to its fixture
+  and reads back byte for byte); `edit` refusing a second transform and
+  2D under 3D; `euler_hint.rs` (180° round trip, a stale hint re-read, 450°
+  kept); the replication client's 3D prefab spawned as authored; a tick
+  spawning a 3D prefab where it is told.
+- **Not yet**: a 3D view, its camera, picking and gizmos (145–147, built); the
+  bridge's `drag` command is 2D only (it refuses an entity with no
+  `Transform2D`) — 3D since 147; `Transform3D` is not replicated, interpolated, animated
+  or interest-managed (134, 156) — all but the wire form are built in 134;
+  physics parenting for 3D (148); dropping a
+  3D prefab on the 2D view spawns it as authored, warned, rather than at
+  the cursor; the Euler hint is per editor session, not saved; Apply does
+  not offer to bring other instances across when a root changes dimension
+  (they are reported, not converted).
+
+### A 3D transform is keyed, drawn between snapshots and placed for interest (stage 134)
+
+The systems both dimensions use, made to carry `Transform3D` — the rest of
+"Animation, prefabs and replication over both transforms" but its wire
+form (156). It mirrors the 2D entries "Property animation is clips of eased
+keys", "A remote entity is drawn a measured staleness behind", "The owned
+entity is predicted…" and "Each client is sent what is near what it
+watches". This is what was built.
+
+- **Keyframes.** `Value::{Vec3, Quat}` and `ValueKind::{Vec3, Quat}`;
+  `Property::{Translation3D, Rotation3D, Scale3D}` after the 2D three (in
+  `ALL`, so the Timeline's "add track" and record mode see them). A key's
+  rotation is the quaternion a `Transform3D` stores, `Quat((x, y, z, w))`;
+  a clip's load runs every key through `Value::usable` — a quaternion off
+  unit length beyond glam's `is_normalized` tolerance is normalised (a
+  hand-typed `(0, 0.7, 0, 0.7)`), one whose squared length is not a
+  normal `f32` (zero, or a component near 10²⁰ — finite, but squared past
+  `f32`) dropped with the non-finite keys, one within the tolerance kept
+  to the bit — and `Property::write` refuses such a rotation and
+  normalises a long one.
+  **Between two keys a rotation turns the short way** (slerp): a
+  quaternion cannot say "a whole turn" the way the 2D angle's unwrapped
+  number can, so a spin is keyed every quarter turn or so — glTF's
+  `LINEAR` rotation rule, which stage 154's importer maps onto. **In a
+  mix** (`Mixing::Quaternion`): two inputs are exactly `slerp` by the
+  second's share; more are folded in from the first, each slerped in by
+  its share of the weight met so far (equal thirds of 0°, 30°, 60° end at
+  30° — pinned) — order-dependent but continuous. Unreal's blend spaces
+  accumulate the same way but by summing hemisphere-aligned quaternions
+  and normalising (an nlerp); slerping keeps two inputs exact at every
+  weight, and a true weighted average (Markley's eigenvector) buys nothing
+  a blend tree of nearby poses shows. One input
+  alone is its value to the bit, so a fade's last frame writes the new
+  clip exactly. **Additive** composes rather than adds: the change is
+  `value · reference⁻¹` (the turn from the clip's first frame), applied on
+  the left by the layer's weight, `slerp(1, change, w) · under` — Unreal's
+  local-space additive; weight 0 is the identity times `under`, exactly
+  `under`, which is why composite does not renormalise (unit times unit is
+  unit to rounding, and `Property::write` repairs anything beyond). What a
+  game turns under a layer goes under it as `under · written⁻¹ · now`
+  (`underneath::moved`): the layers' turn `d` is on the left (`written =
+  d · under`), so what is under them is `d⁻¹ · now` whatever the game did
+  — a yaw on the entity's own axes (`now = written · g`) stays a yaw under
+  a tilting layer, and with the layer holding, a value set outright is
+  shown exactly the next frame (an override below one settles on it as 2D
+  does, by halves at 0.5). The first version carried `now · written⁻¹` on
+  the left, as numbers are carried, and turned a local yaw about the
+  layer's axis: 53° off after ninety 1° steps under a 40° additive tilt,
+  29° under an override at 0.5 (pinned now to 10⁻⁴ rad). The stage-121
+  no-creep rule holds for rotations. `Vec3` is linear everywhere, as
+  `Vec2` is. The Timeline's key row edits a `Vec3` as three numbers and a
+  quaternion as YXZ Euler degrees, read from the key each frame; record
+  mode keys a rotation that turned more than 2 × 10⁻⁵ rad (the sine of
+  half the turn between them, so `q` and `−q` are no move).
+- **Interpolation.** `Interpolate for Vec3`, `for Quat` (glam's `slerp`,
+  which takes the short way by negating the far end, made exact at the
+  ends: `t ≤ 0` or equal ends is `self`, `t ≥ 1` is `to` — glam's own is a
+  hair off at both, and an entity at rest was drawn turning by an ulp) and
+  `for Transform3D` (lerp, slerp, lerp). The value keys use the same
+  `Quat` impl, so a clip and a snapshot turn alike. `Transform3D` is
+  registered `replicated_interpolated` by default beside `Transform2D`,
+  plain postcard (40 bytes) until its wire form; the stage-133 repair runs
+  on every decoded value too, so a NaN from the network is a reset, not a
+  vanished entity. **`REPLICATION_WIRE_VERSION` 5**: every schema now
+  lists it, and a stage-133 peer would connect and leave 3D entities where
+  they spawned.
+- **Prediction.** `PredictionStats::last_error`/`max_error` are
+  `Placement::of(world, entity).distance(…)` before and after a correction
+  — the translation's distance in the entity's own dimension, `None`
+  across dimensions or with no transform. `Placement` is where "either
+  transform of an entity" already lives (stage 133), so the metric did not
+  need a third enum. Reconciliation itself never named a transform.
+- **Interest.** `InterestPoint::{D2(Vec2), D3(Vec3)}`, `From` either
+  vector: `set_interest_points(peer, points)` takes any iterator of
+  either (so a 0.4 call with a non-empty `vec![Vec2]` compiles unchanged;
+  an empty `vec![]` names no type, and `clear_interest_points(peer)` is the
+  way to drop a peer's points), at most `MAX_INTEREST_POINTS` taken from
+  it, and `interest_points` answers them. The server's `Place` holds an
+  `InterestPoint`: a `Transform2D`'s world translation, else a
+  `Transform3D`'s (an entity carrying both — warned at load — by its 2D
+  one), so a 3D entity is no longer "positionless, relevant to everyone".
+  An owned 3D entity's point is a 3D point. **One grid, a layer of cells
+  per dimension** (`interest/grid.rs`): a 2D entity on its (x, y), a 3D one
+  on its ground-plane **(x, z)** with its height kept beside, and the
+  check the squared plane distance plus the squared height difference —
+  exactly the 2D distance in 2D, where both heights are 0 — so a tall
+  level costs no more cells and a flier overhead is out of range by the
+  3D distance. Unreal's `GridSpatialization2D` for its 3D worlds; Godot
+  and Unity Netcode leave the shape to a visibility callback. A point
+  reads only its own dimension's layer: a 2D point never sees a 3D entity
+  (and pays nothing for the 3D ones in its cells), which a shared cell map
+  with a dimension check per entry would have cost every 2D query.
+  Rejected: a 3D grid of cubes (a height axis of cells for levels that are
+  mostly flat, and a 3×3×3 query instead of 3×3), and placing a 3D entity
+  at (x, y) like a 2D one (a level along Z would be one column of cells).
+- **Editor**: the Network window's map draws 2D entities and so only the
+  2D interest points; the counters (`relevant`, `net relevant`) count 3D
+  entities with the rest.
+- **Measured** (release, `fanalor-bench`, the median of 21 samples, best of
+  three runs a side against a fresh build of `662bc66`):
+
+  | benchmark | base (`662bc66`) | head |
+  | --- | --- | --- |
+  | `keyframes/blend/3x24` | 1.56 µs | 1.47 µs |
+  | `keyframes/blend/3x24-3d` (new) | — | 2.15 µs |
+  | `keyframes/advance/100-playing` | 165 µs | 163 µs |
+  | `keyframes/advance/100-playing-3d` (new) | — | 194 µs |
+  | `keyframes/advance/100-crossfading` | 326 µs | 332 µs |
+  | `keyframes/advance/100-crossfading-3d` (new) | — | 413 µs |
+  | `keyframes/advance/100-layered` | 961 µs | 944 µs |
+  | `interest/grid/1k-entities-8-clients` | 19.4 µs | 19.4 µs |
+  | `interest/grid-3d/1k-entities-8-clients` (new) | — | 20.5 µs |
+  | `interest/grid/1k-entities-64-clients` | 57.6 µs | 60.2 µs |
+  | `interest/server-frame/1k-entities-8-clients` | 704 µs | 737 µs (see below) |
+
+  Every 2D suite within its threshold (`fanalor-bench compare`: no
+  regressions). `Value` holding a `Quat` grew from 24 to 32 bytes (glam's
+  `Quat` is 16-byte aligned on SIMD targets), which the 2D paths do not
+  show. The 3D crowd costs a fifth more than the 2D one to play and a
+  quarter more to fade — a slerp and a quaternion product where 2D adds
+  numbers. The 3D grid costs what the 2D one does plus the height
+  difference. **The server frame**, measured again after review, best of
+  ten interleaved runs a side over four builds (base `662bc66`; the stage
+  as first committed, `70f1788`; the stage as it stands; and that with
+  `Transform3D` not replicated): 704 µs, 769 µs (+9.2 %), 737 µs
+  (+4.6 %), 724 µs (+2.8 %). So of the first +9.2 %, about 4.4 points
+  were a `world.get::<Transform3D>` miss per entity per snapshot, which
+  `ComponentRegistry::any_replicated` now skips for a type no entity
+  has (a storage's length, once a snapshot); 1.8 points are what a
+  second replicated type still costs with none present (a second
+  component slot per entity to fill and every view to compare); and 2.8
+  points are the rest of the stage — places as `InterestPoint`s and the
+  grid's layers and heights, of which the grid alone measures +0.6–1.3 %.
+  All within the suite's 15 %; the A/A spread stage 130 measured for its
+  twin is 7.5 %, so the last two splits are near the noise.
+
+- **Tests**: `interpolate.rs` (170° to −170° through 180°, a quarter is
+  5° to 10⁻³°, the ends bit for bit, `−q` no turn, equal ends exact);
+  `value.rs` (a key segment the short way, a near-unit key normalised to
+  10⁻⁶ and its unit twin kept, zero, NaN, 10²⁰ and 10⁻³⁰ components
+  dropped); `blend/tests.rs`
+  (a 0.75/0.25 mix 5° from the first to 10⁻³°, through `−q`; three
+  thirds at 30° to 10⁻⁴ rad); `underneath.rs` (a 5° turn under a layer
+  carried: 15° to 10⁻⁵); `property/tests.rs` (every property reads back
+  what it wrote, a long rotation written unit and a zero one refused);
+  `keyframes/tests/three_d.rs` (a clip turning the short way and ending
+  bit for bit, a typed key played unit, a crossfade a quarter and half way
+  and ending on the new clip's bits, an additive turn of 40° at half over
+  30° at 50° with no creep over fifty frames and weight 0 the base to the
+  bit; a game's 1° local yaw ninety times under a 40° additive tilt ending
+  at tilt · yaw 90° to 10⁻⁴ rad, a rotation set outright under that layer
+  shown the next frame to 10⁻⁵, and under an override at 0.5 settled on
+  to 10⁻⁴ over forty frames); `placement.rs` (5 m in 2D, 7 m in 3D,
+  `None` across);
+  `replicate/tests.rs` (`Transform3D` replicated, 40 bytes, bit-for-bit
+  round trip, half way slerped; `any_replicated` false for a type no
+  entity has); `interest/grid/tests.rs` (8 m across in,
+  12 m along Z out, 10.8 m up out then kept inside 11 m, a point 30 m up
+  sees only the one overhead; a 2D point sees no 3D entity and a 3D point
+  no 2D one, wide ones included); `fanalor-core/tests/interpolation3d.rs`,
+  `interest3d.rs` and `prediction3d.rs` (a 3D mover with a snapshot every
+  third tick drawn moving every frame between 0.5 and 1.12 server steps,
+  on its path to 10⁻⁴ m and turned with its position to 10⁻⁴ rad, at rest
+  equal to the server's; entering at
+  5 m, leaving at 12 m along Z, back at 9.5 m, leaving by height at
+  12.4 m and back at 9.5 m; a 2D point sending the 2D entity and not a 3D
+  one at the same (x, y), a 3D point the reverse, and
+  `clear_interest_points` leaving nothing placed sent; a predicted 3D
+  player
+  corrected with no error in the steady state and a 2 m push measured as
+  2 m to 10⁻³).
+- **Not yet**: `Transform3D`'s wire form — smallest-three rotations,
+  uniform scale as one float (156); authoring 3D clips in the Timeline
+  with an Euler hint, a rotation curve and a 3D gizmo's record (154; the
+  key row has no hint, so a typed 180° may read back as its equivalent);
+  3D light and mesh properties (154); a turn of more than half a turn in
+  one key segment (key it in steps); the Network window's map of 3D
+  entities and points; lag compensation in 3D (156).
+
+### A 3D camera draws meshes through a reversed-Z depth pass, instanced and culled on the CPU (stage 135)
+
+The part of "The 3D pass" that draws anything: a camera, meshes, a depth
+buffer, unlit. It mirrors the 2D entries *Sprites are drawn as instanced
+quads* (one instanced draw per run, its layout measured) and *The batch
+draws what the camera sees* (culling on the CPU, before the GPU is
+asked).
+
+- **`fanalor-render/src/render3d/`**, nothing of the 2D pass touched:
+  `View3D` (view and projection; `perspective` — infinite through
+  `perspective_infinite_reverse`, finite by handing glam's `perspective`
+  the planes swapped — and `orthographic`, reversed the same way; never a
+  non-finite matrix: a near plane that is not positive becomes the 0.1 m
+  default, both planes are kept within 10¹⁸ m (a perspective matrix
+  multiplies the two), a far plane not past the near one is dropped or
+  moved past it by a metre or a thousandth, whichever is more (`near + 1`
+  is `near` again from 10⁸ m), the field of view kept inside (0°, 180°),
+  the placement's scale ignored); `Frustum`
+  (Gribb–Hartmann from the view-projection, written for `0 ≤ z ≤ w`
+  reversed: `w − z` is the near plane, `z` the far one, which an infinite
+  projection leaves degenerate and so out — five planes); `Aabb3` (a mesh's
+  local box, carried through a model matrix by Arvo's method); `Vertex3D`
+  (position, normal, UV, tangent: 48 bytes); `Instance3D`; `MeshData3D`
+  (checked — whole triangles, indices in range, finite positions — before
+  `Mesh3D` uploads it); a `Depth32Float` `DepthTarget` cleared to 0 and
+  compared `GreaterEqual`, remade at the colour target's size on every
+  record; `UnlitPipeline3D` (flat tint, back faces culled, depth written;
+  two variants, counter-clockwise and clockwise fronts — below);
+  `Pass3D`, which owns the pipeline, the view uniform, the instance buffer
+  (grown to the next power of two, never shrunk) and the depth target.
+  `Renderer::render_3d` draws a `Scene3D` to the window and
+  `render_3d_into` into a target, the HUD over both; the pass is made with
+  the first 3D frame, so a 2D game never builds it.
+- **The instance layout is pinned against WebGL2 now**: the model matrix
+  as three rows of an affine `3×vec4`, its normal matrix as another
+  `3×vec4`, a linear tint — 7 attributes, 112
+  bytes. With `Vertex3D`'s 4 that is 11; the light list's one `Uint32x3`
+  (139: the directional bits and eight indices, 124 bytes) and the skin's
+  two (155) make 14 of WebGL2's 16, every stride under 255 bytes. `instance.rs`'s test asserts the counts, the strides
+  and unique locations against `Limits::downlevel_webgl2_defaults()`.
+- **The normal matrix is the cofactor matrix**, `[b × c, c × a, a × b]` of
+  the model's columns — the inverse transpose times the determinant —
+  signed by the determinant so a mirrored model's normals point out. It is
+  defined for a singular model, so a model flattened to a plane
+  (`builtin:plane` at scale `(10, 0, 10)`, a cube with no height) is drawn,
+  its normals along the one axis left; so is a tiny one (a uniform 10⁻⁴).
+  It is not unit length, and a shader that reads normals (137) normalises
+  after multiplying. `Instance3D::new` refuses only what draws nothing:
+  `Degenerate` — rank below 2, a line or a point, no pixel, left out
+  quietly — and `NotFinite` — a broken model, or one whose cofactors
+  overflow (a scale near 10²⁰), warned once per entity by the draw list.
+  The first version inverted the matrix and refused a determinant under
+  10⁻¹², which dropped flat planes and a 10⁻⁴ scale (10⁻¹² exactly)
+  without a word.
+- **A mirrored instance draws with clockwise fronts.** A negative
+  determinant (an odd number of negative scales) turns a mesh's triangles
+  over on screen, and one counter-clockwise, back-culling pipeline then
+  draws its inside: a square vanished at scale x = −1. The draw list keys
+  `Instance3D::mirrored` first, so mirrored instances of a mesh are a run
+  and a `Draw3D` of their own (`mirrored: true`), and `UnlitPipeline3D`
+  holds a second pipeline with `FrontFace::Cw` that the pass binds for
+  them — Unity and Godot flip the front face for a negatively scaled
+  renderer the same way. **Every later 3D pipeline keys on the flag too**:
+  the material bank's variants (137), the shadow pass (140) and the ID
+  pass (146) each need both windings, or a mirrored model draws, casts or
+  picks inside out.
+  **Since the stage-135 review, three windings** (`render3d::Winding`):
+  counter-clockwise, clockwise, and **flat** — a model flattened along a
+  turned axis (outer rotation · scale (1, 1, 0) · inner rotation) has a
+  determinant of rounding noise, some ±10⁻⁹, whose sign flipped the
+  winding between neighbouring angles: the reviewer measured a square at
+  577 pixels, then 0, then 654. `Winding::of` counts a determinant under
+  10⁻⁵ · ‖cofactor‖ · ‖M‖ (Frobenius norms: blind to scale, a uniform
+  10⁻⁴ cube still solid) as flat, drawn by a third pipeline variant with
+  no face culled — which also draws the flattened-and-mirrored open plane
+  at (−1, 1, 0). Pinned by a sweep over 720 angles (`winding.rs`) and
+  one of 36 on the GPU (`headless_3d_mirrored.rs`, 0 pixels at some
+  angles under the sign rule). The draw list keys on the winding, so
+  `Draw3D::winding` replaced `mirrored`.
+- **A run is bound at its offset, not drawn with a first instance.** The
+  pass sets the instance buffer at `start × 112` and draws instances from
+  0, which is the same on every backend: WebGL2 has no base instance
+  (wgpu-hal emulates it by rebinding) and no `base_vertex`
+  (`DownlevelFlags::BASE_VERTEX` needs GLES 3.2), so each mesh draws from
+  its own buffers with `base_vertex` 0.
+- **Reversed Z, and what WebGL2 keeps of it.** Natively and on WebGPU a
+  float depth with reversed Z resolves two planes 1 cm apart at 500 m
+  (`headless_3d.rs`, tilted 50° so the depth varies across every pixel; the
+  same test fails at 3 µm, so it can fail). On WebGL2 wgpu-hal always
+  writes `gl_Position.z = 2z − w` and there is no clip control, so the
+  value lands near −1 for anything far and loses the even spread: about
+  ULP(1)·d²/near, 3 mm at 50 m. `scenes/shapes3d.ron` holds two walls
+  1 cm apart at 50 m (leaning back 30°), and `web/test/shapes3d.mjs`
+  requires that the one behind shows in no pixel on WebGPU and WebGL2;
+  `scene3d.rs` checks the same natively. `docs/WEB.md` says to raise
+  `near` for far scenes on WebGL2.
+- **`Camera3D { projection, priority, active, clear }`** looking down its
+  entity's −Z, placed by `world_matrix_3d` (an entity with no
+  `Transform3D` sits in its parent's frame, as a `Camera2D` with no
+  transform sits at the origin), scale ignored. `Projection3D::
+  Perspective { fov_y_degrees, near, far: Option }` — 60° (Unity's; Godot
+  75°, Bevy 45°), 0.1 m, no far plane (Bevy's) — or `Orthographic { size,
+  near, far }`, `size` half the height as `Camera2D::size` and Unity's
+  `orthographicSize` are. `Projection3D::problem` names what cannot be
+  drawn as written; the frame warns once per camera and problem in its
+  session (`World3D`, so a second session in one process is told too),
+  the inspector shows the sentence, and `View3D` draws it corrected.
+  `clear: Background | Color(rgba)` — `Background` is the renderer's
+  colour; 136 makes it transparent for an overlay and `Color` opaque.
+  `camera3d::active` is `camera::active`'s rule: highest priority, ties to
+  the lowest index.
+- **`MeshInstance3D { mesh: MeshPath, color }`** (white not written).
+  **`mesh` is a `MeshPath`, not an `AssetPath`** as the spec wrote:
+  `AssetPath` refuses every `:` (a Windows volume, an NTFS stream) as part
+  of being the asset root's security boundary, so `builtin:cube` cannot be
+  one. A `MeshPath` is one string either way — `"builtin:cube"`, or a
+  path that goes through `AssetPath::new` and its checks. A misspelt
+  built-in name refuses the file with the list of names, as a misspelt
+  enum variant does; a file that will not load — every file, until glTF
+  (143) — draws a magenta cube warned once (`Meshes::resolve`,
+  `MISSING_TINT`).
+- **`Meshes`** (`fanalor-assets`) holds the five built-ins, generated on
+  the CPU when the store is made and uploaded by `Meshes::upload` with the
+  first 3D frame; culling reads bounds without a device. They are a metre
+  across so a scale is a size (Bevy's `Cuboid`, `Sphere`, `Cylinder` and
+  `Plane3d` sizes, Unity's cube and sphere): the cube, the sphere (32 × 16)
+  and the cylinder (32 sides, capped) fill the unit box, the plane is a
+  1 m square facing +Y; the capsule is 2 m tall and 1 m wide — Unity's,
+  Godot's and Bevy's default all agree on a person. Normals point out, UV
+  (0, 0) is the image's top-left, tangents run along increasing U with
+  `w = 1` and the bitangent `cross(n, t)` up the image (glTF's), worked
+  out analytically — the sphere, capsule and cylinder side as one surface
+  of revolution with no degenerate pole triangles. Their tests check
+  winding against the normals, tangents against each triangle's UV
+  derivatives, and the enclosed volume (1 for the cube, within 3 % of the
+  sphere's and the capsule's).
+- **`draw3d::DrawList3D`** (`fanalor-scene`, the twin of `batch/`): every
+  `MeshInstance3D` gathered with its composed matrix
+  (`WorldTransforms3D`), its world box tested against the frustum —
+  across a `JobPool` from 4096 instances (`PARALLEL_FROM`), on the frame
+  thread below — sorted by winding and mesh, then front to back by the box
+  centre's view depth, then entity index (so the list does not depend on
+  spawn order), one `Draw3D` per mesh and winding, the draws ordered by
+  their nearest
+  instance: opaque front to back so the depth test rejects early.
+  Rebuilt in place each frame, its candidates, sort keys and runs kept for
+  their storage. The mesh is resolved from its `MeshPath` per instance per
+  frame — an array index for a built-in mesh, a hash of the path for a
+  file — rather than cached as a handle on the component: a handle cached
+  beside a path is stale the moment an edit changes the path without
+  re-resolving, and the bench below says the lookup is affordable. A non-finite transform is left out
+  and warned once per entity.
+- **A lone 3D camera drew through the direct path**: an active
+  `Camera3D` and no active `Camera2D`; with both active the 2D one drew,
+  warned once. **Stage 136 replaced the rule** with one frame of both
+  worlds (*2D and 3D cameras draw one frame by priority*): a lone
+  full-screen 3D camera still draws straight into the output, now through
+  its HDR target and tone curve, and the editor's Game view asks for the
+  whole frame through `UiFrame::show_game_frame`.
+- **Editor**: inspector sections for both components (the projection's
+  kind and fields, priority, active, clear; a built-in mesh from a
+  dropdown or a file by path, the colour), and Create ▸ 3D ▸ Camera (5 m
+  back, 2 m up, looking at the origin) and every built-in mesh, standing
+  on the ground. Both components are registered, so the bridge and the
+  MCP server set them with no code of their own.
+- **What the engines do**: Godot's `Camera3D` (75°, 0.05 m, far 4000 m)
+  and `MeshInstance3D` with `BoxMesh`/`SphereMesh`/`CapsuleMesh`/… as
+  resources; Unity's `Camera` (60°, 0.3 m, 1000 m) and a `MeshFilter` and
+  `MeshRenderer` pair; Bevy's `Camera3d` with a reversed infinite
+  perspective and `Mesh3d`. We take Godot's component shape (one component
+  naming a mesh), Bevy's projection and near plane, and Unity's field of
+  view. A mesh named by a string rather than a resource sub-object keeps
+  the scene file text and the asset funnel the only way in, as every
+  other asset is.
+- **Bench** (`draw3d`, stage 135; release, this container):
+
+  | Benchmark | Median |
+  | --- | --- |
+  | `draw3d/cull-group/10k` | 1.32 ms |
+  | `draw3d/cull-group-jobs/10k` | 1.21 ms |
+
+  10 000 instances over the five built-in meshes (the spec asked for 20;
+  only five meshes exist until mesh files, and the group count barely
+  moves the cost, which is per instance), about half outside the view.
+  First measured at 2.17 ms: the sort moved whole candidates (some 256
+  bytes each) and each built-in was found through a hashed map. Sorting
+  20-byte keys and an array of built-in handles halved it, to 1.12 ms;
+  the review's fixes — the winding in the key (24 bytes), a determinant
+  per instance, the refusal reason kept — brought it to the 1.32 ms
+  above. Split by phase
+  (best of 40, optimised test build): composing the world's matrices
+  0.30 ms, gathering 0.24, culling 0.35, sorting and grouping 0.36 — so
+  culling across the pool saves little at 10 000, and the pool is there
+  for the cull growing with lists and, later, per-instance light lists.
+  The 2D suites are untouched: no 2D path changed.
+- **Tests**: `render3d` unit tests (near at depth 1 and far at 0 for the
+  three projections to 10⁻⁶; a box past each of the six planes culled and
+  one straddling each kept; an orthographic frustum's walls to 0.1 m;
+  broken numbers make a finite matrix, near planes of 10⁸ and 10³⁸ m
+  included; the WebGL2 budget 11 + 3 = 14 ≤ 16, strides 48 and 112 ≤ 255;
+  a stretched normal stays perpendicular to 10⁻⁵; flat and 10⁻⁴ models
+  drawn, a flat plane's normal along Y to 10⁻⁶, lines, points, NaN and
+  10²⁰ refused; a mirrored model's normal points out; a mesh's four ways
+  of being undrawable); `headless_3d.rs` (two
+  cubes in either order, as two draws or one instanced, the same picture,
+  the nearer at the overlap; 1 cm at 500 m, 0 pixels of the far plane;
+  the depth target at 64², 96 × 48 and 17 × 130 with the colour; a 1 m cube
+  256 ± 16 pixels at 3 m and 60 m orthographic, none past the far plane;
+  an empty scene clears, a bad range is skipped; a mirrored square and
+  cube draw their fronts — the square as many pixels as unmirrored, 0
+  before the fix — and hide the wall behind them); `draw3d/tests.rs`
+  (behind the camera and past a 100 m far plane culled; grouping front to
+  back and the same list from another spawn order; zero-scale, despawned
+  and NaN instances; a plane flattened to (10, 0, 10) and a 10⁻⁴ cube
+  drawn, a line not, a 10²⁰ scale warned; a mirrored cube a draw of its
+  own; a missing mesh magenta; a child placed through its
+  parent; the 5 184-instance list identical across three workers); the
+  built-in mesh tests above; `fanalor-core/tests/scene3d.rs` (the shapes
+  scene: each mesh at least 800 pixels and its colour where its projected
+  centre lands; the walls at 50 m, 0 pixels behind; the same picture with
+  the entities respawned in reverse; a 60 × 30 HUD panel over the 3D
+  world to ±60 pixels; a `Camera2D` beside the `Camera3D` drawing the 2D
+  world). Web: `shapes3d.mjs` on WebGPU and WebGL2.
+- **Not yet**: ~~one frame of 3D and 2D cameras, several 3D cameras, a
+  `Camera3D` viewport or render texture, HDR, MSAA and the tonemap~~
+  (built in 136); ~~materials, double-sided faces~~ (built in 137) and
+  ~~lighting beyond one sun~~ (built in 139) — a single-sided mesh's back faces are
+  culled, so a camera inside it sees nothing of it; mesh files (143); a 3D view in the editor, its
+  picking and gizmos (145–147); the Network window's map of 3D entities;
+  a twenty-mesh bench once there are twenty meshes.
+
+### 2D and 3D cameras draw one frame by priority; a 3D shot is HDR, multisampled and tone mapped (stage 136)
+
+"One frame, both worlds", built. It mirrors the 2D entries *Several
+cameras draw a frame* (stage 84's shots, pruning and composite), *The
+frame's post chain is a render graph* and *Post-processing is one graded
+pass*, and replaces stage 135's lone-3D-camera rule.
+
+- **The order** (`fanalor-scene` `camera/frame.rs`, `frame/order.rs`):
+  `frame_shots(world, screen)` gives `FrameShots { shots: Vec<FrameShot>, cycle }`, each `FrameShot` a
+  `shot: AnyShot::D2(Shot) | D3(Shot3D)` and whether it is an `overlay`.
+  `camera::shots` is untouched — 2D cameras pruned among themselves, the
+  0.4 tests unchanged — and `shots_3d` is its twin over `Camera3D`. Texture
+  shots come first, then the screen's, each by `(priority, 3D before 2D,
+  entity)`. **Texture shots are then ordered producer before consumer**
+  (Kahn's, always taking the first ready): a 2D shot *may* show every
+  render texture a world sprite names (a `UiRect` sprite is the HUD, drawn
+  after every shot) but its own; a 3D shot none until surface materials
+  (137). Where shots may show each other's textures, a **producer inside
+  the cycle** — the first left whose own texture another waits for, never
+  a mere consumer — draws first, with the other's last frame, is named in
+  `cycle`, and warned once per camera (`World3D::warn_cycles`) as "may
+  show": what a sprite names is all the order reads, not whether the
+  camera's view takes the sprite in, so two monitors on one wall warn
+  though neither sees the other. A view test needs each sprite's bounds
+  in the world for each texture camera — worth it once someone hits it.
+  (The review's probe: A, B, C into TA, TB, TC with sprites on TB and TC
+  first drew A, B, C, cycle A and B; now B, C, A, cycle B.)
+- **Overlay or framing**: a screen shot that an earlier screen shot of the
+  other dimension overlaps — by a pixel of the screen, the whole-pixel
+  rectangles `Viewport::pixels` draws them in, so viewports that adjoin
+  never overlap by a rounding (fractions compared as floats did, 560
+  adjoining pairs on a 0.01 grid) — is an overlay and starts transparent,
+  unless it is a `Camera3D` with `clear: Color`. **Pruning** runs over
+  both dimensions' screen shots in order: a shot is left out under a later
+  full-screen shot of its own dimension **only with no shot of the other
+  dimension between them**. Two full-screen 2D cameras still draw only
+  the higher, and a 2D camera never hides a 3D one; but 3D p0, 2D p1,
+  3D p2 keeps all three — the p0 world is a layer under the 2D one, not a
+  framing p2 replaces, which pruning each dimension alone first lost.
+  A texture shot is never an overlay.
+- **Three paths** (`fanalor-core` `draw/frame.rs`, `plan`): `Flat` — no
+  active 3D camera — is the 2D path as it was, direct or stage 84's shots;
+  `Lone3D` — one full-screen 3D camera is the screen's only shot, texture
+  shots aside — draws straight into the output, the HUD over it;
+  `Composite` — anything else with a 3D camera — draws each screen shot
+  into a picture of its viewport's size (the 2D shots' `camera_pool`) and
+  lays them in order, the HUD over them once. The window, a headless
+  screenshot and the editor's Game view take the same `FrameDraw`, so
+  they cannot drift. **What a 2D-only frame pays**: one `Camera3D` query
+  and the producer ordering of its texture shots; no pass, target or
+  settings file is made or read. Measured below.
+- **A 3D shot** (`fanalor-render` `renderer/world3d.rs`): `Targets3D` —
+  colour in `Rgba16Float` at `Hdr3D::samples` (4 by default), resolved
+  into a single-sampled texture at the end of the pass (the samples
+  discarded), `Depth32Float` at the same count — kept in the renderer's
+  `State3D`, each stamped with the frame it was drawn in;
+  `Renderer::begin_frame`, which every draw path calls, lets go of the
+  sets drawn in neither the frame just ended nor the one before (a window
+  dragged through sizes, an MSAA since changed: some 350 MB of stale sets
+  at 1080p before), with four kept at most as a backstop; `Pass3D` is made per
+  `Hdr3D` (format and samples). Then the 2D frame's render graph with no
+  light pass: bloom (already `Rgba16Float`) over the resolved picture, and
+  the grade pass as `Grade::Tonemap(curve)` into a picture in the
+  renderer's sRGB format — the same kind a 2D shot writes, which is what
+  lets the composite, render textures and the editor's viewport take it
+  as they are — premultiplied for the composite, **straight for a render
+  texture** (`render_3d_texture`, `PictureAlpha::Straight`), which sprites
+  and HUD images blend by its alpha: a 3D camera cleared to a colour at
+  alpha 0.5 is blended once, not darkened twice. Order: (scene + glow) × `post.exposure` (× the EV100 exposure since 142) → curve → tint →
+  contrast, saturation, vignette. **The colour is unpremultiplied around
+  the curve** and the alpha passes through: an overlay's background is
+  transparent black and an MSAA edge resolves to colour × coverage, and a
+  curve is not linear. The unlit shader now writes alpha 1: an opaque
+  surface is opaque in an overlay whatever its tint's alpha.
+- **The curves** (`render3d::Tonemap`, `Camera3D::tonemap`, default
+  **AgX**): `AgX` (Benjamin Wrensch's fit of Troy Sobotka's AgX, in linear
+  sRGB primaries — the inset, the log2 encoding over 16.5 stops, the
+  sixth-order sigmoid, the outset, 2.2 back to linear), `Aces` (Stephen
+  Hill's fit of the RRT and ODT), `Reinhard` (`c / (1 + c)` per channel),
+  `None` (clips; `scenes/shapes3d.ron` uses it so its flat colours read
+  back as written; a save writes it `r#None`, `None` being RON's own word,
+  and either reads). `Tonemap::apply` is the CPU twin, number for number.
+  AgX by default as Blender 4 and Godot 4.4 chose: bright saturated light
+  rolls off towards white as film does, where ACES skews hues and
+  Reinhard never reaches white. Bevy defaults to TonyMcMapface (a 3D LUT
+  texture, a sampler WebGL2 budgets count) and Unity URP to Neutral/ACES;
+  an analytic curve needs no texture on any backend.
+- **A 2D overlay** (`Renderer::render_scene_as(.., Grade::Overlay)`):
+  cleared transparent rather than to `clear_color`, so sprites blended
+  with `ALPHA_BLENDING` over nothing come out premultiplied (wgpu's alpha
+  component is `One, OneMinusSrcAlpha`). Its light map multiplies colour
+  only (`lights_composite.wgsl` keeps alpha), so a transparent pixel stays
+  transparent: a 2D camera's ambient does not darken the 3D layer under
+  it. `post.wgsl`'s `fs_overlay` unpremultiplies (over `max(α, 10⁻⁶)`),
+  grades, and premultiplies again; a glow over a pixel with nothing drawn
+  has no alpha to show by and is left out.
+- **The composite blends premultiplied**
+  (`pipeline::create_premultiplied`, `PREMULTIPLIED_ALPHA_BLENDING`, made
+  with the first composite): an opaque picture (alpha 1, every 2D
+  framing) lands exactly as through the old `ALPHA_BLENDING` pipeline.
+- **One grade, three entry points**: `grade.wgsl` (the uniform, the
+  bindings, the full-screen triangle, contrast to vignette) is put before
+  `post.wgsl` (`fs_main` — the 2D picture, the same arithmetic in the
+  same order as before — and `fs_overlay`) and `tonemap.wgsl`
+  (`fs_tonemap`). The curve's number rides in the uniform's unused
+  `bloom.y`, so the 2D layout is unchanged. The overlay and tonemap
+  pipelines are made on first use (`post/grade.rs`): a 2D game with no
+  overlay builds neither. **Every sample comes before any choice**: Tint
+  (Chromium's WebGPU) refuses `textureSample` outside uniform control
+  flow, which naga accepts — the first version returned early for a
+  transparent pixel, and the web test found the whole `post` module
+  invalid on WebGPU, the 2D picture's `fs_main` with it. `select` instead.
+- **`default.render.ron`** (`(version: 1, msaa: 4)`, `1` off, anything
+  else refused with why): read with the first 3D frame — a 2D game never
+  opens it — hot reloaded, edited in Project Settings ▸ Render, the
+  bridge's `Settings { file: "render" }`, listed by the asset browser as
+  its own kind (`*.render.ron` is no longer taken for a scene).
+  `Renderer::set_msaa`.
+- **Degrades, never fails**: `TargetSupport` (`context/formats.rs`),
+  asked of the adapter once, as `wgpu-core`'s `describe_format_features`
+  decides — WebGPU's guaranteed features where the adapter has
+  `WEBGPU_TEXTURE_FORMAT_SUPPORT`, the backend's own where not (WebGL2).
+  `Hdr3D::choose` falls back to the frame's sRGB format when
+  `Rgba16Float` cannot be drawn and sampled (WebGL2 without
+  `EXT_color_buffer_float`/`_half_float`) and to one sample when the
+  colour format cannot be multisampled 4× and resolved or the depth
+  format multisampled; each said once.
+- **`Camera3D` gains** `viewport` (stage 84's rectangle), `tonemap` and
+  `post` (exposure, bloom, the grade — a 2D camera's), each unwritten at
+  its default; **`CameraTarget` on a `Camera3D`** draws it into a render
+  texture whose picture the tone pass writes (the texture's 8-bit scene
+  target is the 2D path's and goes unused).
+- **Editor**: the Game view shows the whole frame when a 3D camera draws
+  to the screen (`UiFrame::show_game_frame`); otherwise the 2D camera
+  frames the 2D view as before. The Scene view stays 2D. The inspector
+  edits a `Camera3D`'s viewport and render texture (`camera_view.rs`, both
+  kinds), its tone curve and its grade (`post_fields.rs`, shared with
+  `Camera2D`).
+- **What the engines do**: Unity URP stacks a base camera and overlay
+  cameras flagged as such; Godot draws its canvas layers over the 3D
+  world, a `SubViewport` for anything else; Bevy orders cameras by
+  `order`, each `Camera2d` or `Camera3d` running its own graph, an overlay
+  being `ClearColorConfig::None`, `Tonemapping` and MSAA per camera. We
+  take Bevy's order and per-camera curve, and Unity's overlay — decided by
+  overlap rather than flagged, so a 2D HUD layer over a 3D game needs no
+  setting, and an opaque 3D picture in a picture is just a camera with its
+  own clear colour.
+- **Found on the way**: `Textures::preload` decoded a `.rendertexture.ron`
+  as a PNG when a world held it and another textured sprite, and drew the
+  checker (fixed, `tests/preload.rs`); and `decode_file` itself, which a
+  silhouette and `DecodedTexture` call directly, now answers
+  `AssetError::MadeNotRead` for a render texture rather than a bogus PNG
+  error.
+- **Tests**: `camera/frame_tests.rs` (3D first at a tie and the 2D over it
+  an overlay; a 3D picture in a picture over 2D by priority, opaque with
+  its own colour; pruning per dimension; a split screen of both, no
+  overlay; a texture shot after the one it shows, a HUD image ordering
+  nothing; a cycle named; one broken at a producer inside it; 3D, 2D, 3D
+  all kept; adjoining viewports on a 0.01 grid never overlays; unresolved
+  and inactive left out),
+  `draw/frame.rs` (a 2D frame keeps the 2D path, a lone full-screen 3D
+  camera the direct one, a part of the screen composites),
+  `render3d/hdr.rs` (WebGPU's rules give float at 4×; WebGL2 without float
+  targets falls to sRGB, without resolve to one sample),
+  `render3d/tonemap.rs` (each curve from black, rising, in range; middle
+  grey and highlights where their authors put them; AgX desaturates
+  bright red), `headless_tonemap.rs` (no curve of linear 0.5 reads 188,
+  as `headless_post.rs`; each curve on the GPU within 1/255 of its CPU
+  twin over 28 inputs; MSAA 4 gives some 100 edge pixels between the two
+  colours, MSAA 1 none), `headless_3d.rs` (the targets follow the colour's
+  size at 1 and 4 samples; sets unused two frames let go, a changed MSAA
+  too, four at most), `fanalor-core/tests/frame_both.rs` and
+  `frame_both_cameras.rs` (a half-transparent 3D render texture blended
+  once on its sprite, within 1/255 of the CPU; a 2D
+  sprite over the 3D cube, the cube around it and the sky past it; a 2D
+  ambient of 0.25 lighting its sprite and not the cube; a graded overlay's
+  alpha-0.5 pixel within 1/255 of the CPU — graded premultiplied it is
+  off by more than 6 — and the sky exact where nothing is drawn; a 3D
+  picture in a picture at priority 1 over a full-screen 2D game, opaque
+  and overlay; two full-screen 2D cameras drawing only the higher beside a
+  3D one; a 3D camera into a render texture on a sprite and in the HUD;
+  split screen 3D left, 2D right), `scene3d.rs` (`scenes/mixed3d.ron`: the
+  meshes in their AgX colours, none in their raw ones, the 2D banner
+  exact, the HUD over both), `draw/render_settings.rs`,
+  `project_settings.rs`. Web: `mixed3d.mjs` on WebGPU and WebGL2, the same
+  picture on both; `shapes3d.mjs` and `first-frame.mjs` still pass.
+- **Bench** (release, this container, best of 3 runs):
+
+  | Benchmark | Before | After |
+  | --- | --- | --- |
+  | `frame/headless/sandbox-640x360` | 2.42 ms | 2.33 ms |
+  | `frame/headless/mixed3d-640x360` | — | 7.77 ms |
+
+  The 2D frame is unchanged within noise (`fanalor-bench compare`: −3.7 %,
+  no regression), the two builds measured back to back in target dirs of
+  their own. The mixed frame, new, is the cost of both worlds on lavapipe:
+  a 640 × 360 `Rgba16Float` target at 4× MSAA, resolved, tone mapped, a 2D
+  overlay graded unpremultiplied, the composite and the HUD — most of it a
+  software rasterizer filling four samples a pixel.
+
+- **For stage 137**: a `Winding::Flat` instance gets the cofactor
+  unnegated, so a flat model's normal points along whichever side the
+  flattening left — the opposite way for a mirrored one. Both faces are
+  drawn, so the lit shader must flip the normal by `front_facing`, as a
+  double-sided material does.
+- **Not yet**: a `Camera2D` clear colour (a 2D camera over a 3D one is
+  always an overlay); MSAA per camera and on the options screen; two
+  cameras of different dimensions into one render texture (the later
+  replaces the earlier); a glow over an overlay's transparent pixels; a 3D
+  surface showing a render texture (137 leaves such a slot empty, warned
+  once: the frame order does not read surface images yet); ~~exposure modes~~
+  (built in 142); ~~alpha to coverage~~ (built in 137); the sRGB fallback is pinned by `Hdr3D::choose`'s
+  unit test only — headless Chromium's SwiftShader has float targets.
+
+### A mesh draws through a standard surface material, lit by one sun and an ambient (stage 137)
+
+"Materials", built for the standard block, with the light a material
+needs to be seen. It mirrors *A sprite material is a WGSL fragment
+function and its uniforms* (stage 83): one file format, checked when it
+loads, a handle that never fails, a bank of pipelines by what varies.
+
+- **The format** (`fanalor-assets` `material.rs`, `material/surface.rs`):
+  `MaterialFile` gains `domain: Sprite | Surface` (default `Sprite`, not
+  written) and `standard: StandardFile` (not written at its default);
+  `shader` and `uniforms` became optional (not written empty). A 0.4 file
+  — `domain` absent — loads as the sprite material it was, pinned by the
+  shipped `hit_flash.material.ron` read byte for byte. `StandardFile` is
+  glTF 2.0's metallic-roughness material field for field — base colour and
+  texture, metallic, roughness and their texture (G roughness, B
+  metallic), normal map and scale, occlusion and strength, emissive colour,
+  texture and strength (`KHR_materials_emissive_strength`), `alpha: Opaque
+  | Mask(cutoff) | Blend`, `double_sided`, `unlit` (`KHR_materials_unlit`),
+  `uv_transform` (`KHR_texture_transform`: scale, rotation, offset, its
+  rotation turning `u' = cos·u + sin·v` as Bevy and three.js read it) —
+  every field `#[serde(default)]`, a texture a path string, empty for
+  none. `Material` gains `domain` and `surface: Option<SurfaceSource>`
+  (the numbers and the texture paths, checked as asset paths); a surface
+  material naming a `shader` is refused until custom surfaces (138) rather
+  than drawn as something it does not say. `MaterialFile::to_ron` is the
+  editor's writer. **A number that is not finite** — RON reads `NaN` and
+  `inf` — reads as its default (`StandardFile::finite`; a sprite
+  material's uniform default as 0, as its block already wrote it), and a
+  block the domain does not read (`uniforms` in a surface file, `standard`
+  in a sprite's) is ignored: each said once a read
+  (`Material::warnings`). A NaN never equals itself, so left in it made
+  every cache comparing materials — the GPU material, the preview, the
+  inspector's draft against the file — see a new one each frame.
+- **Render** (`render3d/surface/`): `StandardSurface` (the numbers; its
+  `DEFAULT` white, metallic 0, roughness 0.5 — Bevy's; Godot's roughness is
+  1, Unity's smoothness 0.5 — and `UNLIT`), `SurfaceUniform` (96 bytes,
+  NaN refused field by field, the UV transform as a 2 × 3 affine),
+  `SurfaceLayouts` (group 0: the frame's view and light, `FrameUniform3D`,
+  144 bytes; group 1: the material's block, one linear repeating sampler,
+  five textures; a 1 × 1 white for an empty slot — white reads 1 through
+  either view), `SurfaceMaterial3D` (the uploaded block and the bind group;
+  `is_current` compares the numbers and the five views — wgpu 30 compares
+  a `TextureView` by identity, so a texture hot reloaded under its handle
+  is seen as new), `SurfaceBank` (the pipelines by `SurfaceKey { alpha:
+  Opaque | Mask | Blend, double_sided, winding, pass: Main }`, made on first
+  use, within a bank per target format and sample count — at most 18).
+  The spec's key named a revision and a vertex layout too: a standard
+  material's shader never changes, so the revision arrives with custom
+  shaders (138), the skinned layout with skinning (155). **`UnlitPipeline3D`
+  and `unlit3d.wgsl` are gone**: `unlit` is a flag in the block, so every
+  mesh draws through one shader and an unlit material gets masks, blending
+  and both faces for nothing. `Scene3D` gains `lighting`, `MeshDraw3D` its
+  `material`; `Renderer::surface_material` makes one.
+- **The shading** (`shaders/surface3d.wgsl`, `surface/brdf.rs` its CPU
+  twin, number for number): Filament's — GGX in its `|n × h|²` form,
+  height-correlated Smith visibility, Schlick Fresnel to white, Lambert
+  diffuse `base · (1 − metallic) / π`, `f0 = mix(0.04, base, metallic)`
+  (glTF's, Filament's reflectance 0.5), perceptual roughness squared and
+  floored at 0.045 (Filament's, under which a highlight is narrower than a
+  half float holds), `n·v = |n·v| + 10⁻⁵`. The ambient is a uniform sky of
+  that radiance: specular `E · L` with `E = f0·A + B`, A and B from Karis's
+  analytic fit of the split sum's table — a constant environment's exact
+  specular, near enough — and diffuse `albedo · (1 − E) · L` (its
+  irradiance π·L over Lambert's π, less what the specular took, Filament's
+  energy split), so a white rough dielectric under a white sky reflects 1
+  to 10⁻². **Stage 141 inherits the `(1 − E)`**: its prefiltered cube and
+  BRDF table replace L and the fit, not the split. Occlusion darkens the
+  ambient only, as in Filament. Emissive adds; unlit is the base colour.
+  **The sum is capped at `MAX_LIGHT` = 4096 a channel** (`brdf::MAX_LIGHT`
+  on the CPU): a mirror-smooth highlight near grazing reaches some 10⁵ at
+  energy 1 and emissive is unbounded, and past 65504 an `Rgba16Float`
+  texel is infinite — bloom's threshold (inf / inf) and Reinhard's and
+  ACES's ratios then turned it to NaN, which spread over the glow. 4096 is
+  low enough that bloom's levels, summed, stay finite; bloom's taps are
+  clamped to it too, and the curves' input to 65504 (`Tonemap::MAX_INPUT`),
+  so an infinite texel from anywhere upstream cannot make a NaN.
+  The view direction is the eye's in perspective and the view's own in
+  orthographic (the uniform's `eye.w`). **Every texture is sampled before
+  any choice**, `select` for the rest: Tint's uniformity rule, which cost
+  stage 136 a whole module. Pinned: the GPU within 1/255 of `brdf::shade`
+  at 169 pixels each of a rough dielectric and a smooth metal (2 allowed).
+- **Normals and tangents.** The cofactor normal is normalised in the
+  fragment stage, as stage 135 left it to. The bitangent is
+  `cross(n, t) · w · sign(det M)` — Bevy's `sign_determinant_model_3x3m` —
+  the sign riding in the first normal row's unused `w` (−1 mirrored, 1
+  otherwise, flat included), so `Instance3D` keeps its 7 attributes; the
+  tangent is the model's 3 × 3 times the mesh's, made perpendicular to the
+  normal before the cross. **A back face is lit as the front turned
+  round** — the whole frame, as Filament turns its tangent frame —
+  `select(−1, 1, front_facing)` on the final normal: a double-sided
+  surface's inside, and every face of a flat model (stage 136's note: its
+  cofactor is unnegated, so it points to whichever side the flattening
+  left). The side faces of a flattened cube have no normal at all and face
+  the eye. Pinned: a normal map leaning along the tangent and one along the
+  bitangent, each under a light grazing from its side, within 2/255 of the
+  CPU with the map's bytes as data — and not within 2 of the CPU reading
+  them as sRGB; a mirrored wall lit as the unmirrored one; a double-sided
+  plane's back as its front.
+- **Alpha.** Opaque writes alpha 1 (an overlay is see-through only where
+  nothing drew). Mask discards under the cutoff at one sample; under MSAA
+  it is **alpha to coverage** (`fs_mask_coverage`), alpha sharpened to a
+  pixel-wide ramp about the cutoff (`(α − cutoff) / fwidth(α) + ½`, Ben
+  Golus's) so the samples step across the edge instead of half the pixel
+  turning to mush. **The colour is written whole**: the covered samples
+  already weigh it by the coverage when they resolve, and premultiplying
+  it as well (as the first review fix did) darkened every cut-out's edge
+  to coverage² — a white edge over black read 137 at half coverage, not
+  188. The alpha output is the coverage (alpha to coverage reads it), and
+  the mask pipeline blends alpha by `Max` (factors One, colour replaced),
+  so over an opaque clear a covered sample stays opaque. Over a
+  transparent overlay a covered sample keeps the coverage as its alpha,
+  so the resolved edge lets up to `coverage − coverage²` of what is behind
+  through (a quarter at half coverage): WebGL2 has no sample-mask output,
+  so there is no exact answer for both. Pinned by
+  `headless_surface_inputs.rs`: a white edge over black at 1, 2 and 3 of 4
+  samples reads 137, 188 and 225 ±2, opaque. Blend writes premultiplied colour through
+  `PREMULTIPLIED_ALPHA_BLENDING`, the 3D target's and the composite's
+  convention, depth-tested and not written.
+- **Draw order** (`draw3d/group.rs`): a 24-byte key — the order, one
+  `u64`: for the opaque and masked the pipeline packed `class << 3 | sides
+  << 2 | winding` above the material's slot, for the blended their class
+  alone — then the mesh's slot, the view depth, the entity index. Opaque and masked: one draw per pipeline, material and mesh, the
+  meshes of one pipeline and material by their nearest instance (stage
+  135's early depth rejection, kept within a material). Blended: after all
+  of them, **back to front by each instance's box centre**, consecutive
+  instances of one pipeline, material and mesh merged into a draw. Sorting
+  by centre is Unity's and Godot's; two transparent meshes that pass
+  through each other can still sort wrong, which only order-independent
+  transparency solves (not in 0.5).
+- **Light** (`fanalor-scene` `directional_light3d.rs`, `environment3d.rs`,
+  `lighting3d.rs`): **`DirectionalLight3D { color, energy }`** (white and 1
+  not written), shining down its entity's −Z. One lights a view: the one on
+  the lowest entity index — a list is 139's — the rest warned about once,
+  as is a light with a negative or non-finite colour or energy (skipped for
+  the next, and not counted among the lights "more" than the one used).
+  **`energy` is the light units' stored value**: illuminance
+  over K, so `color · energy` is what the shader multiplies by, Simple
+  units' fixed EV100 15 exposure maps K to 1, and Physical units (142) show
+  the same number as lux. **`Environment3D { ambient }`** (linear RGB, the
+  sky's luminance over K): on the camera's entity it is that camera's,
+  otherwise the world's — the lowest-index one on an entity with no camera,
+  the rest warned about once. **With none, the ambient is a dim 0.1 grey**,
+  so a first scene with no light is still seen: Godot's default
+  environment lights by its clear colour, Bevy's `AmbientLight` by a dim
+  white; an `Environment3D` of black makes the dark. Both components are
+  registered, so the bridge and the MCP server set them.
+- **`MeshInstance3D::material: Option<AssetPath>`** (not written when
+  `None`): none, a material not loaded yet, or one that cannot draw is
+  the default white standard, the last warned about once per entity (a
+  sprite material on a mesh, or the store's error). The color multiplies
+  the base colour. Two shipped scenes changed: `scenes/shapes3d.ron` and
+  `scenes/mixed3d.ron` name the new `materials/unlit.material.ron`, so
+  their flat colours stay what their tests and web tests pin, unlit; the
+  stage-136 test helpers do the same.
+- **The frame** (`fanalor-core` `draw/world3d/`): before a frame,
+  `resolve_materials` loads every mesh's material and the images it names
+  (`mesh_instance3d::resolve_world`), so the draw list and the frame read
+  the stores unchanged; `Surfaces` keeps one GPU material per handle and
+  the default, remade when `is_current` says. A data slot whose image would
+  not load is left empty (the checker as normals would be nonsense), a
+  colour slot shows the checker; a render texture named as an image is
+  left empty and warned about once — the frame's producer-before-consumer
+  order does not read surface images yet, and a camera must never sample
+  the texture it draws into.
+- **Editor**: the mesh's inspector names its material (typed or dropped)
+  and **New surface material** writes one (`materials/surface[-N]`);
+  under it, **surface material** edits the file through `SurfaceDoc` —
+  fields per block, path fields texture images drop on, colour pickers
+  (`color_edit_button_rgba_unmultiplied` and `_rgb` take linear colour and
+  show sRGB). **The file is shared**, as Unity's material inspector and
+  Godot's `StandardMaterial3D` resource are: an edit is written when it
+  settles (no drag, no popup, nothing typed) — or, mid-drag, when the
+  inspector switches to another material's file (`SurfaceDoc::switch_to`:
+  the switch ends the edit), or on any frame once nothing is busy, a mesh
+  selected or not — the material reloaded so every mesh draws it that
+  frame, and it is not in the scene's history. The file's leading comments
+  are kept (`fanalor_assets::leading_comments`, which `cargo xtask migrate`
+  now calls too); a write that fails is shown under the fields and not
+  retried until the draft changes. The
+  **live preview** is `UiFrame::surface_preview(key, size, source)`:
+  `SurfacePreviews` draws each preview asked for after the layout — again
+  only when its numbers, images or the 3D format changed — a metre sphere
+  under a key light into a target egui samples through its raw view, an id
+  from the next frame (the viewport's one-frame rule); one not asked for
+  in 120 draws (`KEEP_DRAWS`) is let go, its target and its egui id
+  (`EguiLayer::free_view`) with it. The asset browser's tile for a surface
+  material is the same preview, small — which loads each material file a
+  tile is drawn for into the session's `Materials`, as a texture tile
+  uploads its texture: the browser's cost is what is on screen, cached for
+  the session, and a broken material is warned about once when its tile
+  first shows, as it would be when a mesh first named it. Create ▸ 3D ▸
+  Directional Light and ▸ Environment; inspector sections for both.
+- **Streamed loads prefetch surface images**:
+  `format::surface_texture_paths` reads each mesh's material file on the
+  loader's worker (`fanalor_assets::read_material_file`) and lists its
+  images with the sprites' (`texture_paths`), so they are decoded before
+  the meshes naming them spawn.
+- **What the engines do**: Godot's `StandardMaterial3D` is a resource the
+  inspector edits in place, shared by every mesh using it, with shading
+  mode `Unshaded`, transparency `Alpha` / `Alpha Scissor` / `Alpha Hash`
+  and a cull mode; Unity URP's Lit has Surface Type Opaque/Transparent,
+  Alpha Clipping and Render Face; Bevy's `StandardMaterial` is glTF's
+  inputs with `AlphaMode::{Opaque, Mask, Blend, …}`, `double_sided`,
+  `unlit` and `perceptual_roughness` 0.5; Filament defines the maths. We
+  take glTF's inputs as Bevy does (an imported model needs no translation),
+  Filament's BRDF, Bevy's defaults, and Godot's and Unity's shared,
+  edited-in-place material file.
+- **Tests**: `surface/standard.rs` (the UV transform as KHR's to 10⁻⁶,
+  broken numbers the identity; a cutoff kept in 0..1), `surface/uniform.rs`
+  (the block's fields, NaN refused), `surface/brdf.rs` (GGX covers the
+  surface once, ∫D(n·h)dω = 1 to 2·10⁻³ at four roughnesses; Fresnel f0
+  head on and 1 grazing; G within 0..1; a white rough dielectric lit head
+  on is 1/π + 0.04/4π, under a white sky 1 to 10⁻²; a metal's mirror highlight over 20× its off-angle
+  value; a mirror highlight near grazing capped at 4096, every curve finite
+  for inf and NaN), `surface.rs` (the shader validates with naga; 5 textures, 1
+  sampler, blocks of 96 and 144 bytes, 5 of 15 inter-stage locations,
+  against `downlevel_webgl2_defaults`), `lighting.rs` (toward the light,
+  colour × energy, NaN ambient refused, orthographic marked),
+  `headless_surface.rs` (a white unlit material reads 255 ±1; the BRDF
+  within 2/255 of the CPU at 169 pixels each — measured 1; both normal maps; a UV offset of a
+  quarter moves a 4-texel strip by one texel, wrapping; a mask cuts at 1
+  and 4 samples; a quarter-opaque blue over red reads 225, 0, 137 ±1; a
+  double-sided plane's back lit as its front; a mirrored wall lit as the
+  unmirrored; the metallic × roughness sphere grid, each smooth sphere's
+  peak above the rough one's), `headless_surface_overflow.rs` (a
+  mirror-smooth sphere's rim lit from behind and a sphere of emissive
+  10³⁰, bloom on, exposed to 10⁻⁴, through every curve: 0 saturated
+  pixels — 794 before the cap and the hardening — the glow drawn),
+  fanalor-assets' `materials/tests.rs` (the 0.4 file loads as `Sprite`; NaN
+  and inf read as defaults, a sprite uniform's as 0, each warned; a
+  `standard` block in a sprite file and `uniforms` in a surface file
+  warned; a surface block loads, defaults filled; a bad
+  texture path and a shader refused with why; the editor's writer reads
+  back equal, writing nothing a surface does not use), `draw3d/
+  material_tests.rs` (three blended instances drawn 9, 6, 4.5, 3 m back to
+  front after the opaque, in either spawn order, three draws; opaque draws
+  grouped by material, masks after; a sprite material on a mesh warned once,
+  one not loaded quietly the default), `lighting3d.rs`, the component
+  round trips, `surface_doc.rs` (an edit written only once settled, the
+  material reloaded; a switch mid-edit writes the draft and keeps the
+  file's comments; NaN reads as the default and writes nothing; a failed
+  write kept, not retried until the draft changes),
+  `draw/world3d/previews.rs` (drawn once, transparent corner, gold lit
+  toward the light by 60 levels, drawn again when rougher, not when
+  unchanged, let go with its id after 120 draws unasked), `fanalor-core/tests/materials3d.rs` (the shipped
+  scene: the unlit sphere AgX of its colour ±2, every lit sphere 30 levels
+  brighter toward the light, the gold's peak 100 over the iron's, the box
+  through the glass, the grate's bars and holes; two blended quads in
+  either spawn order the same picture, the middle pixel within 2/255 of
+  blue over green over red and not of the reverse). Web:
+  `materials3d.mjs` on WebGPU and WebGL2 — the floor, the unlit sphere and
+  the glass in the native frame's colours within 6, no magenta.
+- **Bench** (`draw3d`, release, this container; no materials store, so
+  every instance the default):
+
+  | Benchmark | Stage 136 | Stage 137 |
+  | --- | --- | --- |
+  | `draw3d/cull-group/10k` | 1.32 ms | 1.47 ms |
+  | `draw3d/cull-group-jobs/10k` | 1.21 ms | 1.34 ms |
+
+  `fanalor-bench compare`: +11 %, inside the 30 % limit. First measured at
+  +19 % and +29 % with a 32-byte key carrying both handles' generations
+  and a comparator that split the blended on every comparison; a handle's
+  slot alone tells two live meshes or materials apart within one frame, so
+  the key went back to 24 bytes — the order (pipeline above material, or
+  the blended class alone) as one `u64` — and the runs read the rest off
+  the candidates. What is left is the bigger candidate (the material, its
+  class and sides) and a material lookup per instance.
+- **Not yet**: ~~point and spot lights,
+  several directional lights, light layers~~ (built in 139); ~~shadows~~ (built in 140); ~~an HDR
+  sky that lights — metals reflect only the ambient's constant sky, so they
+  are dark~~ (built in 141); ~~physical units and exposure~~ (built in 142); mipmaps, anisotropic
+  filtering and a per-material sampler — surfaces always sample linearly
+  and repeat, whatever the project's texture filter; a second texture
+  coordinate set per slot (glTF's `texCoord`); a 3D surface showing a
+  render texture; vertex colours; per-instance overrides of a material's
+  numbers beyond the tint; material edits in an undo history of their
+  own; a preview whose mesh and light can be chosen; order-independent
+  transparency; the editor's 3D view (145).
+
+### A surface material may write its own `surface()`, composed around the engine's vertex stage and lighting (stage 138)
+
+"Materials", built for custom surfaces. It mirrors *A sprite material is a
+WGSL fragment function and its uniforms* (stage 83) as stage 137 mirrored
+its file: the game writes one function, the engine keeps the vertex stage,
+the passes and the lighting, the shader is checked when it loads, and a
+broken one is a material with an error, never a crash.
+
+- **The format** (`fanalor-assets` `material.rs`, `material/custom.rs`): a
+  `domain: Surface` file may name `shader: "materials/x.wgsl"` (refused
+  until now), with `uniforms` by stage 83's rules (`f32`, `vec2`, `vec4`,
+  name order, ≤ 256 bytes, NaN read as 0 and said), **`textures: {"noise":
+  Data("textures/noise.png"), "decal": Color("…")}`** — at most four, by
+  WGSL name, colour decoded from sRGB, data read as stored (Godot's
+  `source_color` hint, the other way round: a picture says so, as in our
+  standard slots) — and **`lighting: Lit | Unlit`** (Lit not written).
+  Without a shader, the three are ignored and each said once a read (the
+  standard's own `unlit` is the knob there). `MaterialFile::
+  surface_texture_paths` lists the standard's images and its own, which
+  the scene loader's prefetch and the frame's resolve both read.
+- **The composition** (`render3d/surface/compose.rs`): `compose_surface`
+  writes the material's source **first** — WGSL resolves module scope in
+  any order, so naga reports an error at the `.wgsl`'s own line (`wgsl:3:24`
+  is line 3 of the file) — then `struct Material` at group 1 binding 7
+  (raised to a 16-byte alignment: WebGL2 refuses a uniform binding of 4 or
+  8 bytes, found by the web test), its textures at 8–11, the prelude
+  (`shaders/surface3d.wgsl`: the bindings, the vertex stage, `SurfaceInput`,
+  `Surface`, `standard_surface(in)`, `surface_uv(in)`, `light_surface`) and
+  the entry points. `SurfaceInput` hands the fragment's position, world
+  point, normal and tangent frame (turned to the side seen), the mesh's UV,
+  the tint, the way to the eye, `front_facing` and **`time`** (seconds,
+  wrapped at an hour — Godot's `TIME` and Bevy's `globals.time` wrap there
+  too — carried in `Frame3D`'s spare `ambient.w`, so the frame block stays
+  144 bytes; `Scene3D::time`, the loop's clock wrapped in `f64` first).
+  `Surface` returns base colour, alpha, metallic, roughness, a world
+  normal, emissive and occlusion — the standard's inputs, so a custom
+  surface is lit exactly as a standard one is. **The standard surface is
+  the same composition** of a `surface()` returning `standard_surface(in)`:
+  one shader path, so `headless_surface.rs`'s BRDF and normal-map pins
+  cover custom surfaces too, and the restructure moved no pixel of them.
+  `Unlit` composes `surface_color` as the base colour, the lighting dead
+  code. Godot's spatial shader (write `ALBEDO`, `render_mode unshaded`)
+  and Bevy's `ExtendedMaterial` (start from the standard, change a part)
+  are the shape; Unity's Shader Graph and an HLSL surface shader the
+  rejected one (as in stage 83: no graph, no vertex stage).
+- **The entry points** (`SURFACE_ENTRIES`): the main pass's `fs_opaque`,
+  `fs_mask`, `fs_mask_coverage`, `fs_blend`, and **`fs_cutout`** — no
+  colour, `surface()` run for its alpha and discarded under the cutoff:
+  the masked fragment stage of a depth-only pass, so a dissolving or
+  leafy material casts (140) and picks (146) as it is drawn. The spec
+  named three entry points (main, shadow, ID); the ID pass writes an id
+  per instance `Instance3D` does not carry yet, so its entry is 146's,
+  around the same `surface()`. Mask coverage writes its colour whole (the
+  fix to stage 137's review fix, *A mesh draws…*'s Alpha line), custom or
+  not.
+- **Checked before compiled** (`render3d/surface/shader.rs`):
+  `SurfaceShader::new` parses, refuses any resource bound but the
+  composer's — a material's own `@group`/`@binding` is a pipeline-layout
+  mismatch, which wgpu reports as a device error, not to the caller — and
+  validates with naga. **Its revision is its source's hash**: the same text
+  is one pipeline whichever material or preview composed it, a standard
+  surface written out as a custom one shares the standard's, and an edit
+  is a new one. The spec's key named the material's revision; the store's
+  counter would have made the editor's draft (composed outside the store)
+  collide with it, and a hash of what is compiled is what a pipeline
+  depends on.
+- **A broken material draws its standard block** — what its `surface()`
+  would have started from — its error on `Material::error`, logged once a
+  read ("its meshes draw its standard block") and shown in the inspector;
+  a missing `.wgsl` likewise, its path kept so writing the file reloads
+  it. A standard texture path that is no asset path still leaves no
+  surface (the default white, as in 137). Five textures, a bad name, a
+  uniform that will not lay out, a binding of its own: the same fallback,
+  each with its reason. `Material::surface` no longer hides a surface
+  behind an error. A texture named with no image yet (the inspector's
+  Add) is a slot that reads white, not an error: `CustomTexturePath::path`
+  is an `Option`, so the slots keep their order.
+- **The GPU side**: group 1 grows to binding 11 for every material — the
+  custom block (a zeroed 256 bytes for a standard one) and four textures
+  (white when unnamed) — so one pipeline layout serves all; 5 standard + 4
+  custom = 9 sampled textures, 12 with 140's and 141's three, of WebGL2's
+  16 (asserted against `downlevel_webgl2_defaults`), and three uniform
+  blocks a fragment stage. `CustomShading` (the shader and its block) and
+  `SurfaceTextures::custom` (`CustomImage`: a texture and its
+  `TextureSpace`) make a `SurfaceMaterial3D` through
+  `Renderer::custom_surface_material`; `is_current` compares the shading
+  too. `SurfaceKey` gains `shader` (the revision) and `vertex`
+  (`SurfaceVertex::Plain`, skinned is 155's) — the spec's full key with
+  the pass. **`SurfaceBank` keeps a custom shader while a material holds
+  it**: a `Weak` to its `Arc<SurfaceShader>`, its module and pipelines let
+  go once that no longer upgrades — an edited material's old shader, a
+  closed preview's draft — and never because it was not drawn for a while
+  (the first fix counted 600 shots, so a culled or absent material's
+  pipelines were rebuilt, a hitch, when it came back). The standard's are
+  kept for the bank's life.
+- **What naga passes, a GPU may still refuse — never a black frame.**
+  naga 30 lifts WGSL's fragment uniformity rule
+  (`DISABLE_UNIFORMITY_REQ_FOR_FRAGMENT_STAGE`, `valid/analyzer.rs`),
+  Chromium's Tint holds it: a `textureSample` or `dpdx` inside an `if`, or
+  `standard_surface(in)` called there, passes the load-time check, then
+  Tint refuses the module, and every command buffer drawing with a
+  pipeline built from it is invalid — the reviewer's branchy `scroll.wgsl`
+  blacked out the whole WebGPU frame. So `SurfaceBank` makes a custom
+  shader's module and each of its pipelines **inside a validation error
+  scope** (`surface/check.rs`, `GpuCheck`), and draws them only once the
+  scope has answered with nothing; until then — at once on wgpu-core, a
+  promise later on WebGPU — and for good if it answers with an error, the
+  draws use the standard pipeline of the same alpha, sides and winding,
+  so the material shows its standard block, and the refusal is logged once
+  with the GPU's own message (Tint's, with its caret) and a hint (sample
+  first, then `select`). **On WebGPU the scope is the browser's own**
+  (`webgpu_errors.rs`, through `Device::as_webgpu`): wgpu 30's WebGPU
+  backend panics converting the `GPUValidationError` a scope hands back
+  ("Unexpected error", `Error::from_js`), found by the web test.
+  **Uncaptured errors log instead of panicking**, engine-wide
+  (`context/errors.rs`): wgpu's default handler panics on any; ours logs
+  each distinct message once — digits folded, so the same error on
+  another object is one, and at most 64 (`MAX_SAID`), counted past it —
+  and counts them all (`GpuContext::uncaptured_errors`), through the
+  browser's `onuncapturederror` on WebGPU for the same reason. **On a
+  headless device in a debug build it then panics** (the re-review: with
+  only a log, an invalid buffer made by an engine bug passed every
+  headless test): a headless device is a test's or a tool's, and a game's
+  own shaders never reach the handler, their banks catching them in
+  scopes. Pinned by `context/errors.rs` (a stray mapped buffer of 3 bytes
+  panics headless, said and counted first; 192 messages of one shape said
+  once, 192 distinct ones capped at 64, all 384 counted). A lost device is not
+  one of these: its own callback still says so as an error. Two cases
+  are refused at load instead, natively, because they would fail at
+  pipeline creation on every backend or on WebGL2 alone: an `override`
+  (the engine sets no pipeline constants; one left unset panics in
+  `create_render_pipeline`), and anything naga cannot write as WebGL2's
+  GLSL ES 300 — `textureNumLevels`, `pack4x8unorm` — checked per entry
+  point by `naga::back::glsl` (a direct `naga` dependency of
+  fanalor-render, for its `glsl-out`), only when the composed text changes.
+  **Sprite materials take the same protection** (the review's last
+  item): `material::validate` refuses an `override` and runs the same
+  GLSL ES 300 check (`shader_check.rs`, shared), and `MaterialBank` makes
+  each pipeline in the same scope (`gpu_check.rs`, shared) and draws a
+  material only once the GPU has taken it — meanwhile and when refused,
+  its sprites draw plainly, stage 83's fallback for a broken material,
+  the refusal said once. Before, a sprite shader Tint refused made every
+  sprite pass drawing it invalid on WebGPU. Pinned by `material/bank/
+  tests.rs` (a shader binding what the layout lacks: refused, drawn
+  plainly, the other material drawn through its own, 0 uncaptured
+  errors, not made again), `compose.rs` (an `override` and
+  `textureNumLevels` refused), and the refusal fixture below.
+- **Colour buttons write only on change**, everywhere in the editor
+  (`panels/colour_edit.rs`): egui's `color_edit_button_*` round-trips the
+  colour through HSV each frame it is drawn and writes the result back —
+  about nine colours in ten an ulp off — so a field handed to it directly
+  changed while merely shown: selecting a mesh rewrote its
+  `.material.ron` and reloaded it (the standard block's colours, stage
+  137's), a sprite material's colour uniform (stage 83's) and every
+  component colour drifted under a still inspector. `rgba` / `rgb` take a
+  copy and assign it on `changed()`; all 25 call sites go through them.
+- **Materials are trusted content**, as in Godot and Unity: a
+  `surface()` that loops forever is a lost device, and a huge source costs
+  naga's parse, validation and GLSL writing on the main thread when it
+  loads. Nothing here sandboxes a shader; the checks are for mistakes, not
+  malice.
+- **Draw order groups by shader** within an alpha class, sides and
+  winding (`draw3d/group.rs`): the order key holds 16 bits of the shader's
+  revision (0 for the standard) between the pipeline bits and the
+  material's slot, so the materials of one custom shader sit together and
+  the pass switches pipelines once per shader, not per material. A clash
+  of two shaders' bits only interleaves them.
+- **Hot reload**: `Materials::reload` already reloaded every material
+  naming a changed shader, but **the file watch dropped `.wgsl`** — no
+  texture, scene or project extension — so editing a stage-83 sprite
+  shader on disk never reloaded either; `watch::is_shader` adds it. The
+  frame remakes a GPU material whose shading changed (`is_current`), under
+  the same handle. `Headless::reload(path)` applies a change as the watch
+  does, for tests without its timing.
+- **Editor**: under the standard block, **custom surface**: the shader's
+  path (dropped or typed), `lighting`, a field per uniform (a colour past 1
+  — light, not paint — as four numbers, since the picker would clamp it;
+  any value written only when changed), a row
+  per texture (path, Color/Data), each removable, and rows to add a
+  uniform of a kind or a texture (four at most). **The live preview
+  recompiles on edit, not on frame** (`surface_doc/draft.rs`): the draft is
+  composed every frame — a string — and checked only when the composed
+  text changes; a uniform's value is the block's, so dragging it never
+  recompiles. The draft's shader text is read again when the store's
+  revision of the material changes (the `.wgsl` edited elsewhere). Its
+  error, else the store's for the file as saved, is shown above the
+  preview in monospace, naga's caret under the line. The asset browser's
+  tile of a custom material draws it too (its `SurfaceSource` carries the
+  shading).
+- **Tests**: `surface/custom_tests.rs` (composes valid from the standard
+  one, every entry point, `fs_cutout` with no output; Unlit composes the
+  base colour; the same source is the same revision, the standard is
+  composed once a process; a missing field says `nope`, a missing or
+  mistyped `surface()` refused; five textures and bad names refused, four
+  fit as 9 of 12 sampled textures; an own binding refused, one past the
+  named textures too; the block 16, 32, 16 bytes for a lone `vec2`, a lone
+  `f32`, none), `headless_surface_custom.rs` and `_bank.rs` (the shipped world tint at 8
+  pixels within 1/255 of `mix(start, end, fract(x / period))`, the square
+  moved under the view and the colour unmoved; the shipped scroll moving a
+  4-texel strip one texel a second at 0–3 s and at 3601 s (wrapped); a
+  128 texel read as data 0.502 and as colour 0.216, times a uniform, ±1;
+  the shipped dissolve cutting texels 0 and 100 and keeping 140 and 255
+  against 0.45, at 1 and 4 samples; a custom surface returning the
+  standard drawing the standard pixel for pixel, lit; an edited shader's
+  pipelines let go once no material holds it, the standard's kept; the four
+  on spheres, the dissolved one with holes), fanalor-assets'
+  `materials/custom_tests.rs` (the shipped dissolve composed, its block's
+  offsets 0 and 16, its texture after the standard's as data; a broken
+  shader the standard block with `nope` in its error; a binding of its own
+  the same; broken and mended under one handle by writing the `.wgsl`; a
+  missing `.wgsl` reloaded once written; five textures refused, standard
+  drawn; blocks without a shader warned; the writer reads back), the
+  watcher's `tests/watch.rs` (a rewritten `.wgsl` arrives),
+  `surface_doc/draft.rs` (a value does not recompile, a texture does; a
+  broken file read again at the store's next revision only),
+  `surface_doc.rs` (the custom fields written and drawn), and
+  `fanalor-core/tests/custom3d.rs` (the shipped `scenes/custom3d.ron`: the
+  floor warm a quarter through a band and cool three quarters through,
+  the bands sphere the stripes' bytes as data through AgX ±2 and none of
+  the sRGB readings within 6, the dissolve's rim over 100 pixels; its
+  shader broken under the running session — drawn whole, grey, no rim,
+  said once with `nope` at `wgsl:3:` — and mended to red the next frame).
+  Web: `custom3d.mjs` on WebGPU and WebGL2 — the bands in the native
+  frame's colours within 6 (3 900 and 9 900 pixels on each), the rim 362
+  on each, no magenta; it found the 16-byte rule.
+- **The review's fixes are pinned by** `surface/bank_tests.rs` (a shader
+  binding what the layout lacks, made unchecked, caught in its scope:
+  marked broken, its draws on the standard's pipeline, 0 uncaptured
+  errors, not made again, its mark gone with its last holder),
+  `headless_surface_custom_bank.rs` (a held shader kept through 1000
+  shots undrawn, let go the shot after its last `Arc` drops),
+  `custom_tests.rs` (an `override` refused; `textureNumLevels` and
+  `pack4x8unorm` refused as WebGL2 cannot run them, the standard writing
+  as GLSL ES 300; a texture named `standard`, `frame`, `surface_uv`,
+  `Surface`, `fs_mask` or `material` refused by name, one clashing with
+  the source's own function reported at `wgsl:1:`; the uniformity opt-out
+  taken as the source's first line), `material/compose.rs` (a sprite
+  material's block 16 bytes for a lone `f32` or `vec2`),
+  `panels/colour_edit.rs` (64 colours shown three frames each through
+  `rgba` and `rgb` bit for bit, while the plain button changed more than
+  10 of them), `draw3d/material_tests.rs` (two materials of one custom
+  shader drawn together after the standard's, though a standard one's
+  slot lies between theirs), fanalor-assets' `custom_tests.rs` (a texture
+  named with no image a white slot, the shading compiled),
+  and **the refusal fixture** — not a sample: the deliberately broken
+  materials live under `crates/fanalor-player/web/test/fixtures/` with
+  their own `refusals.build.ron`, which only `refusals.mjs` builds, so the
+  guide's samples stay clean. A sphere and a sprite bar whose shaders
+  sample inside a branch, beside a plain sphere and bar:
+  `fanalor-core/tests/refusals.rs` draws both branchy ones as written
+  natively (yellow, blue); `refusals.mjs` requires on WebGPU the
+  sphere's standard block (red, 15 650 pixels, none yellow) and the bar
+  plain (orange, 11 340, none blue) with the plain ones drawn (15 657 and
+  11 340), each refusal logged once with Tint's message — and on WebGL2
+  both as written.
+- **Bench** (`draw3d`, release, this container) after the shader group
+  joined the order key: `cull-group/10k` 1.23 ms, `cull-group-jobs/10k`
+  1.12 ms against stage 137's 1.47 and 1.34 — `fanalor-bench compare`: no
+  regression (the container's noise is of this size; the key is still 24
+  bytes, the candidate 2 bytes longer).
+- **What the engines do**: Godot's spatial shader writes `ALBEDO`,
+  `ROUGHNESS`, `NORMAL`… into the engine's lighting, `render_mode
+  unshaded` compiles it out, `TIME` wraps at an hour by default, a
+  `uniform sampler2D` is declared in the shader and its `source_color`
+  hint picks sRGB; Unity's surface shaders (built-in pipeline) filled a
+  `SurfaceOutputStandard`, URP's Shader Graph is a graph; Bevy's
+  `ExtendedMaterial` wraps `StandardMaterial` and edits its `PbrInput` in
+  WGSL. Ours is Godot's model with Bevy's start-from-the-standard and
+  stage 83's file: textures and uniforms are named in the file, not the
+  shader, so the inspector edits them and the shader cannot bind anything
+  the layout does not have.
+- **Not yet**: per-instance uniform overrides (a mesh's own values over
+  the file's, as a sprite's `SpriteMaterial` has); materials writing the
+  vertex stage (wind, displacement); a custom texture's own sampler or
+  mipmaps; a preview that animates (a preview of a time-driven surface is
+  drawn once, at time 0, and again when the material changes); line
+  numbers of a 2D sprite material's errors (its source still follows the
+  prelude); the editor's loop waking on a file change by itself — the
+  watch is drained when the loop next runs, so a change on disk shows
+  with the next event (pre-existing, 2D alike). **Fixed in review**: stage
+  83's sprite materials composed their uniform struct at its raw size, so
+  one `f32` or `vec2` failed on WebGL2 with `UnalignedShader` (a panic);
+  `material::compose` now declares it with `wgsl_struct_aligned`, pinned
+  by `compose.rs`.
+
+### A view's lights are one array; each instance is lit by the eight that matter most to it (stage 139)
+
+"Lights, shadows and the environment", built for every light but the
+shadows and the image-based sky. Forward with a per-object list, as
+Godot's Mobile and Compatibility renderers do, because WebGL2 has no
+storage buffers for a clustered grid; one path on every backend.
+
+- **The components** (`fanalor-scene`): `PointLight3D` (Godot's
+  `OmniLight3D`) and `SpotLight3D` (`color`, `energy`, `range` 5 m,
+  `inner_angle` 30°/`outer_angle` 45° from the axis, up to 90°, glTF's
+  angles), several `DirectionalLight3D`, and `layers` (every bit by
+  default) on each; `MeshInstance3D::light_layers` (the first layer by
+  default, a `Sprite2D`'s rule). A light shines down its entity's −Z from
+  its world position; the range is metres, not scaled with the entity
+  (Unity's and Godot's). Defaults are not written. `problem()` on each —
+  a negative or non-finite colour, energy or range, a non-finite cone
+  angle — is shown by the inspector and warned once by the frame, and the
+  light lights nothing (a cone angle past 90°, below 0 or an inner past
+  the outer is drawn clamped); one that gives nothing (energy 0, range 0, no layers) is
+  skipped quietly. Shared colour/energy rules live in `light3d.rs`.
+- **Falloff** (`render3d/lighting/falloff.rs`, `surface3d_light.wgsl`,
+  number for number): Filament's `w / max(d², 1 cm²)` with the smooth
+  window `w = (1 − (d²/r²)²)²` — zero at `range` with zero slope, finite at
+  the light; a spot's cone is Filament's `saturate(cos·scale + offset)²`,
+  scale and offset precomputed, a point light scale 0 and offset 1 so the
+  shader has no branch. A spot's `energy` is its intensity whatever the
+  cone (Filament's decoupled spot): widening lights more, not dimmer. The
+  stored `energy` is the light units' (*Light units*): candela over K.
+- **Gathering** (`lighting3d::gather`, per camera, per frame): directional
+  lights sorted by entity; past `MAX_DIRECTIONAL` (4) the dimmest dropped.
+  Point and spot lights whose reach sphere the view's frustum touches
+  (`Frustum::intersects_sphere`); past `MAX_PUNCTUAL` (128) those
+  mattering least to the eye — intensity over `1 + gap²`, the gap from
+  the eye to the sphere — dropped. The kept lights go in **entity order**,
+  so the array does not reshuffle as the camera turns. The camera's own
+  `Environment3D` wins, else the world's (lowest index; the rest warned
+  once), else the default.
+- **The uniform** (`LightsUniform3D`, group 0 binding 1): counts, 4
+  directional at 32 bytes (toward, colour × energy), 128 point/spot at
+  **48 bytes** (position and `1/r²`, colour × energy and cone scale, axis
+  and cone offset) — 6 288 bytes. A test holds it with 140's four
+  cascades and 141's nine SH coefficients inside WebGL2's 16 KiB. A broken
+  light keeps its slot, zeroed, so indices chosen for it stay valid.
+- **The per-instance list** (`LightList3D`, `lighting3d::pick`,
+  `DrawList3D::light`): each drawn instance's 8 point/spot lights by
+  estimated contribution — intensity through the falloff at the nearest
+  point of its world box, 0 outside range, cone (tested against the box's
+  bounding sphere) or layers; ties to the lower entity, so the choice is
+  stable frame to frame. Carried as eight `u8` indices and a bit per
+  directional light (the layers' answer for the suns) in one `Uint32x3`
+  instance attribute, so lights never split an instanced draw. An
+  instance reached by more than 8 is counted; the frame warns once a
+  session with the count and the most reached. Past 65 536
+  instance × light pairs the choosing runs on the job pool, in chunks of
+  at least 256 instances.
+- **The environment** (`Environment3D`, `frame_uniform.rs`,
+  `environment3d.wgsl`): `ambient × ambient_energy`; `background: Clear |
+  Color | Gradient { top, horizon, bottom }` — `Clear` the camera's clear
+  as before, `Color` the clear, `Gradient` a sky linear in the elevation
+  angle, drawn by `sky3d.wgsl` as one triangle at depth 0 (the far plane,
+  reversed Z) tested `GreaterEqual` without writing, after the opaque and
+  masked draws and before the blended — so it lands only where nothing
+  was drawn, per sample under MSAA, and blends sit over it. An overlay
+  shot draws no sky (it would hide what is under it). **Fog**: Filament's
+  height fog, `density · e^(−falloff·(y − height))` integrated exactly
+  along the eye ray, `1 − e^(−∫)`; `falloff` 0 is distance fog;
+  `sky_tint` mixes in the sky along the eye ray (Godot's aerial
+  perspective, a flat background counting as a one-colour sky). Applied
+  in `surface_color` to lit and unlit surfaces alike, before the light
+  cap; not to the sky.
+- **Editor**: Create ▸ 3D ▸ Point Light and Spot Light; inspector
+  sections for both, the directional's layers, a mesh's light layers, and
+  `Environment3D`'s ambient energy, background (a gradient starts from
+  `Background3D::DAYLIGHT`, Godot's procedural sky colours) and fog.
+- **Tests**: `headless_lights3d.rs` — a point light's falloff within 2/255
+  of the CPU and zero at its range, finite on the surface; a spot's cone
+  whole within the inner angle and dark past the outer (±1°); two suns
+  adding and an instance's bits choosing between them; an instance lit by
+  the lights its list names and no other; fog by distance and height and
+  tinted by the sky; the sky behind geometry only and under a blend, at 1
+  and 4 samples; every kind at once inside the budget.
+  `lighting3d/tests.rs` — suns down −Z, five dropped to four by
+  brightness; reach culling; 129 in view dropped by the eye's weight;
+  nine on a mesh keep the eight brightest; the choice stable as the
+  camera moves, ties to the lower entity; layers, reach and cones bound
+  it; the camera's environment wins. `world3d/lights.rs` — each cap said
+  once with its count. `fanalor-core/tests/lights3d.rs` — the shipped
+  `scenes/lights3d.ron` (dusk: three coloured lamps on a wall, a spot's
+  cone on the floor, two suns, a gradient sky, pillars receding into fog,
+  a sphere ringed by ten small lamps): the lamps' colours, the cone, the
+  sky, the farthest pillar faded into it, the crowded sphere lit by its eight (despawning the dimmest
+  changes none of its pixels), each sun adding to the floor. Web:
+  `lights3d.mjs` on WebGPU and WebGL2, in CI — the three lamps' glows
+  and the sky in the native frame's colours, the same counts on both.
+- **Bench** (`lights3d`, release, this container): 128 lights, 2 000
+  visible instances, gather and pick:
+
+  | Benchmark | Median |
+  | --- | --- |
+  | `lights3d/pick/128x2k` | 1.04 ms |
+  | `lights3d/pick-jobs/128x2k` | 0.47 ms |
+
+- **What the engines do**: Godot's Forward+ clusters lights, its Mobile
+  and Compatibility renderers give each object 8 omni and 8 spot lights
+  chosen on the CPU; Unity's URP Forward caps per-object lights at 8
+  (Forward+ clusters); Bevy clusters on every backend, binning on the
+  CPU and fitting the cluster data into uniforms on WebGL2. Ours is Godot's Mobile shape with one budget of 8 for
+  point and spot together; the array's layout is the one a clustered
+  lookup would index, so Forward+ for WebGPU/native can come later beside
+  it when a measured scene needs more than 8 lights on one mesh.
+- **Not yet**: clustered forward; ~~shadows~~ (built in 140); ~~a panorama sky and
+  image-based light~~ (built in 141); ~~physical units and exposure~~ (built in 142); a light's
+  gizmo (its range, its cone) in the 3D view (147); volumetric fog; light
+  cookies; area lights.
+
+### One sun a view casts shadows, through cascades fitted to spheres and snapped to texels (stage 140)
+
+"Lights, shadows and the environment", built for the shadows bullet:
+one directional light, cascaded. It mirrors nothing in 2D — the 2D
+lights' shadows are polygons cast on the CPU (*2D lights*), a 3D
+shadow map has no 2D twin — and changes no 2D type.
+
+- **The components** (`fanalor-scene`): `DirectionalLight3D::shadows:
+  Option<Shadows3D>` (`None`, the default and not written, casts none —
+  Godot's default too) with `cascades` 1–4 (3), `max_distance` (100 m,
+  Godot's), `bias` (0.5 texel), `normal_bias` (2 texels) and
+  `split_blend` (0.75), each not written at its default;
+  `MeshInstance3D::cast_shadows` and `receive_shadows` (true, not
+  written). `Shadows3D::problem()` — a distance that is not positive, a
+  cascade count out of 1–4, a negative or NaN bias, a blend out of 0–1 —
+  is shown by the inspector and warned once; the light draws with the
+  numbers kept in range (`ShadowSettings3D::sanitized`), or, with no
+  distance, casts none. **One sun a view casts**: of the directional
+  lights the view keeps (the four), the first by entity whose shadow can
+  be drawn (`Gathered3D::shadow`); a second is drawn unshadowed and said
+  once with the one that casts (`world3d/lights.rs`). The map's side is
+  the project's: `default.render.ron` gains `shadow_resolution` (2048,
+  URP's; a power of two from 256 to 8192, refused otherwise as `msaa`
+  is, edited in Project Settings), cut to the device's
+  `max_texture_dimension_2d` (2048 is all WebGL2 promises) and said once
+  (`Renderer::shadow_resolution`). The file's version stays 1: the field
+  has a default, so every file written before reads as it did.
+- **The cascades** (`render3d/shadow/`, CPU): `cascade_splits` is the
+  practical split — each split `split_blend` of the way from the uniform
+  `n + (f − n)·i/k` to the logarithmic `n·(f/n)^(i/k)` — over the view's
+  near plane to `max_distance` (or its far plane, if nearer); three over
+  0.1–100 m split at 9.1 and 24 m, near Godot's 10/20/50 %. The spec's
+  `split_blend` is read as this λ (Unity's and Bevy's split lambda), not
+  as Godot's `blend_splits`, which cross-fades neighbouring cascades —
+  that is under **Not yet**.
+  `ShadowCascades3D::fit` covers each slice by **its bounding sphere**,
+  computed in view space from the projection alone (the slice's corners
+  unprojected along their rays, the centre on the axis where the far
+  corners of both faces are as far), so the radius never changes as the
+  camera moves or turns; the box is that radius plus a texel. Its
+  centre, in the light's space (a turn only, up along world Y unless the
+  light is nearly vertical), is **snapped to whole texels, depth too**:
+  the camera moving steps the box a texel at a time, every texel keeps
+  covering the same piece of the world, and the matrix of a camera
+  moved within a texel is the same bits. The near face is pulled toward
+  the light by another radius, so a caster crossing it is rarely
+  flattened. `Cascade3D::may_shadow` is the caster test: overlapping
+  the box across the light and not wholly past its far face — anything
+  toward the light casts, however far.
+- **Depth convention: standard, not reversed.** A cascade is
+  orthographic, its depth linear: reversed Z's evening out of a
+  perspective's `1/z` precision buys nothing, and 0 at the light lets a
+  caster in front of the box be flattened by `max(z, 0)`. Cleared to 1,
+  drawn `LessEqual`, compared `LessEqual` (`SHADOW_*` in `shadow/map.rs`).
+  The main pass keeps reversed Z.
+- **Casters** (`DrawList3D::cast_shadows`, `draw3d/casters.rs`): after
+  the view's culling, every candidate that casts — in view or not;
+  blended never — tested against each cascade's box, grouped into a draw
+  per pipeline, material and mesh as the opaque are; one in two
+  cascades is drawn in both. A seen instance is reused, an unseen one
+  made there. `Scene3D::casters` (`ShadowCasters3D`) carries the
+  instances, draws and each cascade's range of them.
+- **The shadow pass** (`ShadowPass3D`, before the main pass, inside
+  `Pass3D::record`): a `Depth32Float` 2D array, one layer per cascade —
+  **two layers at least**, since GL makes a one-layer texture a plain 2D
+  one that cannot be viewed as the array the shader declares — each
+  layer cleared and its casters drawn through the materials' new
+  **`SurfacePass::Shadow`** variant (`SurfaceBank::shadow`, its group 0
+  a cascade's `FrameUniform3D::shadow` alone): `vs_shadow` is the vertex
+  stage with **pancaking** — `clip.z = max(clip.z, 0)` — since
+  `unclipped_depth` needs `DEPTH_CLIP_CONTROL`, absent on WebGL2; an
+  opaque surface has no fragment stage; a masked one, standard or
+  custom, runs its `surface()` in stage 138's `fs_cutout` and is cut
+  out as it is drawn. The shadow pipelines cull as the main ones do (a
+  one-sided surface casts from its front), and a custom shader's go
+  through the same error scope and standard fallback (stage 138). The
+  shadow pass's group 0 binds the frame alone, so a masked custom
+  surface whose `surface()` reads `lights` cannot be built for it: it
+  casts its standard block's cut-out, said once by the bank. The
+  map is kept while shots draw shadows and let go after 120 shots
+  without one (`KEEP_IDLE_SHOTS`); a new size or more cascades makes a
+  new one and the frame's group 0 is made again. Cascades fitted for a
+  map past the device's limit (not through `Renderer::shadow_resolution`)
+  draw nothing, said once, and the light uniform then says there is no
+  shadow, so a map another shot drew is never read through them.
+- **Blended surfaces cast nothing** (Godot's alpha transparency
+  likewise): a translucent shadow needs a coloured or stochastic map;
+  they still receive.
+- **Receiving** (`shaders/shadow3d.wgsl`, `sun_shadow`): group 0 gains
+  the map (binding 2, `texture_depth_2d_array`) and a comparison
+  sampler (binding 3, linear, clamped) — the shadow array is the 10th
+  of the 12 fragment textures the plan keeps of WebGL2's 16 (asserted).
+  The cascade is the first whose split is past the point's view depth;
+  the point is moved toward the light by `bias` texels and along its
+  geometric normal by `normal_bias` texels times **the sine of its
+  angle to the light** — the slope: nothing facing the light, all of it
+  edge-on, which is what a texel-wide footprint's depth error grows
+  with — then compared at **nine taps a texel apart, each a bilinear
+  blend of four comparisons** (a 4 × 4-texel tent), every tap read
+  whatever the answer at level 0 (`textureSampleCompareLevel`, no
+  derivative, so no uniformity question; `textureGrad` in GLSL ES 300,
+  which has no `textureLod` for a shadow array). Shadows fade out over
+  the last tenth of `max_distance`; past it, outside the map, with
+  `receive_shadows: false` (a bit above the directional bits in the
+  light attribute, `Instance3D::RECEIVES_SHADOWS`) or no shadowed light,
+  the factor is 1. It multiplies that sun's light only. The cascades
+  ride in the light block (`ShadowGpu`, 336 bytes: four matrices, the
+  splits, both biases in metres per cascade, the light and count, the
+  fade and the texel): 6 624 bytes, inside 16 KiB with 141's sky.
+- **Editor**: the light's section has "casts shadows" and the five
+  knobs (`inspector/shadows3d.rs`), the mesh's "cast" and "receive";
+  Project Settings checks `shadow_resolution`.
+- **Tests**: `headless_shadows3d.rs` — a unit cube 3 m up casts on the
+  ground where its geometry says, each of four edges within 2 shadow
+  texels (measured 1.33, 0.18, 0.08, 0.08); an unoccluded plane lit at
+  80° from its normal has 0 of 13 312 pixels shadowed by itself at the
+  default bias (under 0.1 % required; with no bias 5.8 %); moving the
+  camera a quarter texel of the first cascade leaves that layer's
+  readback bit-identical and every pixel of the picture — the shadow at
+  each world point it shows — the same, while a texel and a half steps
+  it; a box behind the camera shadows the ground in view, and the same
+  box 40 m toward the sun, in front of the cascade's box and flattened
+  onto it, shadows the same 4 022 pixels; a masked plate and a custom
+  `surface()` keeping half of u each cast only that half, edges within 2
+  texels; a floor with `receive_shadows: false` darkens nowhere; the
+  map follows the resolution and cascade count (two layers for one),
+  is let go after 120 unshadowed shots, a size past the device is cut to
+  its limit, and cascades fitted past it anyway darken nothing. Unit: `shadow/split.rs`, `cascade.rs` (the sphere
+  inside, the snap a whole texel), `cascades/tests.rs` (every slice
+  inside its cascade, the size unchanged as the camera turns, a quarter
+  texel's move the same matrix or a whole texel over, an orthographic
+  view, a caster behind the camera in the first cascade),
+  `shadow/uniform.rs`, `settings.rs`, `instance.rs` (the receive bit
+  kept as the lights change), `lighting3d/tests/shadow.rs` (the first
+  that would casts, a second listed, a broken one said and the next
+  casting), `draw3d/casters_tests.rs` (in view and behind cast, told
+  not to or aside not; blended none, masked yes, the receiver marked),
+  `world3d/lights.rs` (the second sun and a broken shadow said once),
+  `render_settings.rs`. Bench: `shadows3d/fit-cast/10k` — three
+  cascades fitted and the casters of the draw list's 10 000-instance
+  field culled and grouped, 0.92 ms. `fanalor-core/tests/shadows3d.rs` — the shipped
+  `scenes/shadows3d.ron`, each against the same frame with shadows
+  off: the floating box's shadow 150 darker, the grate's bars dark and
+  its holes lit, nothing under the box told not to cast, the glass box
+  or on the tile told not to receive (±3), and a second shadowed sun
+  casting nothing. Web: `shadows3d.mjs` on WebGPU and WebGL2.
+- **What the engines do**: Godot 4 splits by fractions of
+  `max_distance` (PSSM, 2 or 4 splits), stabilises by sphere and snap,
+  biases by `shadow_bias` and a normal bias scaled by `1 − n·l`, and
+  pancakes casters onto the near plane (`shadow_pancake_size`); Unity
+  URP sets cascade ratios on the asset, fits stable cascades to spheres,
+  applies a depth and a normal bias in texels, and clamps casters in its
+  ShadowCaster vertex stage; Bevy fits each cascade to its slice's
+  bounding sphere, applies `depth_bias` and a texel-scaled
+  `normal_bias` on the receiver, filters by 2 × 2 hardware PCF or
+  Castaño's 13 taps, and emulates unclipped depth by clamping in the
+  vertex stage on WebGL2. Ours is the common shape: the practical split
+  (Godot's and Unity's numbers fall out of one blend), sphere-and-snap
+  stability, pancaking (WebGL2 leaves no other way), both biases on the
+  receiver as Bevy does — so neither needs a pipeline per light or
+  touches the caster pass — the normal one scaled by the sine, the exact
+  slope of a texel's error.
+- **Not yet**: point and spot light shadows; blending between cascades (the seam is a step in
+  sharpness); a fade knob (fixed at the last tenth); softer filters
+  (Castaño's, PCSS) and a per-light filter quality; transparent
+  coloured shadows; shadow resolution on the options screen (the
+  options screen exposes no render setting yet — MSAA neither — and
+  needs a channel from a tick to the renderer: 140b); a second sun's
+  shadows. (The cascade debug view is built: stage 145, View ▸ Cascade
+  debug view.)
+
+### A sky lights by nine harmonics and a cube prefiltered per roughness, made when its panorama loads (stage 141)
+
+An equirectangular Radiance `.hdr` drawn as the sky and, with the ambient
+taken from it, lighting the scene: the diffuse from its irradiance, the
+specular from its reflection blurred per roughness — image-based light,
+Filament's split sum, made when a panorama is first drawn, on hot reload
+and when the cube size changes — and for a gradient that lights whenever
+its colours change, so one animated every frame re-filters every frame.
+
+- **The components** (`fanalor-scene`): `Background3D::Panorama { path }`
+  (an `AssetPath`, so `Background3D` and `Environment3D` are no longer
+  `Copy`) and `Environment3D::ambient: Ambient3D` — `Color([f32; 3])` or
+  `FromSky`, Godot's `ambient_light_source` Color and Sky. The colour is
+  written as the bare tuple every stage-137 to 140 file has: a private
+  `#[serde(untagged)]` mirror (`(r, g, b)` or the word `FromSky`) that
+  `Ambient3D` converts through, so old files load unchanged and the
+  defaults stay unwritten (ron 0.12 reads a bare identifier inside an
+  untagged enum as its unit variant — checked against the vendored
+  source and pinned by `environment3d/tests.rs`). `ambient_light()`
+  answers the uniform colour — for `FromSky` a `Color` background's
+  colour — or `None`; `sky_ambient()` the energy the frame lights the sky
+  by. `lighting3d::gather` carries both, the panorama's path in
+  `Gathered3D::background` and the energy in `sky_ambient`; the frame
+  does the rest, since only it has the device and the files.
+- **The asset** (`fanalor-assets`): `Panoramas`, keyed by path under
+  stable handles through the asset funnel (native root or web pack),
+  infallible as `Textures` is — a file that will not load gets a handle
+  holding the reason, said once when first asked for; one over 8192 ×
+  4096 refused from its header; one past the device's
+  `max_texture_dimension_2d` (2048 on WebGL2) halved as it loads; a
+  reload swaps the pixels behind the handle and bumps its revision, and
+  a reload that fails keeps the pixels there were. Decoded straight into
+  the texels (`read_image` into `bytemuck::cast_slice_mut`), so the file's
+  bytes and the pixels are not held twice; a web build refuses past
+  `WEB_MAX_SIDE` (4096, twice WebGL2's limit) from the header, the page's
+  memory being the ceiling. Held as `Arc<Panorama>` and let go after
+  `UNNAMED_FRAMES_KEPT` (60) ticks without a `load` — a broken path keeps
+  only its reason, so it is said once; the next `load` reads the file
+  again under a new handle.
+- **The render half** (`render3d/sky_light/`, `renderer/sky3d.rs`):
+  `EnvironmentMap3D` is the panorama uploaded with its mips
+  (`Rgba16Float`, filterable everywhere), its irradiance as nine SH
+  coefficients projected on the CPU from the upload's own mip chain, at
+  its first level 128 wide or less — one chain for both (on the web on
+  the main thread), and its specular cube — `radiance_size`², mips down
+  to 8² (`cube_mips`), each level's roughness `mip_roughness` — drawn by
+  fragment passes, 128 GGX importance samples a texel with
+  PDF-chosen source mips, from the panorama (a separate source texture)
+  into the cube (a separate target): WebGL2 has no compute and GL cannot
+  sample what it draws into. `Rgba16Float` where it can be drawn into,
+  else 8 bits, clipped at 1 — said once. The split-sum BRDF table is
+  made on the CPU once per renderer (32², `Rg16Float`). Group 0 gains
+  the cube, the table and their sampler (12 of WebGL2's 16 textures with
+  a custom surface's), the light block the SH (6 784 bytes); the sky
+  pipeline a panorama group. A surface's specular is the cube at its
+  roughness's level times `F0·A + B`, its diffuse the SH times the
+  albedo, both with stage 137's `(1 − E)` energy compensation.
+- **The frame** (`fanalor-core`, `world3d/skies.rs`, `sky_key.rs`,
+  `from_sky.rs`): `Skies` makes the `Panoramas` store with the first 3D
+  frame that draws or lights by a panorama (rooted at the asset root, at
+  the device's limit; a shot whose camera clears to its own colour and
+  whose ambient is not `FromSky` loads nothing) and a map per key — a
+  panorama's path, or a gradient's colours' bits — made again when the
+  cube size asked for changes or the watch reloads the file. A
+  gradient's map is let go after 4 frames undrawn (a gradient dragged in
+  the inspector makes one a frame; the texture pass and the screen pass
+  of one frame both mark it). A panorama's is kept however long it goes
+  undrawn — cutting between cameras or scenes on different panoramas
+  filters none again — until the undrawn ones pass 256 MiB
+  (`PANORAMA_MAPS_BUDGET`, `EnvironmentMap3D::bytes`), least recently
+  drawn first; it outlives the store's pixels, which are read again only
+  to make it again. Maps made on 3 frames running are said once (an
+  animated gradient lit by `FromSky`). `Pass3D` keeps the frame group it
+  bound before by map id, so two shots a frame on two maps swap groups
+  instead of making one each. A panorama that will not load is drawn as
+  `Background3D::DAYLIGHT`, which lights in its place; the warning is the
+  store's, once. `ambient: FromSky` lights by the map's SH and cube for a
+  panorama, and for a gradient by a 64 × 32 panorama made from it (the
+  same work: `Panorama::from_gradient`); a `Color` background lights with
+  its colour (the gather's), `Clear` with the camera's clear colour. The
+  watch's change to a `.hdr` reaches `Skies::reload` (its map made again
+  next frame); `default.render.ron`'s change, the cube size.
+- **Settings**: `default.render.ron` gains `radiance_size:
+  Option<u32>`, a power of two from 32 to 2048 (Godot's choices),
+  checked as `shadow_resolution` is — by the engine and by Project
+  Settings before saving. Left out it is the renderer's: 256 natively
+  (Godot's default), 128 on a device short of WebGPU (WebGL2), a quarter
+  of the prefilter's work and memory; past the device's limit, cut to it
+  and said once. The shipped file leaves it out, so each backend gets
+  its own.
+- **Editor**: the environment's section picks the ambient — colour or
+  from the sky — and offers a panorama background, set once its path is:
+  typed, or a `.hdr` dropped from the asset browser (whose panorama tiles
+  drag their path), anything else refused with a warning.
+- **Tests**: render — `headless_sky3d.rs` (the BRDF table GPU = CPU and
+  its corners within 0.01, the cube's mirror level the panorama and its
+  roughest within 5 % of the irradiance, a chrome sphere's red/blue split
+  on the right sides, a rough metal's blur), `brdf_table/tests.rs`,
+  `irradiance.rs` (a white sky constant within 1 %), `panorama/tests.rs`
+  (a 4096-wide file on a 2048 limit halved, a too-large file refused
+  with the reason, an odd side's last texel folded in, a web build's
+  refusal past 4096), `renderer/sky3d.rs` (256 compliant, 128 downlevel,
+  a size past the limit cut and said once); assets —
+  `panoramas/tests.rs` (a panorama unnamed for 60 ticks let go and read
+  again, a broken one's reason kept); scene — `environment3d/tests.rs`
+  (`FromSky` and a panorama read back, written exactly; a stage-139
+  colour written as the bare tuple; a bad word refused as "expected (r,
+  g, b) or FromSky"), `lighting3d/tests/environment.rs` (the path and energy
+  carried, no uniform colour); core — `render_settings.rs`
+  (`radiance_size` read, refused off the powers of two from 32 to 2048),
+  `world3d/clear.rs`, `world3d/sky_key.rs`, `world3d/skies.rs` (maps
+  made on frames running said once), and
+  `fanalor-core/tests/sky3d.rs` through the shipped `scenes/sky3d.ron`:
+  the sky and the ground at five pixels within 8 of
+  255 of the panorama's texel along each ray; the chrome's top bluer
+  than red by 60 and its bottom redder than blue by 60, each within 24
+  of the panorama times its base colour along the mirrored ray; the
+  chalk toward three normals within 16 of its SH diffuse (measured
+  within 1); a red panorama written and reloaded turning the chalk, the
+  chrome and the sky red (red over green and blue by 80) the next
+  frame, the chalk within 16 of the new diffuse; a missing file said
+  once over four frames, the daylight gradient drawn within 2 and
+  lighting the chalk, and the file's arrival and reload mending it. Web: `sky3d.mjs` on WebGPU and WebGL2.
+- **What the engines do**: Godot 4 renders its `Sky` — a
+  `PanoramaSkyMaterial` among others — into a radiance cubemap of
+  `radiance_size` (32 to 2048, default 256) whose roughness layers it
+  filters by GGX importance sampling, again only when the sky changes
+  (`process_mode`), the ambient from the sky's roughest light; ambient
+  sources Background, Disabled, Color and Sky. Filament bakes offline:
+  `cmgen` prefilters the specular cube by GGX importance sampling into
+  its mips and projects the irradiance onto three bands of spherical
+  harmonics; the split-sum DFG table is computed once. Bevy's
+  `EnvironmentMapLight` takes a diffuse and a specular cubemap already
+  filtered offline (KTX2); its run-time filtering uses compute shaders,
+  which WebGL2 lacks. Ours is Filament's math — nine SH for the
+  diffuse, a GGX cube and the split-sum table for the specular — made at
+  load as Godot does rather than offline, because the engine has no
+  import step and a hot reload must swap the light, and by fragment
+  passes because WebGL2 has no compute.
+- **Not yet**: rotating a panorama (Godot's `sky_rotation`); a sky's
+  energy apart from the ambient's (the background draws at the file's
+  radiance; exposure is stage 142's); procedural, physical or
+  time-of-day skies; reflection probes — every mesh reflects the one
+  sky, indoors too; the prefilter's sample count as a setting (128);
+  the filtering on a worker in the browser; filtered maps cached on
+  disk; occlusion of the sky's light (no SSAO); an 8-bit cube on a
+  WebGL2 device without `EXT_color_buffer_float` clips reflections at 1;
+  an animated gradient sky re-filters each frame (said once; light it by
+  a colour ambient instead) — a cheaper path would project its SH alone
+  and skip the cube. No bench suite: the per-frame cost is that re-filter,
+  which only an animated gradient lit by `FromSky` pays.
+
+### Light is authored in simple or physical units, and a 3D camera is exposed by EV100, fixed or adapted on the GPU (stage 142)
+
+One stored number, two ways to read and type it, and a camera exposure
+that only the physical way reads — Filament's photometric model, Godot
+4's physical light units — so a project can switch at any time and no
+file, and at the default exposure no pixel, changes.
+
+- **The constant** (`render3d::PHOTOMETRIC_K`): **K = 1.2 · 2¹⁵ =
+  39 321.6**, what an EV100 15 exposure maps to 1 (Filament's `exposure =
+  1 / (1.2 · 2^EV100)`). Every stored `energy` is a photometric value over
+  K: a `DirectionalLight3D`'s lux, a `PointLight3D`'s or `SpotLight3D`'s
+  candela — lumens `4π` times that for a point, `π` times for a spot
+  whatever its cone (Filament's decoupled spot) — and nits for an
+  emissive surface and for a colour ambient (`fanalor_scene::Photometric`,
+  `from_energy` / `to_energy` / `describe`, in `f64` so a value shown and
+  typed back stores the same bits). 100 000 lux is an energy of 2.543.
+- **The project's switch** (`default.render.ron`'s `light_units: Simple |
+  Physical`, `fanalor_scene::LightUnits`, read into core's
+  `RenderSettings`; no version bump, the field defaults). **It is never
+  what is stored**: Simple shows `energy` as it is (Godot's unitless
+  default) and exposes every camera at EV100 15; Physical shows lux,
+  lumens and candela, nits, and reads each camera's exposure. So the
+  shipped scenes are not migrated and nothing is breaking: they hold
+  `energy` and keep it.
+- **The sky's units.** A sky has no energy of its own yet (141 left
+  `SkyLight3D::energy` as the environment's ambient energy, and the
+  background draws at the file's radiance). Decided: **a sky's texel, or a
+  background colour, is a luminance over K** — a panorama's 1.0 is
+  39 322 nits, drawn under EV100 15 as 1.0, as before — so a background
+  needs no conversion and is exposed like everything else. A **colour
+  ambient's** `ambient_energy` is shown in Physical as the nits of a
+  uniform white sky lighting that much; **`FromSky`'s** stays a unitless
+  multiplier (shown "×"), since the sky's own luminance is in its file. A
+  sky luminance of its own (Godot's `background_intensity` in nits,
+  Unreal's sky light intensity) is **Not yet**.
+- **`Camera3D::exposure: Exposure3D`** (`render3d::Exposure3D`, serde,
+  unwritten at its default): `Manual { ev100 }`, default 15, or `Auto {
+  min_ev100, max_ev100, compensation, speed_up, speed_down }` (defaults
+  `Exposure3D::AUTO`: −2 to 18, 0, 3 and 1 EV a second — Bevy's speeds,
+  faster out of the dark; a field left out of an `Auto` reads as its
+  default). The light is multiplied by `2^(15 − EV100)`
+  (`Exposure3D::scale`) before the curve, after bloom is added, with
+  `post.exposure` still a linear multiplier on top. **EV100 is held in
+  −20..40** (`Exposure3D::held`; the inspector's fields are ranged, and
+  an exposure outside is a `problem()`), so no scale, bloom threshold or
+  knee overflows. **A fixed exposure's scale is made on the CPU** and
+  handed to the post pass: `exp2` of an integer is exact, so EV100 15 is
+  bit for bit 1.0 and simple units multiply every pixel by one — the
+  shader works the scale out only for an adapted EV100. `Camera3D::look(units)`
+  answers `Exposure3D::SIMPLE` under simple units whatever the camera
+  says; `Look3D` carries the exposure and the **eye**, the camera's
+  entity bits (index and generation), which keys its adaptation.
+- **Auto exposure on the GPU, no readback** (`render3d/exposure/`,
+  `exposure3d.wgsl`, `renderer/exposure3d.rs`): after the 3D pass, a
+  fragment pass meters the resolved picture into a 256² `Rgba16Float`
+  level — each texel four bilinear taps of its share, `(w · log₂ L, w,
+  dark w)` with `w` the centre weight (4 × at the centre to 1 × at the
+  corners) times alpha, so an overlay's transparent background meters
+  nothing, and `L` unpremultiplied (luminance / alpha) so its soft edge
+  meters as the light it is, not darker. **A tap darker than the darkest
+  scene the camera adapts to** — `log₂ L < min_ev100 − log₂(K · 100 /
+  12.5) + compensation` (`AutoSettings::dark_log`), and black always —
+  **weighs nothing in the average** and counts in the dark weight
+  instead: forty per cent of black clear would otherwise aim about six EV
+  too bright. A frame of nothing but dark aims at `min_ev100`. Then
+  `fs_reduce` takes it by fours to 64², 16², 4², 1² (four bilinear
+  taps on 2 × 2 corners average 4 × 4 texels). `fs_adapt` reads that 1 × 1
+  and the eye's last exposure, aims at `log₂ L̄ + log₂(K · 100 / 12.5) −
+  compensation` (Lagarde's `EV100 = log₂(L · S / K)`) within the range,
+  and walks at most `speed_up` or `speed_down` EV a second of the frame
+  (`Renderer::set_exposure_seconds`, the app's frame delta) into the other
+  of two 1 × 1 targets (`AdaptedExposure3D`, ping-pong: GL cannot sample
+  what it draws into). The tone curve's pass `textureLoad`s the latest at
+  a new binding 4 — a black placeholder for a fixed exposure and for 2D.
+  **EV100 is stored split**, a coarse eighth in red and the rest in green:
+  one half float keeps 1/128 EV at EV 15, and a slow adaptation's
+  per-frame step (0.3 EV/s at 60 Hz is 0.005) would round to nothing; the
+  split keeps a thousandth. `AutoSettings::adapt` is the shader's walk on
+  the CPU, number for number.
+- **NaN and resets.** A tap whose luminance or alpha is not finite (tested
+  by its bits — a compiler may fold `v != v`) weighs nothing; a frame that
+  meters nothing keeps the last exposure; a last exposure that is not
+  finite, unwritten (alpha 0) or reset jumps to the target; neither, 15
+  within the range. **A cut** — an eye that did not adapt the frame
+  before (a camera switched to, or back to) — starts over at what it
+  meters; **a scene change** (`sweep_roots`, so a replace and a change
+  over frames) calls `Renderer::reset_exposure`. An eye unused for two
+  frames is let go. One eye drawn twice a frame (a texture shot and a
+  screen shot) adapts once. Auto exposure on a device with no float 3D
+  target (8 bits, light clipped at 1) is exposed at 15 within its range,
+  said once.
+- **Bloom's threshold** is in exposed light, fixed or adapted: the bloom
+  uniform's `w` is a fixed exposure's `1 / scale` (exactly 1 at EV100 15),
+  or 0 to make the prefilter `textureLoad` the eye's 1 × 1 and multiply
+  threshold and knee by `2^(EV100 − 15)` there (bloom binding 3, a
+  placeholder for 2D). The knee's and the brightness's epsilons move with
+  it, so a dark exposure's small knee is not swamped; at a scale of 1
+  they are what they were. A scene at EV100 17 blooms where it did at 15,
+  and an adapted bright scene does not bloom from its stored light.
+- **Eyes.** `Look3D::eye` defaults to 0 in `Look3D::NEUTRAL`, one eye
+  shared by every shot that leaves it — the engine gives each camera its
+  own (`eye_of`: index and generation). Adapting needs
+  `Renderer::begin_frame` each frame: a renderer never told meters each
+  shot afresh.
+- **Editor**: Project Settings ▸ Render has a **light units** switch over
+  the file's text — it rewrites the field's value, found at a field
+  position of the settings struct with comments and strings skipped, or
+  adds the field before that struct's own closing parenthesis, comments
+  kept (`light_units::with_light_units`) — and saves at once, the one
+  file it writes (`light_units::switch`); the inspector's labels and conversions follow the
+  same frame (`ProjectLightUnits`, read again after any save of the file).
+  Physical: a sun's **illuminance** in lx; a point's or spot's **flux** in
+  lm and **intensity** in cd, either typed; a colour ambient's
+  **luminance** in nt; a surface material's emissive **luminance** in nt.
+  A field writes only when dragged or typed, and a value typed back as
+  shown stores the same bits (`light_energy::stored`). `Camera3D` gains
+  an **exposure** section — Manual with its EV100, Auto with its five
+  numbers — greyed under simple units with why. The **game view** shows
+  the game camera's exposure in its corner: a manual EV100 as set, an
+  automatic one read back without waiting (`AdaptedExposure3D::readout`,
+  a copy and `map_async` collected a frame or two later; the tone curve
+  never waits for it), "EV100 15.0 (8-bit fallback)" where an automatic
+  camera cannot adapt (`Renderer::auto_exposure_falls_back`), nothing once
+  the camera is gone. A spot's lumens read **flux (decoupled)**, with why.
+  The editor and the MCP tools read the units through core's
+  `read_render_settings`, the engine's own reader.
+- **MCP**: `scene_read` answers the project's `light_units` and, under
+  Physical, each entity's `photometric` values by component (`"100000
+  lx"`, `"800 lm (63.662 cd)"`, a colour ambient's nits). The glTF
+  importer (143) converts `KHR_lights_punctual` through K.
+- **What the engines do**: **Godot 4** has a project switch
+  (`use_physical_light_units`) that adds `light_intensity_lux` /
+  `_lumens` beside the unitless `light_energy` — two stored fields — and
+  `CameraAttributesPhysical` (aperture, shutter, ISO, auto exposure by
+  min/max sensitivity); its sky has `background_intensity` in nits.
+  **Unreal** stores one intensity with a unit per light (candela, lumens,
+  EV), exposure by EV100 with manual and eye-adaptation modes (a
+  histogram, compute), its sky light a multiplier. **Bevy** is physical
+  only: lux and lumens, `Exposure { ev100 }` (default 9.7, indoor) and
+  `AutoExposure` (a compute histogram, `speed_brighten` 3, `speed_darken`
+  1). Ours is Filament's constant behind Godot's switch, but **one stored
+  field** rather than Godot's two, so switching is free and scenes do not
+  diverge between modes; EV100 directly (Bevy's and Unreal's) rather than
+  Godot's aperture/shutter/ISO, which a game rarely needs and EV100
+  summarises; a mean of log luminance by fragment passes rather than a
+  histogram, because WebGL2 has no compute.
+- **Tests**: render — `exposure/tests.rs` (K at EV100 15, a sunlit grey card at
+  EV100 15.48, the walk at its speed and holding, NaN kept out,
+  problems), `exposure/adapted.rs` (the split keeps 10⁻³ EV),
+  `exposure/uniform.rs`, `post/uniform.rs` (the fixed scale bit for bit
+  1.0 at EV100 15, held at 40), a partial `Auto` read with its defaults,
+  the range held and said,
+  `tests/headless_exposure.rs` (EV100 16, 14, 17 at 0.25, 1, 0.125 of the
+  light ±1/255; dark to bright within 0.1 EV of 3 EV up after a second and
+  of the target after 2.5 s, still within 0.01 EV over two more seconds,
+  falling 2 EV in two; a reset and a new eye start at their metering
+  within 0.1; an eye drawn on frames 1–3, skipped on 4 and bright on 5
+  lands on the bright metering within 0.1, not one step on, then walks
+  1/30 EV a frame; a manual eye keeps no adaptation, and one turned manual
+  is let go; half a frame black metered as the lit half alone within 0.15
+  EV, an all-black frame at `min_ev100`; half a frame of NaN metered over
+  the finite half within 0.15 EV, an all-NaN frame keeping the exposure
+  within 0.01), `tests/headless_exposure_bloom.rs` (stored 1.0 past a
+  0.8 threshold glows at EV100 15, not at 17; adapted to 0.104 it does
+  not glow, with four EV of compensation it does — failing if the
+  prefilter ignores the adapted exposure), `bloom/settings.rs` (threshold
+  × exactly 1 at 15, ×4 at 17, finite at any EV); scene —
+  `light_units.rs` (100 000 lx = 2.543, lumens/candela 4π and π, round
+  trips to the bit), `camera3d.rs` (simple units expose at 15, the field
+  unwritten at its default); core — `render_settings.rs` (`light_units`
+  read, a bad word refused), `world3d/readout.rs`,
+  `tests/light_units.rs` (every shipped 3D scene byte-identical between
+  Simple and Physical, ±0/255; a camera at EV100 17 unchanged under
+  Simple, darker under Physical). Against the past: the seven shipped 3D
+  scenes were drawn headless at the 141 tip (ab3a5e32) and at 142, byte
+  for byte identical — a one-off check, as frames differ between GPUs;
+  what keeps it so is the exact 1.0 above. Editor — `light_units.rs`
+  (the switch writes `default.render.ron` alone on a project of scenes, a
+  refused save changes nothing), `light_units/rewrite.rs` (only the field,
+  never the word in a comment, a block comment or a nested value),
+  `light_energy.rs`, `camera3d_exposure.rs`; MCP — `photometric.rs`.
+- **Not yet**: a sky's luminance of its own (above); a meter that sees
+  every pixel — each 256² texel takes four bilinear taps, 16 source
+  pixels, so a 1080p picture is metered from about half its pixels and a
+  lone bright pixel can be missed (a mip chain of the picture, or more
+  taps, would see them all); a histogram with percentile clipping
+  (Unreal's, Bevy's: compute); a metering mask or spot metering; exposure
+  by aperture, shutter and ISO, and depth of field or motion blur from
+  them; a game forcing a cut on a teleport (a new eye, or a scene change,
+  is the only reset); `editor_read`'s answer in physical units (the
+  bridge answers it; `scene_read` does); light units in the options
+  screen (a project setting, not a player's); auto exposure on the web's
+  8-bit fallback.
+
+### A glTF file is parsed from bytes, refused whole or stored as parts under sub-asset paths (stage 143)
+
+"Models: glTF", built for parsing and assets. It mirrors the 2D decision
+*Hot reload swaps contents under a stable handle*: a model's parts are
+handles like a texture's, and a re-import replaces what is behind them.
+
+- **Two crates, one direction.** `fanalor-gltf` (new; the only crate
+  naming `gltf` 1.4.1 and `bevy_mikktspace` 1.0.0) turns bytes into an
+  engine-neutral `Model` — primitives as separate attribute arrays,
+  materials as glTF's numbers with image indices, images as embedded
+  bytes or a relative path, the node tree with TRS, cameras and
+  `KHR_lights_punctual` lights in their own units — and depends on no
+  engine crate, so it is tested with bytes alone. `fanalor-assets` owns
+  the asset root, the funnel (`fs::read`: the disk, or the web build's
+  mounted pack) and the three stores, so `Models` lives there and hands
+  `parse` a `fetch` closure for external buffers. Images are not
+  fetched by the parser: a relative image comes back as its path and
+  goes through `Textures::load`, so two models naming one PNG share it.
+- **`gltf` without `utils` or `import`.** `import` reads the file
+  system, decodes images with its own `image` and base64 0.13, and
+  would bypass the root and the funnel. `utils`' accessor reader
+  computes `count - 1` and `stride * (count - 1)` unchecked from a
+  number the file chose (a debug panic on `count: 0`, a wrapped range in
+  release) — so it is not enabled, and `accessor.rs` reads every
+  accessor with checked arithmetic, refusing a range past its view or
+  its buffer with the numbers. `Glb::from_slice` subtracts 12 from the
+  header's length unchecked, so the header is checked first. The
+  document is parsed `from_slice_without_validation`, its
+  `extensionsRequired` refused by name (Draco, meshopt, KTX2/BasisU,
+  WebP, quantized vertices: what a person unticks in an exporter), then
+  validated through `Document::from_json` — after which the wrapper's
+  `unwrap`s (texture sources, spot parameters, default scene) hold.
+- **Refused whole, with the reason.** `GltfError` names the extension,
+  the URI and why, the accessor and its byte range, the index and the
+  vertex count, the cap and the size; `Models` logs it once and stores a
+  `ModelAsset` with `error` set and no parts, so a scene naming one of
+  its primitives opens and draws the magenta cube, warned once by
+  `Meshes::resolve`. Caps (`Limits::DEFAULT`) are of two kinds. Counts
+  the JSON states, checked once it is deserialized — itself capped at
+  64 MiB (the `.gltf`, or a `.glb`'s first chunk by its declared length)
+  before `serde` runs: 16 384 primitives and meshes, 262 144 accessors
+  and buffer views, 1 024 buffers, images and cameras, 4 096 textures,
+  materials and lights, 65 536 nodes, 16 Mi elements an accessor. And
+  running totals (`budget.rs`) charged *before* what a count asks for is
+  allocated, however often the same thing is named: 16 Mi vertices (a
+  primitive's `POSITION` count, charged per primitive reading it, plus
+  the unwelded corners of flat normals; every other attribute must
+  match `POSITION`, checked from the JSON before it is read), 48 Mi
+  indices (read, made for an unindexed primitive, and a strip's or fan's
+  list), 512 MiB of buffer bytes actually arriving (the binary chunk,
+  `data:` URIs, each fetched file — and `fetch` is told what is left, so
+  `fs::read_at_most` refuses a larger file from its size before reading
+  it; a URI several buffers name is fetched once, each buffer copying
+  only its declared slice), 512 MiB of embedded image copies (a thousand
+  images on one view are charged a thousand times). File itself: 512 MiB,
+  checked from its size before it is read. An accessor with no buffer
+  view never reaches the reader: `gltf`'s validation refuses it as
+  missing data unless sparse, and sparse is refused. A node
+  with two parents, a self-child or a loop is refused, so a later walk
+  cannot recurse forever. A URI with any scheme but `data:` (RFC 3986's
+  grammar, so `C:\` is one too) or an absolute path is refused before
+  `fetch` is asked; `models/beside.rs` joins a relative one to the
+  model's folder, lets `..` climb within the root
+  (`../textures/a.png`), refuses one past it, and checks the result
+  with `AssetPath::new` again. An image that will not decode is not a
+  refusal: it is the checker under its own handle, as any texture.
+- **What is made**: flat normals (unwelded) when a primitive has none,
+  as glTF requires; MikkTSpace tangents (`bevy_mikktspace`, default
+  features: byte-identical to the C reference) when it has no `TANGENT`
+  — fed V flipped (`1 − v`), because glTF's UV origin is the top-left and
+  MikkTSpace measures V upward, so `cross(normal, tangent) * w` points
+  up the image as the built-in meshes' do. Written per vertex index, as
+  Bevy does; a vertex the algorithm leaves without one (a degenerate
+  face with no neighbour) gets a perpendicular unit vector. Strips and
+  fans become lists, counter-clockwise. `COLOR_0`, `TEXCOORD_1`+, a
+  texture reading another UV set, morph targets, points and lines, empty
+  primitives, skins and animations are each counted and said once per
+  file (`Model::warnings`), and `Models` says only warnings a reload has
+  not said before.
+- **Sub-asset paths** (`models/label.rs`): `file#Mesh{m}/Primitive{p}`,
+  `file#Material{n}`, `file#Image{n}` — the file's own indices, Bevy's
+  labelled-asset shape. They are plain `AssetPath`s (`#` is allowed, `:`
+  still is not), so a `MeshInstance3D`'s mesh and material fields, the
+  scene format and every store take them unchanged; `ModelLabel::split`
+  splits at the last `#` and only for a `.gltf`/`.glb` file, so a file
+  whose own name holds `#` still works. A primitive goes into
+  `Meshes::insert_file`, a material into `Materials::insert_surface` (a
+  `MaterialFile::surface` whose texture fields are the image paths, so
+  the existing resolve finds them), an embedded image into
+  `Textures::provide` (decoded on the CPU first: `decode_image`, PNG or
+  JPEG by their bytes; the workspace `image` gained `jpeg`). Everything is
+  prepared and checked on the CPU (`models/prepare.rs`) before any store
+  is touched, so a refusal never leaves a model half in — except the
+  images, kept encoded and decoded one at a time as they are installed,
+  so a model never holds every image's pixels at once (a bad one is the
+  checker, not a refusal). A decode reads the header's size first and
+  refuses a side of 0 or over the device's `max_texture_dimension_2d`
+  (`decode_image_within`; `MAX_DECODE_SIDE` 16 384 without a device),
+  then sets `image::Limits` from that size (`max_alloc` = the size at 8
+  bytes a pixel, 16-bit RGBA's) — a 400 KB PNG declaring 22 000² never
+  allocates — and `Texture::from_rgba8` refuses the same before wgpu
+  sees it. Material factors are clamped into range (non-finite ones
+  read as their defaults) and a non-finite `TEXCOORD_0` reads as 0, each
+  warned; MikkTSpace's zero or non-finite tangents count as none. URIs
+  are judged after percent-decoding (`%2F`, `C%3A` are refused as
+  absolute and a scheme), a `%` takes exactly two hex digits, and
+  whitespace inside a `data:` URI's base64 is skipped.
+- **On demand, before the frame** (`fanalor-core`'s
+  `world3d/models.rs`): each frame, a mesh instance's mesh or material
+  path not seen before is split; a model part loads its file into the
+  stores, before `resolve_surfaces` reads the materials. A path is
+  judged once (a set of seen paths), so the per-instance cost is a hash
+  lookup.
+- **Hot reload updates every handle.** `.gltf`, `.glb` and `.bin` are
+  watched, and any other file a model names beside it is passed on once
+  named (`AssetWatcher::also_watch`, fed from
+  `Models::take_new_dependencies` each frame). A buffer is a dependency
+  from the moment it is named, before it is read, and a refused load
+  keeps its dependencies — so the `.bin` whose absence refused a model
+  reloads it when it appears. `Models::reload` takes a model file or a
+  buffer one named,
+  prepares it again and installs it under the handles the old parts had:
+  `Meshes` replaces the triangles (re-uploaded next frame), `Materials`
+  the file with a new revision (pipelines made again), `Textures` the
+  pixels and bind groups. A primitive the file lost is removed from
+  `Meshes` (its instances draw the cube); a lost material stays as it
+  was. A re-import that is refused keeps everything and warns. Every
+  `#ImageN` texture of a reloaded model has its editor thumbnail
+  refreshed, as a reloaded texture's is. Materials and images a re-import
+  no longer has stay in their stores until the next load of a scene.
+- **Tests**: `fanalor-gltf` — `uri.rs` (schemes, `data:`, percent
+  escapes), `tangents.rs` (a wall, a floor and its mirror, a sheared
+  triangle against Lengyel's tangent, all within 1e-4; flat normals),
+  `parse/mesh.rs`, `warnings.rs`, `tests/parse.rs` (fixtures written by
+  the tests through `fanalor-testkit::gltf`: a triangle with a `data:`
+  buffer, a `.glb` of two meshes and a tree, a textured quad with
+  `KHR_texture_transform`/`KHR_materials_unlit`, generated tangents equal
+  to (1, 0, 0, 1) within 1e-4; refused: a bad index, an accessor past its
+  view, three caps, Draco, a scheme and a fetch refusal, a short buffer,
+  a cut GLB header, a loop and two parents; warned once: colours, a
+  second UV set, morph targets; cameras and lights). `fanalor-assets` —
+  `models/{label,beside,tests}.rs` (two meshes by label, a `.bin` and a
+  texture beside the model, a URI escaping the root for a buffer and an
+  image, PNG and JPEG inside, a model read from a mounted pack with no
+  disk, Draco and caps), `meshes.rs` (a file mesh replaced under its
+  handle and removed), `tests/models.rs` (GPU: the stores filled by
+  label, a re-import swapping all three under their handles, the lost
+  primitive magenta, a refused re-import keeping everything, a `.bin`
+  reloading its model). `fanalor-render` — `decode_image` tells PNG and
+  JPEG apart. `fanalor-core/tests/models3d.rs` — a textured unlit quad
+  through the frame with no tone curve reads back its PNG's own bytes
+  (±2; sampled as linear it would be 28 brighter), then the file saved
+  in another colour draws that through `Headless::reload`; the shipped
+  `scenes/models3d.ron` draws `models/pair.gltf`'s panel and tile in
+  their colours. Web: `models3d.mjs` on WebGPU and WebGL2.
+- **What the engines do**: Bevy loads glTF as one asset with labelled
+  sub-assets (`#Mesh0/Primitive0`, `#Material0`), generates MikkTSpace
+  tangents with the same crate, refuses unsupported required extensions,
+  and hot reloads the whole file; Godot imports a glTF into its own
+  resources and a scene on import (`.import` files), Unity into a model
+  prefab with sub-assets. Ours is Bevy's runtime shape — the format is
+  the file, no import cache — because the editor has no import pipeline
+  and a web build reads the same files; import settings beside the file
+  are 144's, as Godot's `.import`.
+- **Not yet**: ~~placing a model as a prefab instance~~ (built in 144); skins and
+  animations (154–155); the file's samplers (wrap, filter: the project's
+  filter applies); a texture on `TEXCOORD_1`; a `KHR_texture_transform`
+  per texture (the base colour's applies to all, warned); sparse
+  accessors (refused with that reason); morph targets; quantized vertices
+  (`KHR_mesh_quantization`, refused though the reader could take it,
+  because `gltf`'s validation will not); Draco, meshopt, KTX2/BasisU,
+  WebP; loading a model on a worker (prepare is CPU-only and could move
+  onto `fanalor-jobs` unchanged; 144 kept it on the frame, see its
+  Not yet); an asset-browser entry and thumbnail for a model (built,
+  144).
+
+### A model is a prefab its file generates, its records named by node paths (stage 144)
+
+"Models: glTF", built for the scene half. It mirrors the 2D decisions
+*A prefab is a scene file, and an instance forgets it* and *An instance
+follows its file, but for what it overrides*: a model is one more way to
+read a prefab file, and everything stage 64 built — spawn, sync,
+overrides, revert — runs on it unchanged.
+
+- **The store reads a model as a prefab.** `Prefabs::read` sends a
+  `.gltf`/`.glb` to `fanalor_scene::model::scene_file` instead of the RON
+  parser: the model's root (named after the file, at the identity — it
+  is an instance's placement, which a sync never touches), its one
+  child the **import record** (`Import`, holding the import scale —
+  Godot's import root), then under it one record per node with `Name`,
+  `Transform3D` (the file's TRS),
+  `MeshInstance3D` for its mesh's first primitive (each further
+  primitive a child record at the identity, `#Primitive{p}` under it),
+  its `KHR_lights_punctual` light (lux and candela over K = 1.2 · 2¹⁵,
+  a spot's cone in degrees, its range times the import scale, no range
+  the engine's 5 m, warned once a model — a range derived from the
+  intensity would hang on the exposure) and its camera (degrees, planes
+  and size times the import scale, a value `Projection3D::problem`
+  rejects replaced by its default and warned once; **inactive**, so a
+  placed model never takes the scene's view; the file's aspect ratio is
+  not kept). Each value is written
+  through the registry, so a sync compares exactly. Mesh instances name
+  143's sub-asset paths, so the parts load on demand as before.
+- **The tree is read without the buffers.** `fanalor_gltf::outline`
+  runs the same front half as `parse` — size, GLB header, JSON cap,
+  required extensions, validation, count caps, the forest check — and
+  stops: no buffer fetched, no accessor read, no tangent made. Natively
+  only JSON is read: a `.glb`'s header and then its JSON chunk
+  (`glb_json_range`, `fs::read_range`), never its binary chunk, at most
+  `json_bytes` (review S2: a 1 GB model cost a 1 GB read to place). A model
+  instanced a hundred times is outlined once (the store caches it) and
+  its vertices read once (by `Models`, when a part is first drawn). A
+  file the outline accepts but `parse` refuses (a missing `.bin`) spawns
+  its tree with magenta parts, warned once, as a scene naming a refused
+  model's parts already did; a file the outline refuses spawns nothing,
+  logged, as any prefab that will not read.
+- **Record ids are node paths.** Names from the root, escaped (`/`, `[`,
+  `]`, `#`, `%` percent-encoded), an index only between siblings sharing
+  a name (`Wheel[0]`, `Wheel[1]`), `Node` for an unnamed **or empty**
+  node; the id a UUID v8 of an FNV-1a/SplitMix hash **of the parent's id
+  and the segment** (`child_id`), built a segment at a time, so no path
+  string is written and a deep tree of long names costs each node its
+  own name once (review B2: whole-path strings made 4000 nested
+  1000-byte names take 20 s; now 0.3 s for that and 20 000 siblings).
+  No segment is empty and the root's id is no segment's (review B1: an
+  empty name escaped to the root's path, shared its id and renamed the
+  root on a sync); a scene file whose records still share an id — only
+  a 128-bit collision can — is refused. The parser caps a tree's depth
+  (`Limits::node_depth`, 512) and a node's name (`node_name_bytes`,
+  1024), refused with the reason. The id is pinned by a test: a change
+  would orphan every saved override. **An index is a place**: a
+  same-named sibling inserted before others, or two swapped, moves the
+  later ones' indices, and an override stays on whichever node is now
+  at its index — the file says nothing else that survives a re-export,
+  and Unity and Godot key by name path alike. **Names compare byte for
+  byte**, not Unicode-normalized: art tools write NFC and a re-export
+  writes what it wrote, so normalizing would only merge names the file
+  keeps apart. A re-export that keeps the
+  tree keeps every id, so every override; a renamed node is a new
+  record, and the part of the old one is despawned with what it
+  overrode **reported**: `SyncReport::lost` (`LostOverride`: the record,
+  its name, the components) and a warning naming them — Unity's orphaned
+  overrides, said rather than silently dropped — every lost part read
+  before any is despawned, so an overridden child of a renamed node is
+  said too (review S1), in record order; the inspector shows what a Save
+  lost, the console every sync's. Instance entities get
+  `SceneId::derived(root, record)` (a new `Ids::Derived` in the spawn,
+  for models), the id a sync already gives an entity a file gained, so
+  they sort among their instance and a spawn and a sync agree.
+- **Import settings beside the file** (`fanalor_assets::ModelImport`,
+  `crate.glb.import.ron`, Godot's `.import`): `scale` (on the import
+  record, so it syncs — the root's transform is the placement and is
+  never synced — and an instance that moved a top node still takes a
+  new scale; review S8: baked into the top nodes, an override there
+  silently blocked it), `materials` (a surface
+  material instead of the file's, by the file's material name: Unity's
+  material remapping), `colliders: None | Convex | Mesh` (stored and
+  shown; stage 149 makes them). Missing means defaults; defaults are not
+  written; a scale that is not a positive finite number and an unknown
+  field are refused with the reason, and the model is then imported with
+  the defaults, warned — a typo must not take every instance out of the
+  scene. The settings are read with the model, so `Prefabs::reload` of
+  the settings file reads the model again (`ModelImport::model_of`), and
+  the watcher (`is_model_import`, no longer a scene for `is_scene`)
+  re-syncs every instance in a running game.
+- **A model is its exporter's.** `prefab::apply` and `prefab::write`
+  refuse a model (`WriteError::Model`) — writing RON over a `.glb` would
+  destroy it — and the editor neither offers Apply nor opens a model in
+  prefab mode (Unity's model prefab is read-only likewise). An instance
+  is changed by its overrides, Revert works as for any prefab, and the
+  import settings are edited on its root in the inspector: a draft (egui
+  per-id storage, keyed by the model) that follows the disk — read again
+  when the settings file or the model changes, its edits kept and the
+  change said (review S5). Save writes the file atomically
+  (`model::write_import`, the scene save's `atomic::replace`; review S7)
+  and re-syncs every instance, and is **not an undo entry** (review S6),
+  as Unity's Apply of import settings is not: the settings are a file
+  beside the model, and an Undo that put the instances back while the
+  file stays would leave them out of step with it; the frame records
+  nothing (`History::skip_frame`) and earlier entries stay.
+- **The editor**: the asset browser lists models (`EntryKind::Model`,
+  `t:model`) with a thumbnail — the model loaded into the stores an
+  instance fills, lit, framed whole (its bounds' sphere at a 30° field of
+  view) into an offscreen target (`ModelPreviews`, the material
+  previews' shape), at most two a frame so a folder of models spreads
+  its parsing, drawn again only when one of **its own** files changes
+  (`ModelPreviews::file_changed`: the model or a buffer it read), the
+  model let go once drawn when no scene holds it (review S4) — and its
+  import settings (`ModelImport`, an
+  "IMPORT" tile). Double-click or Instantiate places an instance at the
+  origin, selected, one undo entry; dragged into the 3D view, it lands
+  on the surface under the pointer (146's drop, `Dropped3D::Model`).
+- **Models let go across scene changes** (143's review, N6): the set of
+  judged paths in `world3d/models.rs` is emptied, and every loaded model
+  no `MeshInstance3D` names is unloaded (`Models::unload`: its
+  primitives leave `Meshes`; materials and images stay, as any texture a
+  scene stops naming does), after a scene request and at the end of a
+  change over frames. A model's hot reload now swaps its parts **and**
+  re-syncs its instances (before, the prefab reload's `continue` would
+  have skipped the parts).
+- **Parsing stays on the frame thread.** A model's first part drawn
+  parses and prepares the whole file in `resolve_models`; a large model
+  hitches that frame. The load budget (`update_loading`) does not fit:
+  it shares a frame between divisible units, and a model's prepare is
+  one indivisible call. Moving it means `Models` taking a model prepared
+  on the load pool (as `Decodes` hands `Textures` a decoded image) and
+  instances drawing nothing until it lands — **Not yet**, below. The
+  scene half added no frame cost beyond the outline (the JSON alone).
+- **What the engines do**: Unity imports a model as a read-only model
+  prefab whose objects' file ids are derived from their hierarchy
+  paths — a renamed node orphans its overrides — with scale factor,
+  material remapping by name and "Generate Colliders" in its import
+  settings; Godot imports a glTF into a scene with an `.import` file
+  (root scale, per-mesh physics: static or dynamic, convex or trimesh)
+  and tracks instance overrides by node path; Bevy spawns a glTF's scene
+  as a `SceneRoot` and, on reload, spawns it again — no overrides kept.
+  Ours is Unity's model prefab with Godot's `.import` file beside it,
+  because stage 64's instance machinery already is Unity's, and
+  Bevy's labelled sub-assets (143) for the parts. Unity's and Godot's
+  import caches are left out: the file is read as it is, natively and
+  on the web.
+- **Tests** (review round: `fanalor-gltf/tests/caps.rs` a tree 8 deep
+  read and 9 refused at a cap of 8, a 17-byte name over 16 refused, a
+  zero, a long and a flattened rotation the identity or unit and warned;
+  `tests/outline.rs` a GLB outlined from its JSON chunk alone equal to
+  the whole, the JSON cap held by `glb_json_range` and `outline`;
+  `fanalor-assets` `fs.rs` a range cut at a file's end in a pack and on
+  disk, `models/outline.rs` a GLB whose binary chunk is cut off still
+  outlined, refused over the cap and when its JSON is cut;
+  `fanalor-scene` `model/tests/robust.rs` the empty-name file of five
+  records with five ids, the child under its parent and the root still
+  `car` after a sync, 4000 nested 1000-byte names and 20 000 siblings in
+  under 5 s, a front wheel inserted shifting the override to the wheel
+  now second, names posing as paths; `model/tests/compose.rs` a matrix
+  node and a mirrored one, a rotated child of a parent scaled 3×1×1, each
+  within 1e-5 of glTF; `model/parts.rs` a camera's planes scaled and
+  undrawable values the defaults, a range scaled and the default not;
+  `model/write_import.rs` a refused save leaving the file and no `.tmp`;
+  the renamed lamp's test also overrides its eye, both reported;
+  import settings move the import record and a moved top node keeps its
+  override under the new scale, the lamp's 7 m range 3.5 m;
+  `fanalor-core` a preview not redrawn for another model's file, three
+  previews drawn two then one, their models let go, a scene's kept;
+  `fanalor-editor` `instance/reimport/tests.rs` a Save after a rename
+  leaves one entry, whose Undo takes back the rename and not the scale.)
+  Stage tests: `fanalor-gltf/tests/outline.rs` — the outline equals the
+  whole read's nodes, roots and primitives (a line primitive skipped by
+  both, indices 0 and 2), never fetches a buffer (a missing `.bin` it
+  outlines, `parse` refuses), refuses Draco, a cap (3 nodes over 2) and a
+  loop. `fanalor-assets` — `models/import.rs` (beside the model, defaults
+  written as `()`, a round trip, scale 0, −2, ∞ and NaN refused, a typo
+  refused, a missing file the defaults), `browse` (a `.glb`, a `.GLTF`,
+  an `.import.ron`). `fanalor-scene` — `model/record_path.rs` (a pinned
+  id, `Wheel[0]`/`Wheel[1]`/`Node`, escaped names), `model/parts.rs`
+  (2·K candela → energy 2 within 1e-6, 100 000 lux, a 45° cone, the 5 m
+  default range, an inactive camera at 0.8 rad → 45.84°), `model/tests.rs`
+  (a car of five nodes: each spawned world matrix equal to glTF's
+  composition within 1e-5; sub-asset paths and the second primitive a
+  child; eight parts (the import record with them); ids `derived(root, record)` sharing the root's 48
+  time bits; a re-export moving one wheel changes one component and
+  keeps the other wheel's colour override; two `Wheel`s keep their ids
+  and overrides; a renamed lamp despawns, its energy override reported
+  in `lost`, and `Torch` spawns at the file's energy; import settings
+  at scale 0.5 re-sync an open instance — the import record at 0.5,
+  the wheel's world matrix within 1e-5, Wood replaced, the override and
+  the placement kept; a model that will not read spawns nothing and
+  broken settings fall back; Apply and write refused, the glTF byte for
+  byte unchanged). `fanalor-core` — `world3d/model_previews/tests.rs`
+  (eight corners of boxes 0.02, 2 and 500 m across inside the frame;
+  a quad's preview drawn once, not again unchanged, again after a
+  reload, its middle's alpha ≥ 250 and its corner 0),
+  `world3d/models/tests.rs` (of two models, the one no instance names
+  unloaded — its mesh missing, the paths forgotten — and read again
+  when named).
+- **Not yet**: loading a model on the load pool (above); ~~a drop onto a
+  surface~~ (built: 146's drop places a model as an instance); a variant of a model, or Apply into one (a `.ron`
+  prefab holding a model instance works, as any nested instance);
+  replacing an unnamed material (by name only); per-node import options
+  (Godot's) and a choice of the file's scenes (the default scene's roots,
+  as 143 reads them); a glTF light's infinite range (5 m) and a camera's
+  fixed aspect ratio; unloading a model's materials and images (a
+  thumbnail's too); an identity for same-named siblings that survives
+  reordering (the file has none); Unicode-normalized names; undoing a
+  Save of import settings (not an entry, above); derived ids for every prefab's spawn (models only:
+  a `.ron` prefab's entities keep fresh ids); the colliders themselves
+  (149); skins and animations (154–155).
+
+### The editor's 3D view is a pivot, a turn and a distance, drawn through no entity (stage 145)
+
+"The editor in 3D", built for its first three bullets: the switch, the
+navigation and the preview light. It mirrors *The editor owns the editor
+camera* (the camera is the tool's, not the world's, and its input is
+scoped to the viewport by us, not egui) and *The editor snaps to a grid*
+(the grid's step, doubled as the view backs off).
+
+- **The switch** (`view3d/dimension.rs`): a `2D | 3D` pair in the
+  toolbar, beside `Scene | Game`, and the View menu's radio. A scene opens
+  in the view it was last shown in, else in 3D when it holds a
+  `Transform3D`, else in `editor.ron`'s `default_view` (`D2 | D3`, the
+  names `AnyShot` and `InterestPoint` already use; 2D with no file).
+  `editor.ron` is read beside `build.ron` the first time a scene opens;
+  the per-scene memory is the user's, in `.fanalor/editor-state.ron`
+  beside `build.ron` (git-ignored — Godot's `.godot/editor/`, Unity's
+  `UserSettings/`), written when the view is switched and when the scene
+  is saved under a new path (`view3d/user_state.rs`: written to a
+  `.tmp` and renamed over, scenes whose file is gone forgotten on read).
+  A file that will not read is said and treated as empty — the user's
+  moved aside to `editor-state.ron.bak` first, so the next write cannot
+  destroy what may be mendable. **Prefab mode** parks the view and the
+  3D camera with the scene and gives them back on the way out; the
+  prefab opens in its own view by the same rule as a scene (remembered,
+  3D content, `default_view`), its camera reset to the origin where its
+  root is, as the 2D camera is. A toggle while editing the prefab is
+  remembered under the prefab's own path, deliberately: it is a file
+  opened like a scene, and its key cannot touch the scene's. The 2D
+  camera is renamed `ViewportCamera2D` (`camera2d.rs`); the toolbar's
+  "N 3D entities not shown" has its twin in the 3D view, which does not
+  count 2D cameras (they frame the 2D world, they are not drawn in it). Play and the game view are untouched: the game view
+  still shows the game's whole frame.
+- **`ViewportCamera3D`** (`view3d/camera.rs`) stores a **pivot, a yaw, a
+  pitch and a distance**; the eye is `pivot − forward · distance`. Orbit
+  turns about the pivot (the distance cannot drift: it is stored once),
+  pan slides the pivot by the pointer's travel at the pivot's depth (the
+  eye with it), dolly scales the distance by 0.85 a notch, fly moves the
+  pivot along the turned axes at the fly speed (×4 with Shift; the wheel
+  scales the speed by 1.25 a notch while the right button is held), look
+  turns about the eye and swings the pivot round. A look-at target would
+  go singular straight down — numpad 7 — and an eye-and-target pair drifts
+  under repeated orbits. Clamps where each number is set: distance
+  0.05 m–50 km, fly speed 0.1–1000 m/s, pitch ±90° (exactly, so top and
+  bottom are reachable), the pivot within 10⁷ m; a non-finite input
+  changes nothing. Orthographic shows what the perspective view shows at
+  the pivot (`size = distance · tan(fov/2)`), its eye 5 km behind the
+  pivot with 10 km of depth, so what is between the eye and the pivot is
+  not clipped. Perspective has a 0.05 m near plane and no far one
+  (reversed Z, stage 135).
+- **Bindings** (`view3d/navigate.rs`): right mouse + WASD/QE flies (Unity,
+  Unreal), middle orbits, Shift + middle pans, the wheel dollies (Godot),
+  Alt + left orbits (Unity), F frames, 1/3/7 look from the front, right
+  and top, Ctrl for the opposite side, 5 toggles orthographic (Blender,
+  Godot) — F, 5 and the digits as bare keys only (Ctrl allowed on the
+  digits), so Ctrl+F or Shift+1 stay free. egui folds the numpad into the digit row (API table), so both
+  rows work. `NavInput::read` scopes as the 2D camera does: drags from the
+  view's own response, the wheel while the pointer is over it, the keys
+  only while it is hovered *and* `egui_wants_keyboard_input` is false.
+  The 2D tools (gizmo, marquee, paint, drop) are not reached in the 3D
+  view; W/E/R are free for 147.
+- **F frames** (`view3d/bounds.rs`) the selection's 3D entities and
+  their descendants — every 3D entity with none selected — as the sphere
+  round their world boxes (built-in meshes' shapes; a mesh file a 1 m
+  cube, an empty a point framed as a 0.25 m sphere), at a distance where
+  the sphere touches the narrower pair of edges: `r / sin(half angle)` in
+  perspective, `r / tan` orthographic.
+- **The axis widget** (`view3d/axis_widget.rs`) is egui over the picture,
+  costing the renderer nothing: the six tips projected by the camera's
+  right and up, drawn back to front, each a button giving its view.
+- **Drawn through no entity.** The viewport asks every frame with
+  `UiFrame::show_view_3d(EditorView3D)` — a placement, a `Projection3D`, a
+  `Preview3D`, an `Overlay3D` — honoured the next frame as
+  `show_game_frame` is; the core draws the 3D world through it into the
+  viewport (`World3D::draw_view`, the same shot path as a camera's with
+  `camera: None`: `lighting3d::gather_for` takes an optional camera, so an
+  environment on a camera is not the view's) through the scene's active
+  3D camera's curve and grade, so the view looks as the game will. The 2D
+  world is not drawn in the 3D view (Godot's 3D editor shows 3D nodes
+  only); the game view composites both.
+- **The grid** (`render3d/grid.rs`, `grid3d.wgsl`) is per pixel, as
+  Blender's and Godot's are: a square on y = 0 drawn in the main pass
+  after the opaque and the sky and before the blended, depth-tested and
+  not written; lines a pixel wide by `fwidth`, minor lines fading where
+  they come closer than about three pixels and majors (every ten) where
+  they do, near the horizon; the X axis red and Z blue, faded over the
+  outer half. The lines are found from a major crossing near the centre
+  (`Grid3D`'s uniform carries it beside the centre), so a fragment's
+  coordinate is small and keeps its precision kilometres out. The editor sets its spacing
+  — the snap step, doubled until the eye is at most 25 spacings up — its
+  centre (under the eye; the pivot when orthographic) and its reach
+  (60 heights, 40 spacings at least). "Show grid" in Edit hides it, as in
+  2D — but unlike 2D's it does not wait for snapping to be on: the 2D
+  grid is a snapping aid over a picture that has its own frame, while
+  the 3D one is the ground the view stands on, without which a view of
+  one mesh has no up, no scale and no horizon — Godot, Unity and Blender
+  all draw theirs whatever snapping does.
+- **The preview sun and sky** (`lighting3d/preview.rs`) are never an
+  entity: `Gathered3D::with_preview` adds a sun (down at some 55°, energy
+  1, every layer, casting the view's shadow with the default cascades) and
+  the daylight gradient with a 0.3 ambient to what was gathered, so no
+  save, snapshot, undo entry or bridge read sees them. `Preview3D::for_world`
+  turns the sun off when the world holds any 3D light and the sky when it
+  holds an `Environment3D` the view would draw — not one on a camera,
+  which `gather_for` with no camera does not give the view either, so a
+  scene whose only environment is its camera's keeps the preview sky
+  rather than losing both (Godot's editor viewport likewise keeps its
+  preview environment beside a `Camera3D.environment` and gives way only
+  to a `WorldEnvironment`). Godot 4 disables its preview sun only for a
+  `DirectionalLight3D`; a lone point light in a black world reads as
+  broken, so any light counts here. The toolbar's ☀ and View ▸ Preview
+  turn both off.
+- **The cascade debug view** (140's **Not yet**): View ▸ Cascade debug
+  view sets `Overlay3D::cascade_tint`, carried in `ShadowGpu`'s spare
+  `params.z`, and the lit shader multiplies each surface by its cascade's
+  colour — red, green, blue, yellow, nearest first — by the same split
+  test `sun_shadow` uses. No uniform grows; nothing changes with it off.
+- **Bridge**: `view_camera_3d { position, target, projection }` shows the
+  3D view and places the camera (each kept when absent; an unknown
+  projection refused), answering the camera; `status` says `view`;
+  `screenshot` reads whatever the viewport drew, so the 3D view's after
+  `view_camera_3d`. MCP: `editor_view_camera_3d`.
+- **What the engines do**: Godot's `Node3DEditorViewport` keeps a cursor
+  (pivot, x/y rotation, distance) and derives the eye, freelook on the
+  right button, numpad views and orthographic on 5, a view gizmo, and a
+  preview sun and environment that switch off with the scene's own; Unity's
+  `SceneView` keeps a pivot, rotation and size, flies on the right button
+  with WASD and the wheel as speed, frames with F and offers an axis gizmo
+  that toggles orthographic; Blender keeps the same three numbers, emulates
+  the numpad on request and draws its grid in a shader. Ours is their
+  common shape — the pivot-turn-distance state, every engine's; Unity's
+  fly chord because it is the one shared by Unity and Unreal; Godot's and
+  Blender's orbit, pan and numpad, because the middle button is free in
+  our 2D view too — and Blender's per-pixel grid, the only kind that stays
+  a pixel wide in perspective.
+- **Tests**: `view3d/camera/tests.rs` — orbit keeps the pivot and its
+  distance to 1e-5 over four orbits up to 10⁴ points, pan moves pivot and
+  eye together (1e-5) by 30 × 2h/600 along right, dolly ×0.85² and back,
+  look keeps the eye (1e-4), fly the speed × 0.5 s, Shift's diagonal ×4,
+  frame fits a 3 m sphere — every sampled point inside ±1 NDC, the narrow
+  axis past 0.99 — at four aspects in both projections, non-finite input
+  refused, clamps at both ends of distance and speed, the pitch within
+  ±90°, the pivot within 10⁷ m after 10⁹-point pans, the six axis views'
+  forward to 1e-6, look-at standing at the position (1e-4),
+  orthographic's edge at NDC 1 as perspective's, the field of view kept
+  within 1°–179°; `navigate.rs` — through `NavInput::read` on a real
+  egui response: with a text field focused egui still reports W down and
+  the view flies 0 m, with none W flies forward, with the pointer off the
+  view neither W nor F reaches it, F and the digits only as bare keys
+  (Ctrl turning the digits round), the wheel dollies or (flying) sets
+  the speed;
+  `grid.rs` — 0.5 m at 1 m up, 4 m at 100 m, a power of two higher, the
+  centre under the eye or on the pivot; `bounds.rs`; `axis_widget.rs` —
+  from the front Z is end-on and drawn last, X right and Y up by the
+  radius; `dimension.rs` — remembered, then 3D content, then
+  `default_view`, across sessions in a scratch project, a broken file
+  empty and moved aside to `.bak`, a gone scene forgotten; `view3d.rs` —
+  the preview off where the scene has a light; `lighting3d/preview.rs` —
+  a camera's environment does not turn the sky off; `toolbar.rs` — the
+  count of what the 3D view leaves out skips 2D cameras;
+  `render3d/grid.rs` (the shader through naga and WebGL2's GLSL; broken
+  numbers draw nothing; the origin a major crossing at or below the
+  centre, the offset under one major cell at 10⁶ m); `headless_grid3d.rs` — the grid's lines on the ground plane
+  where its spacing says, hidden behind a cube; and the cascade tint's
+  first cascade red where it falls; `fanalor-editor/tests/view3d.rs` (Xvfb)
+  — a scene with a 3D entity opens in 3D, `view_camera_3d` stands the eye
+  within 1 mm of where it is asked, the screenshot is the cube (over
+  1.5 % red), its top brighter than its sides by the preview sun, before
+  the preview sky (over 140 a channel in the corner, which the flat
+  background's 90 is not), and in
+  orthographic once the cube has moved across the picture to a new
+  target; Save As writes the cube and no light, environment or preview;
+  a 2D prefab opens in 2D and Back gives the 3D view and its camera back,
+  remembering nothing for the prefab.
+- **Not yet**: picking, placing and the marquee in 3D (146, built); gizmos and
+  snapping in 3D (147, built); the 2D world drawn in the 3D view (a `Camera2D`'s
+  picture as a plane, or both layered); a camera speed shown on screen
+  while it changes; an orbit about the point under the pointer (Blender's
+  "orbit around selection" / "auto depth") — it needs 146's depth
+  readback; smooth transitions between axis views; auto-perspective
+  (Blender's switch to orthographic on an axis view and back on orbit);
+  the grid is on y = 0 only, so in the front and right orthographic
+  views it is seen edge-on, a line (a grid on the view's plane there,
+  as Blender's, is to come); per-scene camera memory (the camera is the
+  session's, the view is per scene); a camera's environment shown in
+  the view while its camera is selected; mesh
+  files' bounds for F (built: a model primitive's own box, from the mesh
+  store, at the 0.5 integration); a
+  "preview sun" direction the author can turn.
+
+### The 3D view picks through an ID pass, read back a frame later, and boxes on the CPU (stage 146)
+
+"The editor in 3D", its "Picking" bullet. It mirrors *The selection is
+an ordered set, the last picked its primary* (a click selects one, Ctrl
+toggles, Shift adds; a box takes in what lies wholly inside, Shift or
+Ctrl at the release adds; outlines in the selection colour, the
+primary brighter) and *The asset browser is a dock, and a drop is the
+placement*.
+
+- **The ID pass** (`render3d/pick/`): `SurfacePass::Id` is the third
+  variant of the surface pipelines, so every material — standard or
+  custom — picks through its own `surface()`: `vs_id` places the vertex
+  as `vs_main` does and carries the instance's id from a third vertex
+  buffer (location 15, the last of WebGL2's sixteen, leaving 12–14 to
+  skinning); `fs_id` writes an opaque surface's id and depth wherever it
+  covers, `fs_id_cutout` runs `surface()` and writes a masked surface
+  only above its cutoff and a blended one only above an alpha of 0.05 —
+  a click through a leaf's hole or a glass's clear part picks what is
+  behind. Depth tested and written (reversed Z), one sample, culled as
+  the main pass culls. The pick's target is **`Rgba32Uint`: the id in
+  red, the fragment depth's bits in green**, blue and alpha unused —
+  not `R32Uint` plus the depth attachment, because WebGL2 cannot copy a
+  depth texture to a buffer and an `R32Float` colour target needs
+  `EXT_color_buffer_float` there; and not `Rg32Uint`, because GLES 3.0
+  and WebGL2 guarantee `glReadPixels` of an unsigned integer buffer only
+  as `RGBA_INTEGER` / `UNSIGNED_INT`, and wgpu's GL backend reads
+  `Rg32Uint` as `RG_INTEGER` (`wgpu-hal` gles/conv.rs), which a driver
+  may refuse. The outline's mask, sampled and never read back, is
+  `R8Uint`: the fragment output is `vec4<u32>` and a format with fewer
+  channels keeps the first. The pipelines are banked by target format
+  (`SurfaceBank::id(.., format)`, one bank each). The group-0 layout is
+  the shadow frame's (the frame uniform alone).
+- **The pick** (`PickPass3D`) draws the view's own draw list — the
+  frame's `DrawList3D`, its instances, materials and `MeshDraw3D`s —
+  into a **7 × 7 target** through the view's projection **cropped** to
+  the pixels round the pointer (`PickWindow::crop`: x and y scaled by
+  the view's size over 7 about the pointer's pixel, depth untouched), so
+  the target never follows the view's size and a pick at 4K costs what
+  it costs at 720p. It is drawn after the view's picture on the frame
+  the layout asked for it, copied to a buffer, mapped without waiting,
+  and answered when a later frame's poll finds it mapped — one in
+  flight; asks while one flies wait their turn in order. A map that
+  fails, or a poll that errors, gives the pick up as `PickLost`: the
+  pass makes its readback anew (so the old map's callback touches
+  nothing) and the core answers that ask as landing on nothing, along
+  its ray. The answer is the drawn pixel nearest the pointer's — its
+  own first, then the nearest within three pixels, ties to the nearer
+  depth — so a thin or far thing is clickable; its id is the instance's
+  place in the draw list plus one, its entity the list's
+  `entities[id − 1]` (the draw list keeps each instance's entity beside
+  it), refused when that entity is no longer alive (despawned between
+  the pass and the readback; a slot reused since is a new generation);
+  the depth unprojected through the view-projection the pass drew with
+  gives the world point, and the pointer's ray — through the exact
+  pointer, not its pixel's centre — rides along.
+- **The flow** (`fanalor-core` `world3d/picking.rs`): the editor asks
+  through `EditorView3D::picks` (`PickRequest3D`s: the pointer as a
+  share of the view — a resize before the draw still picks under it —
+  and a tag; a click and a drop may come in one frame), reads
+  `UiFrame::take_picked_3d` (every `Picked3D` come back: tag, entity,
+  point, ray) in later layouts, and remembers under each tag what the
+  pick was for (`view3d/picking.rs`: a click and its keys, or a drop and
+  what it places). The core queues every ask, draws them one at a time
+  and answers each once — past 16 waiting, the oldest as nothing, said;
+  the editor stops waiting for an older click when a newer one comes,
+  but never for a drop: every drop lands. The queue and the flight are
+  behind a `PickGpu` seam, tested with a fake GPU.
+- **Icons first** (`view3d/icons.rs`): each 3D light, camera and sound
+  source has a screen-space mark (☀, 💡, 📷, 🔊 in a disc, 11 points),
+  drawn by egui over the picture at a constant size and tested before
+  the ID pass — the nearest the eye on top — so a light inside a wall is
+  still clicked (Unity's and Godot's gizmo icons). They cost the GPU
+  nothing and are not in the ID pass.
+- **The marquee** (`view3d/marquee.rs`) is a screen box drawn by egui;
+  on release every 3D entity with a `SceneId` whose mesh box's eight
+  corners (the mesh store's bounds, `UiFrame::mesh_bounds`; a mesh not
+  read — a model's primitive not loaded — its stand-in's: the 1 m cube
+  it is drawn as), placed in the world, all lie inside the box's **sub-frustum**
+  (the view-projection cropped to the box, its planes by Gribb and
+  Hartmann — `Frustum`), or with no mesh whose origin does, is taken,
+  furthest first so the nearest is the primary. The 2D "wholly inside"
+  rule, on the CPU: a box takes in what is inside it whether or not
+  something in front hides it, as in 2D — Godot's `_select_region`
+  likewise builds a frustum from the box and culls instances against it
+  (where it takes what *touches*; ours keeps 2D's "wholly"). Alt + left
+  stays the orbit.
+- **The drop** (`view3d/drop.rs`): what a drop places is decided by the
+  asset's kind (`Dropped3D`): a prefab (a scene file) spawns its copy
+  with the root there (`spawn::prefab`, shared with the 2D drop, generic
+  over the placement); a glTF model (`.glb`, `.gltf`) spawns an
+  instance of it with its root there (`spawn::model`, 144's Instantiate,
+  generic over the placement too) — a bare `MeshInstance3D` naming the
+  file, as 146 first placed, would name no primitive once 143 reads
+  models. Released
+  over the view it asks a pick; its answer lands it on the surface point
+  picked, else where the ray meets the ground plane y = 0 within 1 km,
+  else at the pivot's distance along the ray — one undo entry, selected,
+  refused outside editing (checked again when the answer comes). Other
+  assets are said and refused: images, sounds and fonts place in the 2D
+  view.
+- **The outline** (`OutlinePass3D`): the selected entities and their 3D
+  descendants — the primary's in the full selection colour, the rest at
+  0.55 alpha, the 2D outline's colours — are drawn through the same ID
+  pipelines into a mask the size of the view (ids 2 and 1) with a depth
+  of its own, then a full-screen pass draws the selection colour on
+  every pixel outside the mask within 2 pixels of it, over the view's
+  graded picture. The colours are the editor's 2D selection constants,
+  handed in (`Selection3D::empty`). Its own depth: a selected mesh behind another is
+  outlined whole, as Unity and Godot outline it. The mask is let go
+  after 120 frames with nothing selected. The lone selection is outlined
+  too: the 3D view has no gizmo to show it until 147.
+- **What the engines do**: Unity's scene view picks by rendering object
+  IDs (`HandleUtility.PickGameObject`, a selection ID pass) and outlines
+  from a selection mask; Godot 4 casts a ray against each node's
+  `AABB` then its triangles on the CPU (`Node3DEditorViewport::_select_ray`)
+  and box-selects through a frustum made from the box; Blender renders
+  a select-ID buffer. Ours is Unity's and Blender's GPU ID pass for the
+  click — the one answer that is right for skinned meshes (155),
+  alpha-masked leaves and billboards (157) without a CPU copy of every
+  vertex and every shader's `surface()`, which Godot's ray cannot see
+  through — and Godot's screen-space icons and frustum box select.
+- **Tests**: `headless_pick3d.rs` — the front of two overlapping cubes is
+  picked, its point on the face within 1 cm, the back cube in the corner
+  the front one misses, nothing in an empty window; a masked quad is
+  picked on its opaque half and the cube behind through its cut half;
+  the outline's pixels are all outside the selected cube and within its
+  2 pixels, more than 40 of them, and everything else untouched; the
+  rest of the selection edged in its own colour round a cube hidden in
+  part behind an unselected one, the edge drawn over the one in front;
+  `pick/window.rs` — the crop puts the window's texels on the target's
+  (1e-4, through a perspective divide), the nearest drawn texel wins and
+  off-view ones never, depth unprojects to the point drawn (1 mm) in
+  both projections; `pick_pass.rs` — texels read out of padded rows;
+  `pick.rs` — the pick's format is four 32-bit unsigned channels, what
+  GLES's `RGBA_INTEGER` / `UNSIGNED_INT` readback guarantees, the mask
+  renders and samples, location 15 under its 16 attributes; `outline.rs` — the
+  edge shader validates and writes as WebGL2's GLSL, widths whole
+  pixels within 1–8; `world3d/picking/answer.rs` — a despawn between the
+  pass and the readback is ignored (and a reused slot), the ray from the
+  near plane through the exact pointer; `world3d/picking/tests.rs` (a
+  fake GPU) — a pick asked while one flies is drawn once it is back, in
+  order; a lost readback frees the flight and answers nothing along the
+  ray; one off the view is answered and the next drawn; past the bound
+  the oldest is answered; `view3d/marquee.rs` — the sub-frustum holds what projects
+  inside the box only (1e-4 at its edge), a box takes what lies wholly
+  inside furthest first and not a mesh it cuts, in an orthographic view
+  by screen place whatever the depth; `view3d/bounds.rs` — a mesh's
+  read bounds win over its stand-in's; `view3d/icons.rs` — icons where
+  they project (1e-3 points), none behind the eye or for an entity that
+  is not the scene's, the nearest on top, ordered by distance in an
+  orthographic view too; `view3d/drop.rs` — a drop lands within 1 cm of
+  a surface point from the f32 depth the ID pass stores, up to 70 m out,
+  else the ground or ahead; the kind decides what is placed;
+  `view3d/picking.rs` — only the latest
+  click is answered, once, and a click never replaces a drop;
+  `meshes.rs` — a built-in's bounds by path, a stored primitive's, none
+  for a file not stored; `view3d.rs` — the outline holds the
+  primary and the rest with what hangs under them, not a 2D entity;
+  `draw3d/tests.rs` — each instance's entity beside it.
+- **Not yet**: ~~mesh files' real bounds~~ (built: `Meshes::bounds_of`
+  answers a stored model primitive's box, at the 0.5 integration);
+  ~~dropping a glTF model as a whole~~ (built: `Dropped3D::Model`, at
+  the 0.5 integration); the ID pipelines are banked
+  per target format, so a material both picked and outlined compiles
+  two; the skinned and billboard cases of the ID pass (155,
+  157); a bridge command to click or box-select in the 3D view (the
+  hierarchy and `select` cover a tool's needs); an orbit about the
+  point under the pointer (145's Not yet, now possible with the pick's
+  depth); a click-cycle through what overlaps under the pointer
+  (Blender's repeated click, Unity's Alt-click); a drop preview showing
+  where the prefab will land while dragging (a pick per hovered frame);
+  the WebGL2 readback through a browser — the editor is native only, so
+  the format and the shaders are checked against WebGL2's rules but no
+  web harness runs a pick.
+
+### The 3D gizmo is the 2D one's screen-space handles, laid out in points and dragged in world space (stage 147)
+
+"The editor in 3D", its "Gizmos" bullet, and the inset of its last
+bullet. It carries *the gizmo is hit-tested in screen space* (2D) into
+3D: one `Gizmo` still serves the three tools; the 3D half lives in
+`gizmo/*3d.rs` beside the 2D half, and the view calls `update_3d` /
+`draw_3d` as the 2D view calls `update` / `draw`.
+
+**What the others do.** Unity: arrows, plane squares on the quadrant
+facing the camera, rings with a view ring and a free trackball, a
+uniform-scale centre cube; a constant screen size; an axis seen end-on
+fades out; Pivot/Center and Local/Global toolbar toggles; Ctrl inverts
+the snap setting; a multi-selection moves as a group about the pivot.
+Godot: the same set (it draws the far half of a ring too), "local space"
+on a toggle, and the centre as the mean of the selection's origins.
+Blender: modal G/R/S with typed axes, constraint by plane, and a
+trackball rotate; its gizmos are an add-on to the modal tools. We take
+Unity's layout and toggles (they fit the 2D gizmo already built), Godot's
+mean-of-origins centre (no bounds needed), Blender's trackball maths
+(turn about `delta × forward` by the drag's length over the ring's
+radius). Blender's modal keys are not built: the 2D editor has none to
+share them with.
+
+- **Laid out in points, then projected** (`layout3d.rs`). Every size is
+  the 2D gizmo's (`AXIS_LENGTH`, `RING_RADIUS`, `GRAB_MARGIN` …), turned
+  into metres at the gizmo's depth by `Screen3D::metres_per_point`
+  (perspective: `2·depth / (P[1][1]·height)`; orthographic: the view's
+  height over the window's), and projected back: the layout is the same
+  pixel size at 0.5 m and 500 m. The hit test runs on the projected
+  points with the 2D grab margin, nearest handle first, so a click
+  grabs what is drawn under it.
+- **End-on fades and refuses.** An arm's projected length as a share of
+  its full length fades it from 0.35 to 0.15 and makes it grabbable only
+  from 0.25 (its tip would sit on the centre). A plane square fades by
+  how face-on its plane is (`|n·toward_eye|`: whole from 0.3, grabbable
+  from 0.2, gone under 0.1) and sits on the quadrant facing the camera,
+  as Unity's do. A ring's far half (behind the centre, seen from the
+  eye) is drawn faint and never grabbed: Godot draws it, Unity hides it;
+  faint is both.
+- **The move tool**: three arms, three plane squares, a screen-plane
+  centre. **Rotate**: three rings (64 segments), a view ring at 1.25×
+  the radius, and the inside a free trackball. **Scale**: three arms
+  with square tips, a uniform centre.
+- **Dragged in world space** (`drag3d.rs`, `constraint3d.rs`). A grab
+  keeps the press's ray, the gizmo frame (origin, rotation) and the
+  start transforms; each frame the pointer's ray meets the handle's
+  constraint — a line, a plane (the ray's hit), the view plane — and
+  the change is measured from the grab point. A line is met on the
+  plane holding it that most faces the view, then brought onto it
+  (Godot's and Unity's): the nearest point of the arm and the ray leaps
+  behind the camera once the ray passes the arm's vanishing point,
+  where the plane is met behind the eye — no point, and the last holds. A rotation is the angle between grab and current about the
+  ring's axis, accumulated through `wrap` as the 2D rotate does, so a
+  drag past 180° keeps turning; a ring seen edge-on (`|ray·axis| < 0.2`,
+  where the plane hit runs off to infinity) falls back to the pointer's
+  travel along the ring's tangent over its radius. A scale is the ratio
+  of distances along the arm; the uniform centre is
+  `1 + (Δ·right + Δ·up) / AXIS_LENGTH` in points (Unity's).
+- **A `Change3D` applied about the gizmo origin to every entity it
+  carries** (`change3d.rs`, `held3d.rs`): the selection's tops — a child
+  of a selected parent is carried by its parent, and so is a primary
+  under a selected parent: it places the gizmo and is not moved twice —
+  each from its start transforms. **Written in the parent's space**
+  (`Change3D::local`): a move adds the delta through the parent's
+  inverse to the local translation; a turn swings the translation the
+  same way and turns the local rotation by `parent⁻¹ · turn · parent`;
+  only a stretch goes through the world matrix. A world transform
+  round-tripped through an unevenly scaled parent comes back sheared,
+  and `Transform3D::from_matrix` throws the shear away as a new
+  rotation and scale — a zero move under a (1, 3, 1) parent rescaled
+  the child. Unity and Godot write local values the same way. The
+  primary despawned (or its write refused) mid-drag ends the drag; a
+  carried non-primary despawned is skipped. One `history.claim` per
+  drag: one undo entry for N entities. **Escape** writes every carried
+  entity's start transform back and claims nothing that frame, so the
+  history sees no change; the other ends of a drag — the view switched
+  to 2D, prefab mode, the world replaced — keep what was done, as a
+  release does (restoring into a world that may not be the one dragged
+  in is worse). The release frame's pointer is written before the drag
+  ends. Play mode drags as the 2D view does (the play world, no undo).
+- **Local/Global, Pivot/Centre** (`handle3d.rs`; toolbar). Move and
+  rotate follow the switch: global axes, or the primary's rotation.
+  Scale is always along the primary's own axes (a world-axis scale of a
+  rotated entity is a shear a `Transform3D` cannot hold — Unity and
+  Godot both do this). Pivot puts the gizmo on the primary's origin,
+  Centre at the mean of the carried origins.
+- **Snapping through `snap.rs`**, Ctrl flipping it, as in 2D
+  (`Snap::increment`: the grid step, the angle in radians, the scale
+  step). A global move lands on the absolute grid on the axes it moves
+  (the others are left alone, off grid or not); the centre's move then
+  drops what the grid put into or out of the screen, so it stays on the
+  view plane (exactly on the grid on the axes across a view along one);
+  a local move goes in whole steps along the local axes, there being no
+  local grid. A turn snaps the turned angle; a scale snaps the
+  primary's own (local) scale, what the inspector shows, and never
+  reaches zero; the uniform centre never scales through zero to a
+  mirror.
+- **The Euler hint is shared** with the inspector (`euler_hint.rs`):
+  each frame of a turn replaces the drag's own last hint (so the angles
+  typed before it survive the hint list's eight places for an undo) by
+  `nearest_degrees`, the YXZ spelling — of the two, `(x, y, z)` and `(180−x, y+180, z+180)`,
+  each angle shifted by whole turns — closest to the hint before, so a
+  ring dragged 400° reads 400° in the inspector, not 40°.
+- **Overlays** for the selected (`view3d/overlays.rs`, `lines3d.rs`):
+  a camera's frustum (to 25 m, the up triangle on top), a point light's
+  and an audio source's range as three great circles, a spot's outer and
+  faint inner cones, a sun's five parallel arrows. Lines are clipped at
+  the projection's near plane in clip space before the divide (`z ≤ w`
+  under reversed Z, so orthographic, whose `w` is 1, too), so a frustum
+  the camera stands in does not shoot across the view. Drawn with the egui
+  painter, as the gizmo is: no depth test, the 2D overlay's rule.
+- **The camera inset** (`fanalor-core` `world3d/inset.rs`,
+  `view3d/inset.rs`): the view asks, through `EditorView3D::inset`, for
+  the selected `Camera3D`'s picture at a quarter of the view; core draws
+  that camera's shot — as the game would — into a `RenderTarget` it
+  registers with egui, resizes when asked, and frees the first frame it
+  is not asked for. The view draws it bottom right, only while it names
+  the camera asked for (a picture of the last camera is not shown under
+  the new one's name).
+- **The bridge `drag` in 3D**: `from` and `to` take three numbers for a
+  3D entity, `axis` names the handle (`x`/`y`/`z`, `xy`/`yz`/`xz`,
+  `view`) and `space` the switch; the points are laid onto the handle's
+  line or plane and go through the same `Drag3D` and snapping as the
+  pointer; a turn goes the shorter way from `from` to `to` (under half a
+  turn a call), and a point of another length is refused by name.
+  `camera_inset` answers the inset's picture as PNG.
+- **Inspector multi-edit** of 3D components (stage 125's mixed state):
+  `Transform3D`'s rows, the lights' colour, energy, range and cone
+  angles show "—" when the selection differs (a colour swatch a dash
+  across it), and a drag of one sets that field on all.
+- **Tests**: `layout3d.rs` (the arms and rings at 0.5 m and 500 m the
+  same size ±1 px; an arm and a plane end-on fade and are not grabbed;
+  a face-on ring's radius; each handle grabs where drawn; a ring's far
+  half is not grabbed; nothing behind the eye); `drag3d/tests.rs` (a
+  move along an arm and a plane lands where the ray maths says, 1e-4; a
+  ring about the local vs the global axis; a 270° drag; an edge-on ring;
+  the view ring; the trackball; axis and uniform scale; snapping of each
+  tool, Ctrl's flip); `held3d.rs` (a group move with a parented child
+  written through its local values; a turn about the centre; a despawn
+  mid-drag ends it; `tests/parents.rs`: a move and a turn under a
+  (1, 3, 1) parent keep the child's scale, a turn under a turned parent
+  is about the world axis, a primary under a selected parent moves once,
+  20 frames of turn leave a typed 180° for the undo, a restore; and
+  `tests/undo.rs`: a two-entity drag is one history entry an undo takes
+  back, an escaped drag none); `constraint3d.rs` (a ray past the
+  vanishing point meets nothing); `update3d/tests.rs` (driven by egui
+  events: a despawn mid-drag ends the drag, Escape puts it back, the
+  release frame's pointer is written); `euler_hint.rs`;
+  `view3d/overlays.rs`, `lines3d.rs` (orthographic near-plane cut),
+  `inset.rs`; `bridge/drag3d.rs`; `multi_edit/tests/three_d.rs`; the
+  ignored `tests/gizmo3d.rs` (a bridge drag along an arm and a plane,
+  snapped, one undo each; a selected camera's inset shows the cube, a
+  quarter of the view, and is let go on deselection).
+- **Not yet**: the bridge's `drag` drags the entity it names alone, not
+  the selection; uniform scale in the view is additive (Unity's), not a
+  ratio of distances (Godot's); Centre is the mean of the origins, not
+  the selection's bounds' centre; Local rotate of a multi-selection turns
+  all about the primary's axis, not each about its own; no MCP tool for
+  `drag` or `camera_inset` (the MCP server's editor tools file is at its
+  size limit — split first); Blender's modal G/R/S keys and typed
+  values; a surface material's live lit preview in the inspector (the
+  last bullet's second half); vertex or surface snapping (Unity's V,
+  Godot's snap to floor); the gizmo occluded by nothing (drawn over
+  everything, as the 2D one is); the 2D gizmo still writes a parented
+  entity through its world transform, so under an unevenly scaled 2D
+  parent a turn can shear into a new scale (the 3D fix, ported, is a
+  change to `follow.rs` and the primary's write); an Escape restores in
+  the 2D view too, but switching views or prefab mode mid-drag keeps the
+  drag's values in both.
+
+### 3D bodies step through parry's manifolds and our TGS Soft (stage 148)
+
+The first part of "Physics: `parry3d` geometry, our dynamics": bodies,
+colliders, the step and the solver, behind the benchmark gate that entry
+set. Contacts are found by parry; everything that is engine — what a body
+is, which pairs are looked at, how impulses are found and remembered — is
+`fanalor-physics3d`'s.
+
+- **The rename first** (`refactor(physics2d): rename from
+  fanalor-physics`, move-only): the crate, its path and its dimensioned
+  types (`PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`, `RayHit2D`,
+  `ShapeHit2D`, `PoseHistory2D`, `Rewound2D`, `Slide2D`). The old names
+  are `#[deprecated]` aliases in `fanalor_physics2d` and `fanalor_core`
+  for 0.5, as stage 132's were.
+- **The components** (`fanalor-scene`): `RigidBody3D` — `body_type`
+  (2D's `BodyType`), `mass: BodyMass3D` (`Total` kilograms, the default
+  1, or `Density` kg/m³ over the collider's volume), velocities, gravity
+  scale, damping, `lock_translation`/`lock_rotation` per world axis;
+  every field but the type has a serde default. `Collider3D` — `shape`
+  (`Sphere`, `Box`, `Capsule` and `Cylinder` along Y, `ConvexHull` of
+  points, `Mesh` of a `MeshPath`) and an `offset` in the entity's space.
+  `Collider3D::problem` refuses a mesh on a dynamic body (a triangle soup
+  has no inside to weigh or to push out of — Unity's and Godot's rule);
+  the inspector shows it under the shape and the step warns once and
+  leaves the collider out. `PhysicsMaterial` is the 2D one, unchanged.
+  Both are registered with templates; the file format stays at version 2,
+  new components needing none.
+- **Parenting** (`hierarchy::can_parent`): a body may now have children,
+  in both dimensions, as long as they take no part in physics — they
+  follow it through the hierarchy, and the solver never reads them. A
+  body or a collider (2D or 3D) is still refused as a child:
+  `takes_part_in_physics` knows all four components. Colliders on a
+  body's descendants (compounds) and static colliders under a level root
+  are 149: until then a collider is a root, so its transform is its world
+  pose.
+- **Shapes** (`shape.rs`, `colliders.rs`): built from `Collider3D` and the
+  transform's scale (absolute: a mirror does not turn a box inside out),
+  cached per entity until either changes. A capsule shorter than its
+  caps is a ball; a hull of fewer than four points or of no volume is
+  refused (`ShapeError::FlatHull`), as are non-finite and sub-0.1 mm
+  sizes. A mesh collider reads a built-in mesh's triangles from
+  `Meshes`; a file mesh is refused, said once — glTF is read since 143,
+  but a model primitive's triangles are not taken as a collider yet. Meshes are built with `FIX_INTERNAL_EDGES`, which is
+  what keeps a hull sliding across two triangles' shared edge from
+  catching on it.
+- **The step** (`step.rs`), from `PhysicsWorld3D::step_once`: place every
+  collider (world pose, bounds grown by `speculative_distance`) → sweep
+  and prune → parry's manifolds → gather the bodies → prepare → four
+  sub-steps → restitution → store the impulses → write the world once.
+  The broad phase sweeps along the axis the bounds' centres spread most
+  along this step, reading a compact sorted copy of the bounds; a pair
+  needs a dynamic side. The narrow phase keeps each pair's manifolds and
+  parry's workspace for as long as the bounds overlap, in the sweep's
+  order, so this step's pairs meet last step's in one merge. A manifold
+  of more than four points is cut to four (deepest, farthest from it,
+  then the two that span most area), the reduction Box2D and Bullet use.
+- **Gather and the inertia tensor** (`body.rs`, `mass.rs`): mass and
+  inertia come from parry's mass properties of the scaled shape —
+  scaled to a total mass or taken from a density — and the inverse
+  tensor is put in world space once, from the step's starting pose
+  (`R I⁻¹ Rᵀ`, locked axes removed). The sub-steps share it: the turn
+  within one 60 Hz step is small, and Box2D's 2D scalar inertia makes the
+  same assumption for free. The solver moves the centre of mass; the
+  entity's origin follows.
+- **The solver** (`constraint.rs`, `solve.rs`): 2D's TGS Soft with
+  vectors for scalars. A contact's normal points from `a` to `b`; each
+  point carries its anchors, the separation with the anchors' part taken
+  out, and per direction (normal, two tangents) the spin a unit impulse
+  gives each body, `I⁻¹ (r × axis)`, worked out at prepare, so the solve
+  never touches a tensor (Rapier keeps the same products). Friction is
+  two tangents clamped *together* to a disc of `μ·λn` — a body sliding
+  diagonally is not given √2 the grip — and the friction impulse is
+  remembered as a world vector, so a normal that wobbles between steps
+  projects it onto the new tangents instead of dropping it. Restitution
+  is 2D's: after the sub-steps, at points that closed faster than
+  `restitution_threshold` and touched.
+- **The loop is Box2D v3's**: every sub-step integrates velocities, warm
+  starts, solves with the soft bias, integrates positions, then relaxes
+  without the bias. 2D does both once per step for its contacts. In 3D
+  that was measured wrong: with the impulse carried across a whole step,
+  the soft spring's `impulse_scale` leaks four sub-steps' worth, and a
+  ten-box stack sank a centimetre per contact (11.6 cm of drift at the
+  top); per sub-step it held to 3.8 cm before the two changes below.
+- **Warm starting by feature, then by place** (`cache.rs`): a point is
+  keyed by its pair and `[subshape1, subshape2, fid1, fid2]` — parry's
+  feature ids — as "Warm starting, and the pair is what persists" plans.
+  Two equal faces resting on each other clip to corners of *both* boxes a
+  hair apart, and which of each coincident pair parry keeps flips with
+  rounding: same place, new ids, and every flip was a cold start — a kick
+  the stack swayed under. So a point whose id is new takes the impulse of
+  last step's point of the same pair nearest it within 2 cm
+  (`MATCH_DISTANCE`) — the matching Bullet and PhysX do by position, kept
+  behind the feature match. One old point goes to one new point at most
+  — the one with its id, else the nearest — so two new points never carry
+  one impulse twice. The cache is by pair, points side by side: a short
+  scan finds an id, and a pile costs a map entry per pair.
+- **`contact_damping_ratio` is 2, not 2D's 10** — the one default the
+  dimensions do not share (`SolverParams` keeps 2D's names and every
+  other default). At 10 the bias is slow (9 m/s per metre of overlap at
+  30 Hz), and a 3D stack rocks about its boxes' edges, a mode a 2D stack
+  does not have; the ten-box stack's top drifted, at ζ = 10, 5, 2 and 1:
+  0.92, 0.27, 0.020 and 0.11 cm (8 sub-steps at ζ = 10: 0.51 cm). Box2D's
+  own joint damping ratio is 2.
+- **Threads** (`fanalor-jobs`): the sweep, the narrow phase and prepare
+  are spread over a pool once a step has 256 colliders or pairs
+  (`PARALLEL_COLLIDERS`, `PARALLEL_PAIRS`, `PARALLEL_CONTACTS`). In the
+  engine it is the 3D draw list's pool, handed in through
+  `PhysicsWorld3D::step_on` (core's `physics_inputs`): one pool for the
+  frame, not one per world. A world stepped alone (`step_once`, tests,
+  tools) makes its own the first time, at most `OWN_WORKERS` (3) workers
+  and never every core, and keeps it for the scene. Each writes only its own slots and
+  the results are joined in order, so one thread and twelve give the
+  same contacts and constraints (`tests/parallel.rs`). The sub-steps stay
+  on one thread: a pile is one island, and splitting it needs graph
+  colouring. On the web the pool has no workers and runs it all in place.
+- **Core** (`simulation.rs`): 2D steps, then 3D, in the same fixed tick,
+  with `App::gravity_3d` (−9.81 m/s² along Y). The 3D world steps only
+  while some entity has a `RigidBody3D` — colliders alone cannot move.
+  **2D still steps every tick**, as it did: its world owns the fixed
+  clock both use, and its step reports the `Touch::Ended` of the last
+  body to go, which skipping would lose.
+  A scene load and stopping play reset the 3D world with the 2D one.
+  `PhysicsWorld3D::steps()` counts the steps taken since the last reset
+  (`Headless::physics_3d` reads it), so a test can tell "not stepped" from
+  "stepped and nothing moved".
+- **What is refused, and said once** (`usable.rs`): the collider pass and
+  the body pass read `Transform3D` as the world pose, so both leave out —
+  warning once per entity and reason, never writing it back — an entity
+  with no `Transform3D`, one with a `Parent` (given one at run time; the
+  editor already refuses it), a translation or scale that is not finite,
+  and a rotation that is not finite or has no length. A rotation merely
+  off unit length is simulated and written back normalised. A body whose
+  velocity or spin is not finite starts from rest, said once: a NaN read
+  would be a NaN written back, and from then on every body it touches
+  (`tests/refused.rs` drops one on a stack).
+- **The gate**, 60 Hz, default `SolverParams`, release. CI's
+  `physics3d-gate` job runs it on `ubuntu-latest` (`cargo test --release
+  -p fanalor-physics3d --test gate -- --include-ignored --nocapture`,
+  which prints the median and the drift). **The CI runner's number is
+  pending** — the first push of this branch gives it, and keep-vs-rapier3d
+  is decided on it. Measured so far on the development machine (Windows,
+  Ryzen 5 5600X, 6 cores / 12 threads):
+  - ten-box stack (1 m boxes, each off the axis by under half a
+    millimetre, 10 s): the top drifted at most **0.120 cm and 0.010°**
+    from where it settled, the worst over every step rather than the last
+    sample (gate 1 cm, 1°) — `tests/gate.rs`, run in every `cargo test`.
+  - 1000-body pile (a 10 × 10 × 10 lattice of boxes and every fourth a
+    ball, falling and settling for 10 s; ~1 760 contacts, ~5 000 points):
+    **3.49–3.57 ms median per step** (gate 4 ms) — `tests/gate.rs`, ignored
+    unless `--release -- --ignored`. Measured with the machine otherwise
+    quiet (CPU load under 20 %); with other builds holding it at 100 %
+    the same binary gives 4.4–4.5 ms — the threaded phases have no idle
+    cores, and the solve shares its core with an SMT twin. With the
+    world's own pool capped at three workers: **3.57 ms median** (worst
+    step 4.24 ms, 1 815 contacts) at low load, 3.68 ms at about half load.
+  - Getting there, from 9.9 ms: reusing the constraint storage (a fresh
+    megabyte a step was most of the solve), the per-direction products
+    above in 16-byte vectors, a pair cache instead of a point map, the
+    narrow phase's merge instead of a rebuilt map, the compact sweep,
+    then the threads.
+  - `cargo xtask bench`: `physics3d/stack/10` 29.9 µs a step;
+    `physics3d/pile/1k-bodies` 3.55 ms a step — the pile is settled for
+    four simulated seconds before the clock starts, so neither the free
+    fall nor the pool's spawn is timed: the gate's resting pile.
+- **Web**: `cargo xtask dist --web` builds it; the player's wasm grew from 18.8 MB
+  to 19.9 MB (5.56 to 5.91 MB gzipped; `docs/WEB.md`), parry included.
+- **What the engines do**: Box2D v3 — the soft step, the loop, the
+  relax and restitution passes, the speculative distance; Rapier — the
+  same parry, feature-id warm starting and the precomputed `I⁻¹(r×n)`,
+  but its own world of bodies we decided against; Avian — parry under
+  in-house dynamics, the shape chosen; Bullet and PhysX — matching
+  contacts by position, kept here as the fallback; Jolt (Godot 4.6's
+  default) — friction at the manifold's centre, not adopted: per point is
+  2D's and what the slope test pins.
+- **Not yet**: sleeping, collision layers, sensors and contact events
+  (149); compound colliders on a body's children and static colliders
+  under a level root (149); mesh colliders from files (glTF is read since 143: what is left is
+  taking a model primitive's triangles from `Meshes`, rebuilt when the
+  model loads or is re-imported); ray and shape
+  queries, continuous collision, the character body (152); joints
+  (153); rewind for lag compensation; gyroscopic torque (a long thin body
+  spinning about an unstable axis does not tumble); rolling resistance
+  (a ball on a flat floor rolls until friction elsewhere stops it); the
+  debug overlay of 3D shapes and contacts; a parallel solve (graph
+  colouring). 2D has the gap 3D closed above: a 2D body with a NaN
+  velocity is simulated as it is, and spreads it to what it touches.
+
 ### Particles look things up over their life, and the GPU reads the same answers from a table
 
 Stage 99. A `ParticleEmitter` gained, all `#[serde(default)]` and unwritten
@@ -9298,7 +13383,7 @@ moves only when the code it times does:
 
 GPU benchmarks are recorded as skipped, and never compared, where there is
 no adapter. The older timing examples (`fanalor-scene`'s `batch_stress`,
-`fanalor-physics`'s `stress`) stay as exploratory tools; the suite is what
+`fanalor-physics2d`'s `stress`) stay as exploratory tools; the suite is what
 is compared. Scenes are small (250 and 500 entities) because a large one
 takes seconds to parse — see the budgets.
 
@@ -9635,7 +13720,7 @@ all in view through `Headless::screenshot`: 47 ms a frame at 320×180,
 56 ms at 1280×720 (10k sprites: 5 ms and 11 ms; none: 0.7 ms and 5.5 ms).
 The CPU's share of it — batch 6.3 ms plus upload 0.6 ms — is under half a
 60 fps frame; the rest is lavapipe running the vertex and fragment stages
-in software. Stage 132 measured it in a window on an RTX 4060 Ti (below):
+in software. Stage 131a measured it in a window on an RTX 4060 Ti (below):
 the GPU's share is 0.19 ms, the CPU's 13 ms.
 
 Pinned by `fanalor-render`'s `quad.rs` tests (layout matches the struct,
@@ -9650,7 +13735,7 @@ Playwright tests on both backends.
 
 ### A hardware pass: what Windows and a real GPU found
 
-Stage 132. Every stage before it was built and checked on a Linux VM with no
+Stage 131a. Every stage before it was built and checked on a Linux VM with no
 GPU — lavapipe for pictures, Xvfb for windows, no audio device. This pass
 ran everything on Windows 11 with an RTX 4060 Ti (Vulkan, driver 621.24):
 the workspace tests (2587), every `#[ignore]`d editor test through the
@@ -9757,7 +13842,44 @@ Verified against the crate source, not from memory:
 | Device lost | `device.set_device_lost_callback(callback)`, a `Fn(DeviceLostReason, String)`; natively it fires only on loss or an explicit `destroy`, not on drop |
 | Headless Chromium | WebGPU canvases need `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=vulkan --enable-unsafe-swiftshader`; on ANGLE's GL path the swap chain's shared image cannot be made and the device is lost on the first present |
 | Instanced draws on GL | `draw(vertices, first..end)` with a non-zero first instance works on WebGL2, which has no base instance: `wgpu-hal`'s GLES backend rebinds each instance-stepped buffer at `offset + first_instance * stride` (`gles/command.rs`, `prepare_draw`). `@builtin(vertex_index)` is GLSL ES 3.0's `gl_VertexID` |
+| Depth-stencil state | `DepthStencilState { format, depth_write_enabled: Option<bool>, depth_compare: Option<CompareFunction>, stencil, bias }` — both depth fields are `Option` in 30 (`Some` required for a depth format) (`wgpu-types/src/render.rs`) |
+| Depth attachment | `RenderPassDepthStencilAttachment { view, depth_ops: Option<Operations<f32>>, stencil_ops: Option<Operations<u32>> }` (`wgpu/src/api/render_pass.rs`) |
+| Instancing on WebGL2 | No `base_vertex` (`DownlevelFlags::BASE_VERTEX` needs GLES 3.2, `wgpu-hal/src/gles/adapter.rs`) and no base instance (emulated by rebinding, `gles/command.rs` `prepare_draw`, for `draw` and `draw_indexed` alike). The 3D pass draws each mesh from its own buffers with `base_vertex` 0 and binds the instance buffer at the run's offset (`set_vertex_buffer(1, buffer.slice(start * stride..))`), instances from 0 |
+| GL depth range | The GLES backend (WebGL2 included) always sets naga's `WriterFlags::ADJUST_COORDINATE_SPACE` (`wgpu-hal/src/gles/device.rs`), so every vertex shader ends with `gl_Position.z = z * 2.0 - w` (`naga/src/back/glsl/writer.rs`) and there is no clip control: depth values reach GL's `[-1, 1]` remapped, and reversed-Z keeps its correctness but loses its precision gain |
+| Depth formats | `Depth32Float` and `Depth24Plus` are core; `Depth32FloatStencil8` needs `Features::DEPTH32FLOAT_STENCIL8`. `PrimitiveState::unclipped_depth` needs `Features::DEPTH_CLIP_CONTROL` (not on WebGL2) |
+| Shadow sampling | `SamplerDescriptor::compare: Option<CompareFunction>` makes a comparison sampler; `DepthBiasState { constant: i32, slope_scale: f32, clamp: f32 }` |
+| Shadow array bindings (stage 140) | `BindingType::Texture { sample_type: TextureSampleType::Depth, view_dimension: D2Array, .. }` and `BindingType::Sampler(SamplerBindingType::Comparison)` are WGSL's `texture_depth_2d_array` and `sampler_comparison`; a comparison sampler may filter linearly (four comparisons blended: hardware 2 × 2 PCF) |
+| One-layer arrays on GL | The GLES backend makes a `D2` texture of one layer a `TEXTURE_2D` (`wgpu-hal/src/gles/mod.rs`, `get_info_from_desc`), which cannot be viewed as `D2Array`: give an array at least two layers |
+| Cubes on GL (stage 141) | Any square, single-sample `D2` texture of 6 layers is made a `TEXTURE_CUBE_MAP` — whatever its views (`wgpu-hal/src/gles/mod.rs`, `get_info_from_desc`, through `TextureDescriptor::is_cube_compatible` in `wgpu-hal/src/lib.rs`: layers a multiple of 6, width = height); 12 layers would be a `TEXTURE_CUBE_MAP_ARRAY`. The sky cube is one, so it can be viewed as `Cube` on WebGL2 |
+| A cube face as a GL colour attachment (stage 141) | A `D2` view of one layer and one mip of that cube attaches with `framebuffer_texture_2d` to the face `TEXTURE_CUBE_MAP_POSITIVE_X + layer` (`wgpu-hal/src/gles/queue.rs`, `set_attachment` and `get_2d_target`; `TEXTURE_CUBE_MAP` is not a layered target, `gles/conv.rs` `is_layered_target`); it asserts one mip. This is how the prefilter draws each face and level |
+| Half floats on WebGL2 (stage 141) | `Rg16Float` and `Rgba16Float` are always filterable (`gles/adapter.rs`, `filterable` in their format features); drawing into them needs `PrivateCapabilities::COLOR_BUFFER_HALF_FLOAT`, which on WebGL2 only `EXT_color_buffer_float` sets — the half-float names checked carry the native `GL_` prefix (`gles/adapter.rs`, `color_buffer_half_float`). So the BRDF table and the panorama are uploaded, never drawn; the cube falls back to `Rgba8Unorm` without the extension |
+| A layer as an attachment | `create_view(&TextureViewDescriptor { dimension: Some(D2), base_array_layer: n, array_layer_count: Some(1), .. })` of an array is a depth attachment; `color_attachments: &[]` and `fragment: None` make a depth-only pass and pipeline — GLES links an empty fragment shader for it (`wgpu-hal/src/gles/device.rs`) |
+| Shadow lookups in GLSL ES 300 | `textureSampleCompareLevel` on a depth array becomes `textureGrad(sampler2DArrayShadow, …, vec2(0), vec2(0))` (naga `back/glsl/writer.rs`: GLSL ES has no `textureLod` for it); an `offset` or a bias would need `GL_EXT_texture_shadow_lod`. Level 0 takes no derivative, so it may follow a branch |
+| Depth readback | `copy_texture_to_buffer` with `aspect: TextureAspect::DepthOnly` and the layer in `origin.z` copies `Depth32Float` as 4 bytes a texel; the texture needs `COPY_SRC` |
+| MSAA | `MultisampleState { count, mask: u64, alpha_to_coverage_enabled }`; the resolve is the colour attachment's `resolve_target` |
+| WebGL2 limits | `Limits::downlevel_webgl2_defaults()`: no storage buffers or textures, no compute, `max_inter_stage_shader_variables: 15`, `max_vertex_buffer_array_stride: 255`, 16 KiB uniform blocks (`downlevel_defaults`) |
+| Format features on WebGL2 | Without `Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES`, `wgpu-core` validates a texture against `TextureFormat::guaranteed_format_features` — unless the adapter lacks `DownlevelFlags::WEBGPU_TEXTURE_FORMAT_SUPPORT` (WebGL2), when it asks the backend (`describe_format_features`, `device/resource.rs`). Ask the same: `adapter.get_texture_format_features(format)` there. On GLES `Rgba16Float` is a colour attachment only with `EXT_color_buffer_float` or `_half_float` (`gles/adapter.rs`, `half_float_renderable`); MSAA 4× is always listed |
+| MSAA resolve | Draw into a texture of `sample_count: 4` (usage `RENDER_ATTACHMENT` alone will do), name a single-sampled one as the attachment's `resolve_target`, and `StoreOp::Discard` the samples; the depth attachment and the pipeline's `MultisampleState::count` must match the 4. `TextureFormatFeatureFlags::sample_count_supported(n)` and `MULTISAMPLE_RESOLVE` say whether a format can |
+| Premultiplied blending | `BlendState::PREMULTIPLIED_ALPHA_BLENDING` is `One, OneMinusSrcAlpha` for colour and alpha; `ALPHA_BLENDING`'s alpha component is the same `One, OneMinusSrcAlpha`, so sprites blended over a transparent target come out premultiplied |
+| WGSL uniformity on WebGPU | Chromium's Tint refuses `textureSample` (an implicit derivative) after a branch on a non-uniform value, an early `return` included, and the **whole module** is invalid — every entry point in it. naga accepts it, so native tests pass: sample first, then `select`. Found by `mixed3d.mjs` |
+| `TextureView` equality | `TextureView` (and the other resources) implement `PartialEq`/`Hash` by identity (`impl_eq_ord_hash_proxy!`, `api/texture_view.rs`): comparing the views a bind group was made from tells a texture reloaded under its handle from the one bound |
+| Alpha to coverage | `MultisampleState::alpha_to_coverage_enabled` with `count > 1`; GLES (WebGL2 included) enables `SAMPLE_ALPHA_TO_COVERAGE` per pipeline (`gles/queue.rs`). The output alpha is still written: sharpen it (`(α − cutoff) / fwidth(α) + ½`), and compute `fwidth` before any branch (Tint's uniformity) |
+| `front_facing` | `@builtin(front_facing)` follows the pipeline's `front_face`: true for the faces a `Cw` pipeline treats as fronts, so one `select` serves both windings and no-cull pipelines |
 | `Queue::write_buffer` ordering | Writes land before the next `submit`'s commands and after every earlier submit's: two writes to one buffer before one submit leave only the second for every draw of that submit |
+| Uniform sizes on WebGL2 | Without `DownlevelFlags::BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED` (GLES, WebGL2 included) a uniform binding's WGSL type must be a multiple of 16 bytes, checked at `create_render_pipeline`: a struct of one `f32` or `vec2` fails there and only there. `@align(16)` on the first member raises the struct's alignment, and so rounds its size, without moving a field; naga reports it as the struct type's `span` |
+| WGSL module scope | naga's WGSL front end resolves module-scope names in any order (`front/wgsl/index.rs`), so a composer may put a user's source first and its errors carry the user's own line numbers |
+| Checking bindings | `naga::GlobalVariable { name, space, binding: Option<ResourceBinding { group, binding }>, .. }`: a composed shader's bindings are checked against the pipeline layout's before `create_shader_module`, since a mismatch is a device error, not a returned one |
+| Fragment uniformity | naga 30's validator skips WGSL's uniformity rule in the fragment stage (`DISABLE_UNIFORMITY_REQ_FOR_FRAGMENT_STAGE`, `valid/analyzer.rs`), so a native check cannot see what Tint refuses; `diagnostic(off, derivative_uniformity);` as a module's first line opts out on both |
+| Error scopes | `device.push_error_scope(ErrorFilter::Validation)` answers an `ErrorScopeGuard`; `guard.pop()` a future of `Option<Error>`, ready at once on wgpu-core (`ready(..)`, `backend/wgpu_core.rs`), a JS promise on WebGPU — poll it with `Waker::noop()` each frame rather than block. Scopes are thread-local and popped in reverse order (a mismatch panics) |
+| WebGPU errors | wgpu 30's WebGPU backend converts a browser error with `dyn_ref::<GpuValidationError>()`, which fails for Chrome's `GPUValidationError`s, and panics ("Unexpected error", `backend/webgpu.rs`, `Error::from_js`) — from a popped scope and from `on_uncaptured_error` alike. Read them through `Device::as_webgpu()` (the `GPUDevice`) with `js_sys::Reflect`: `pushErrorScope`, `popErrorScope`, `onuncapturederror`, each error's `message` |
+| Uncaptured errors | Without `Device::on_uncaptured_error(Arc<dyn Fn(Error) + Send + Sync>)` an uncaptured error panics (`default_error_handler`); a lost device is not one — `set_device_lost_callback` hears it |
+| Unset overrides | A WGSL `override` without a default and without a value in `PipelineCompilationOptions::constants` fails `create_render_pipeline` (a panic through the default handler); `naga::Module::overrides` lists them |
+| Async readback | `Buffer::map_async(MapMode::Read, .., callback)` takes a range (`..` for all) and a `FnOnce(Result<(), BufferAsyncError>)`; call it after the `submit` that wrote the buffer, then `device.poll(PollType::Poll)` each frame — it never blocks — until the callback has run; `Buffer::get_mapped_range(..)` answers a `Result`. `CommandEncoder::map_buffer_on_submit` also exists in 30 (the 3D pick, stage 146) |
+| Integer targets | `Rgba32Uint`, `Rg32Uint`, `R32Uint` and `R8Uint` are colour-renderable in the guaranteed format features (GLES 3.0 core: no MSAA, no blending); a fragment output may have more channels than its target (`check_texture_format`: the format's type must be a subtype of the output's), so one `vec4<u32>` output writes `Rgba32Uint` and `R8Uint` alike; a full-screen pass reads one as `texture_2d<u32>` (`TextureSampleType::Uint`) with `textureLoad` — no sampler. An integer varying needs `@interpolate(flat, either)` for WebGL2 (the ID pass, stage 146) |
+| Integer readback on GL | `copy_texture_to_buffer` on the GL backend is `glReadPixels` with the format's own format/type (`wgpu-hal` gles/conv.rs, gles/queue.rs): `Rg32Uint` as `RG_INTEGER`, `Rgba32Uint` as `RGBA_INTEGER` / `UNSIGNED_INT`. GLES 3.0 §4.3.2 and WebGL2 guarantee only `RGBA_INTEGER` / `UNSIGNED_INT` for an unsigned integer buffer (the second, implementation-chosen pair may differ), so a target read back on WebGL2 is `Rgba32Uint` — the WebGPU guaranteed-features table (`COPY_SRC`) does not say this (stage 146) |
+| GLSL ES 300 | `naga::back::glsl::Writer::new(out, &module, &info, &Options { version: Version::Embedded { version: 300, is_webgl: true }, writer_flags, binding_map, .. }, &PipelineOptions { shader_stage, entry_point, multiview: None }, BoundsCheckPolicies::default())` then `write()` — what wgpu's GL backend runs (`wgpu-hal/src/gles/device.rs`); it refuses `textureNumLevels` (`Features(TEXTURE_LEVELS)`) and `pack4x8unorm`. `glsl-out` is a naga feature wgpu turns on only with its GL backend |
+| A readback that does not wait (stage 142) | `buffer.map_async(MapMode::Read, .., callback)` then, each later frame, `device.poll(PollType::Poll)` — non-blocking; the callback runs inside a poll on wgpu-core and from the event loop on WebGPU — and `buffer.get_mapped_range(..)`, a `Result<BufferView, MapRangeError>`, dropped before `unmap()`. A one-row `copy_texture_to_buffer` may leave `bytes_per_row` and `rows_per_image` `None` (8 bytes for one `Rgba16Float` texel) |
+| `textureLoad` on a filterable binding | A `texture_2d<f32>` bound as `TextureSampleType::Float { filterable: true }` may be read by `textureLoad(t, coords, level)` with no sampler: the 1 × 1 exposure targets are read so by the tone curve and the adaptation, in non-uniform control flow too (only `textureSample` needs uniformity) |
 
 When touching wgpu, read the vendored source under
 `~/.cargo/registry/src/index.crates.io-*/wgpu-30.0.0/src/api/` or query Context7
@@ -9803,7 +13925,11 @@ Same problem, same rule: read the source, not a tutorial.
 | Keyboard taken | `Context::egui_wants_keyboard_input()` is true while a text field has focus — the test for "nothing is being typed" |
 | Mixed values | `DragValue::custom_formatter(\|_, _\| "—".into())` shows text in place of the number; focused, the text is selected whole, so typing replaces it. `Checkbox::new(..).indeterminate(true)` draws the half-ticked state (the value still toggles on click) |
 | Conditional panel | A `Panel` drawn on some frames and not others shifts the automatic ids inside every root-level panel drawn after it, and egui logs `Widget rect … changed id between passes` on each frame it comes or goes. Put an occasional row inside a panel that is always drawn (prefab mode's row is in the toolbar's) |
+| Colour spaces | `color_edit_button_rgb(&mut [f32; 3])` and `color_edit_button_rgba_unmultiplied(&mut [f32; 4])` take **linear** colour and show it in sRGB; `color_edit_button_srgb` takes sRGB bytes (`ui.rs`). A material's linear colours go through the first two |
 | Ellipse | `egui::Shape::ellipse_stroke(center, radius: Vec2, stroke)` (epaint 0.35) draws an axis-aligned ellipse; the Network window's interest radius uses it, its map scaling each axis on its own |
+| Numpad | egui has no numpad keys: egui-winit maps `KeyCode::Numpad1` and `Digit1` both to `Key::Num1` (`egui-winit` `key_from_key_code`, `Key::from_name`). The 3D view's numpad views are therefore the digit keys of either row — Blender's "emulate numpad", always on (stage 145) |
+| Held buttons and drags | `Response::dragged_by(PointerButton::Middle \| Secondary)` and `drag_delta()` work for any button on an image sensed `click_and_drag`; a button held *still* is `InputState::pointer.button_down(button)`, which a drag test misses (the 3D view's fly chord, stage 145) |
+| Where a drag began | `Response::drag_started_by(button)` fires a few points after the press (egui's drag threshold); the press itself is `InputState::pointer.press_origin()`, which the 3D gizmo hit-tests so the handle under the press is the one grabbed. `Response::is_pointer_button_down_on()` holds while the press that began on the widget is held, even dragged outside it, and is false once it is let go, wherever the pointer is: the 3D drag ends there (stage 147) |
 
 ### `cpal` 0.18 and `symphonia` 0.6 API notes
 
@@ -9897,10 +14023,53 @@ Both differ from most training data and from every tutorial written against
 | Untrusted lengths | a sequence's `size_hint` is `None` when its claimed length exceeds the bytes left, so serde preallocates nothing for a lying length |
 | `Error` | `#[non_exhaustive]`, `Clone + Eq`; `DeserializeBadEncoding` is the generic "not well encoded" |
 
+### `image` 0.25 notes
+
+| Thing | 0.25.10 |
+| --- | --- |
+| `HdrDecoder::new` reads the header only (stage 141) | `with_strictness` reads the signature, the attribute lines and the dimensions line, then returns (`codecs/hdr/decoder.rs`): `dimensions()` is known before a pixel is decoded, so a too-large file is refused there. `read_image(self, buf: &mut [u8])` asserts `buf.len() == total_bytes()` and writes `Rgb32F` texels in native byte order (`bytemuck::cast_slice` of `[f32; 3]`), so it can write straight into a `Vec<[f32; 3]>` through `bytemuck::cast_slice_mut` |
+
 ### `ron` 0.12 notes
 
 | Thing | 0.12.2 |
 | --- | --- |
 | Untyped numbers are quadratic (**fixed in 0.12.3**, which the workspace pins since stage 108: the search is bounded to the number's own characters) | Reading a number through `deserialize_any` — every number inside a `RawValue`, so every number of a scene file's components — calls `Parser::next_bytes_is_float`, which runs `src()[skip..].find("..")` over **the whole rest of the input** to rule out a range operator. With no `..` ahead (the usual case) each number scans to the end of the file: a scene's parse is O(numbers × bytes). Measured (stage 107): 250 entities 80 ms, 500 entities 310 ms, 1 000 entities 1.5 s, 2 000 entities 6 s. Typed fields (`f32` into a struct) go through `float()` and do not scan |
 | `ron::Value` loses names | `deserialize_any` reads `Box(half_extents: ..)` as an anonymous struct: the struct and variant names are dropped, so a `Value` written back no longer reads as the enum. To edit a value field by field, record the type's own `Serialize` calls (`serial_tree`) instead |
+| `#[serde(alias)]` on an enum variant (0.12.3) | A unit variant read by RON accepts its alias as well as its name, and writes only its name: the clip properties renamed in stage 132 read the 0.4 spelling (`Property` tests pin it) |
 | `RawValue` whitespace (0.12.3) | Non-comment whitespace around a nested `RawValue` is trimmed when it is read, so a pretty-printed file read and written again no longer grows blank space around unknown components |
+
+### `gltf` 1.4 and `bevy_mikktspace` 1.0 notes
+
+| Thing | `gltf` 1.4.1 / `bevy_mikktspace` 1.0.0 |
+| --- | --- |
+| Features | `default = [import, utils, names]`; `import` pulls `image`, base64 0.13 and `urlencoding` and reads files. The workspace takes `default-features = false` with `names` and the four `KHR_*` it reads, and not `utils` (below) |
+| Parsing | `Gltf::from_slice_without_validation(bytes)` → `Gltf { document, blob }`; `Document::from_json(document.into_json())` validates (`Document::validate` is `pub(crate)`). Validation refuses any `extensionsRequired` not in `gltf_json::extensions::ENABLED_EXTENSIONS` — the enabled `KHR_*` features — as `Unsupported` |
+| GLB header | `Glb::from_slice` computes `header.length as usize - 12` unchecked: check `length >= 12` first |
+| `utils` reader | `accessor::util::Iter::new` computes `stride * (count - 1) + size` unchecked (`count` 0 underflows) and `debug_assert`s the stride; it does bound the final slice with `get` |
+| Wrapper `unwrap`s | `Texture::source`, `Light::kind` (a spot's `spot`), `Document::default_scene`, `Children` — sound only after validation (`light_validate_hook` requires `spot` for a spot) |
+| Accessor numbers | `count`, `offset`, view `offset`/`length` are `USize64` cast `as usize` (truncating on wasm32); a view's `byteStride` 0 reads as none |
+| `Transform::decomposed` | Divides by the scale's magnitude: a zero-scale matrix yields a NaN rotation |
+| `bevy_mikktspace` | No dependencies, `#![forbid(unsafe_code)]`, builds on 1.0.0 (docs.rs failed to). `Geometry` (faces, positions, normals, `tex_coord`, `set_tangent(Option<TangentSpace>, face, vert)`); `generate_tangents(&mut g)`; `TangentSpace::tangent_encoded()` is `[x, y, z, ±1]`. `GenerateTangentSpaceError` has no variants. V is measured upward |
+
+### `glam` 0.33 projection notes
+
+| Thing | glam 0.33.3 (`src/camera/rh/proj.rs`) |
+| --- | --- |
+| Where projections live | `glam::camera::rh::proj::{opengl, directx, vulkan}`; wgpu's NDC (Z in `[0, 1]`, Y up) is **`directx`** — what `View2D` already uses for its orthographic matrix |
+| Reversed-Z perspective | `directx::perspective_infinite_reverse(vertical_fov, aspect_ratio, near)`: depth 1 at `near`, 0 at infinity — pair with `CompareFunction::GreaterEqual` and a depth clear of 0 |
+| Reversed, finite | No named variant: swap the planes — `directx::perspective(fov, aspect, far, near)`, `directx::orthographic(l, r, b, t, far, near)`; glam asserts only that both are positive (`glam_assert`) |
+| View matrices | `glam::camera::rh::view::look_to_mat4(eye, dir, up)` and `look_to_quat`; the `lh` module mirrors them |
+| Quaternions (stage 133) | `Quat::look_to_rh`/`look_at_rh` are `#[deprecated]` since 0.33.1 (for the view-space `camera::rh::view::look_to_quat`, the inverse of an entity's rotation); an entity facing −Z at a target is `Quat::from_mat3(&Mat3::from_cols(right, up, −forward))`. `Quat::is_normalized` is `Vec4::is_normalized`: `|len² − 1| ≤ 2e-4` (its doc says 1e-6). `EulerRot::YXZ` is intrinsic: `from_euler(YXZ, y, x, z)` = `Ry · Rx · Rz`, and `to_euler(YXZ)` answers `(y, x, z)` |
+| Slerp and angles (stage 134) | `Quat::slerp` takes the short way by negating `end` when `dot < 0` (so `slerp(a, b, 1)` can be `−b`), falls back to a normalised lerp above `dot > 1 − ε`, and is not bit-exact at `s = 0` or `1`; `slerp_long` keeps the direction. `Quat::lerp` aligns the hemisphere too. `angle_between` is `2·acos(|dot|)`, about 10⁻³ rad off near zero in `f32` — tests measure `2·asin(|(a·b⁻¹).xyz|)`. `Quat` is `#[repr(transparent)]` over `__m128` on SSE2: 16-byte aligned, so an enum holding one is too (`keyframes::Value` is 32 bytes) |
+| Affine decomposition | `Affine3A::to_scale_rotation_translation` only `glam_assert`s a non-zero determinant: with the assert off, a zero scale gives a NaN rotation, so a caller checks `matrix3.determinant()` first; the x scale takes the determinant's sign |
+| Parry | `parry3d` 0.31 needs `glamx ^0.3`, which needs `glam ^0.33.7`. The workspace's `glam = "0.33.3"` is a caret requirement, so the lock resolves the newest 0.33 by itself; writing `0.33.7` documents the floor. glam 0.34 exists: the workspace moves when parry does. Leave parry's `enhanced-determinism` off (it enables glam `scalar-math` everywhere) |
+
+### `parry3d` 0.31 notes (stage 148)
+
+| Thing | parry3d 0.31.1 |
+| --- | --- |
+| Math types | `parry3d::math::Vector` is glam's `Vec3`; `Pose` is glamx's `Pose3 { rotation: Quat, translation: Vec3 }`: `Pose::from_parts(t, r)`, `Pose::IDENTITY`, `a.inv_mul(&b)` (`a⁻¹·b`), `pose * point` |
+| Features | `default-features = false, features = ["required-features", "std", "alloc"]` leaves out `spade` and `enhanced-determinism`; both build for `wasm32-unknown-unknown` |
+| Shapes | `SharedShape::{ball, cuboid, capsule_y, cylinder, convex_hull, trimesh_with_flags}`; `convex_hull` answers `None` for points with no volume; `TriMeshFlags::FIX_INTERNAL_EDGES` bends a mesh's contact normals so a body sliding over a shared edge does not catch |
+| Manifolds | `DefaultQueryDispatcher` through the `PersistentQueryDispatcher` trait: `contact_manifolds(&pos12, g1, g2, prediction, &mut Vec<ContactManifold<(), ()>>, &mut Option<ContactManifoldsWorkspace>)`, `Err` for an unsupported pair (mesh–mesh). Keep the vector and the workspace per pair across steps. A manifold: `local_n1` (in shape 1's frame), `points` (`local_p1`, `local_p2`, `dist`, `fid1`/`fid2` as `PackedFeatureId(u32)`), `subshape1`/`subshape2`, and `subshape_poses` when a point's frame is a triangle's, not the shape's |
+| Bounds and mass | `shape.compute_aabb(&pose)`; `BoundingVolume::loosened` (import the trait); `shape.mass_properties(density)` → `MassProperties { local_com, inv_mass, inv_principal_inertia, principal_inertia_local_frame }`, `mass()` |

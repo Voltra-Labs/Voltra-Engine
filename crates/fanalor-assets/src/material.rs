@@ -1,12 +1,23 @@
-//! A sprite material: its WGSL fragment function and its uniforms, as one
-//! `.material.ron` file names them.
+//! A material, as one `.material.ron` file names it: a sprite's WGSL
+//! fragment function and its uniforms, or a 3D surface's standard block
+//! and, optionally, its own WGSL `surface()` with uniforms and textures.
 
 use std::collections::BTreeMap;
 
-use fanalor_render::material::{compose, validate, Layout, Uniform};
+use fanalor_render::material::Uniform;
+use fanalor_render::render3d::SurfaceLighting;
 use serde::{Deserialize, Serialize};
 
-use crate::path::AssetPath;
+mod checked;
+mod custom;
+mod surface;
+
+pub use checked::Material;
+pub use custom::{
+    build_custom, check_custom, compose_custom, custom_texture_paths, CustomSurfaceSource,
+    CustomTextureFile, CustomTexturePath,
+};
+pub use surface::{StandardFile, SurfaceSource, SurfaceTexturePaths};
 
 /// The suffix that marks a RON file as a material: `flash.material.ron`.
 pub const MATERIAL_SUFFIX: &str = ".material.ron";
@@ -20,7 +31,20 @@ pub fn is_material(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(MATERIAL_SUFFIX)
 }
 
-/// What a material file holds:
+/// What a material draws on: one `.material.ron` format for both, as
+/// Godot has one shader language with `shader_type canvas_item` and
+/// `shader_type spatial`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum MaterialDomain {
+    /// A sprite or a tile layer: a WGSL fragment function and its uniforms
+    /// (stage 83). The default, so every file written before 3D loads.
+    #[default]
+    Sprite,
+    /// A 3D mesh's surface: the `standard` block, lit.
+    Surface,
+}
+
+/// What a material file holds. A sprite material:
 ///
 /// ```ron
 /// (
@@ -36,89 +60,97 @@ pub fn is_material(name: &str) -> bool {
 /// The shader is a WGSL file defining `fn fragment(in: Fragment) ->
 /// vec4<f32>`; see [`fanalor_render::material::compose`] for what it sees.
 /// The uniforms' values are the defaults a sprite's own override.
+///
+/// A surface material:
+///
+/// ```ron
+/// (
+///     version: 1,
+///     domain: Surface,
+///     standard: (base_color: (0.9, 0.7, 0.4, 1.0), metallic: 1.0, roughness: 0.3),
+/// )
+/// ```
+///
+/// See [`StandardFile`] for the block. A custom surface adds a shader
+/// defining `fn surface(in: SurfaceInput) -> Surface`, its uniforms as a
+/// sprite material's, up to four named textures, and whether it is lit:
+///
+/// ```ron
+/// (
+///     version: 1,
+///     domain: Surface,
+///     shader: "materials/dissolve.wgsl",
+///     uniforms: {"amount": Float(0.45)},
+///     textures: {"noise": Data("textures/noise.png")},
+///     standard: (alpha: Mask(0.5)),
+/// )
+/// ```
+///
+/// See [`fanalor_render::render3d::compose_surface`] for what it sees.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialFile {
     /// The file format version.
     pub version: u32,
-    /// The fragment shader's path from the asset root. A plain string, as
-    /// a person writes it; checked as a path when the file is read.
+    /// What it draws on; `Sprite` when left out.
+    #[serde(default, skip_serializing_if = "is_sprite")]
+    pub domain: MaterialDomain,
+    /// The WGSL file, from the asset root: a sprite material's fragment
+    /// function, or a surface material's `surface()` (empty: the standard
+    /// block alone). A plain string, as a person writes it; checked as a
+    /// path when the file is read.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub shader: String,
     /// Default values by uniform name; a sprite's own values override them.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub uniforms: BTreeMap<String, Uniform>,
+    /// A custom surface's own textures by WGSL name, at most four.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub textures: BTreeMap<String, CustomTextureFile>,
+    /// Whether a custom surface is lit; `Lit` when left out.
+    #[serde(default, skip_serializing_if = "is_lit")]
+    pub lighting: SurfaceLighting,
+    /// A surface material's inputs.
+    #[serde(default, skip_serializing_if = "StandardFile::is_default")]
+    pub standard: StandardFile,
 }
 
-/// A material read and checked: its whole shader composed, its uniforms
-/// laid out — or why it cannot be drawn with, in which case what names it
-/// draws as a plain sprite.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Material {
-    /// The fragment shader file, which a change to also reloads this.
-    pub shader: Option<AssetPath>,
-    /// The composed WGSL, empty when there is an error.
-    pub source: String,
-    /// How the uniforms are laid out in the block, or `None` when the material cannot be drawn with.
-    pub layout: Option<Layout>,
-    /// The values the uniforms take where a sprite sets none.
-    pub defaults: BTreeMap<String, Uniform>,
-    /// Bumped by the store whenever this material changes: what a pipeline
-    /// built from an earlier one compares to know it is stale.
-    pub revision: u64,
-    /// Why the material cannot be drawn with, or `None` when it can.
-    pub error: Option<String>,
+fn is_sprite(domain: &MaterialDomain) -> bool {
+    *domain == MaterialDomain::Sprite
 }
 
-impl Default for Material {
-    /// A material that draws as a plain sprite: nothing to compile.
-    fn default() -> Self {
+fn is_lit(lighting: &SurfaceLighting) -> bool {
+    *lighting == SurfaceLighting::Lit
+}
+
+impl MaterialFile {
+    /// A surface material holding `standard`.
+    pub fn surface(standard: StandardFile) -> Self {
         Self {
-            shader: None,
-            source: String::new(),
-            layout: None,
-            defaults: BTreeMap::new(),
-            revision: 0,
-            error: Some("no material".to_owned()),
+            version: MATERIAL_VERSION,
+            domain: MaterialDomain::Surface,
+            shader: String::new(),
+            uniforms: BTreeMap::new(),
+            textures: BTreeMap::new(),
+            lighting: SurfaceLighting::Lit,
+            standard,
         }
     }
-}
 
-impl Material {
-    /// The material `file` describes, with `fragment` its shader's text:
-    /// composed and validated, or carrying what is wrong.
-    pub fn build(file: &MaterialFile, shader: AssetPath, fragment: &str) -> Self {
-        let mut material = Self {
-            shader: Some(shader),
-            defaults: file.uniforms.clone(),
-            ..Self::default()
-        };
-        if file.version > MATERIAL_VERSION {
-            material.error = Some(format!(
-                "version {} is newer than {MATERIAL_VERSION}",
-                file.version
-            ));
-            return material;
-        }
-        let layout = match Layout::new(&file.uniforms) {
-            Ok(layout) => layout,
-            Err(e) => {
-                material.error = Some(e);
-                return material;
-            }
-        };
-        let source = compose(fragment, &layout);
-        match validate(&source) {
-            Ok(()) => {
-                material.source = source;
-                material.layout = Some(layout);
-                material.error = None;
-            }
-            Err(e) => material.error = Some(e),
-        }
-        material
+    /// Every image a surface material names — its standard block's and its
+    /// own textures' — checked as asset paths; the first that is not one
+    /// says why.
+    pub fn surface_texture_paths(&self) -> Result<SurfaceTexturePaths, String> {
+        let mut paths = self.standard.textures()?;
+        paths.custom = custom_texture_paths(&self.textures)?;
+        Ok(paths)
     }
 
-    /// Whether it can be drawn with.
-    pub fn is_usable(&self) -> bool {
-        self.error.is_none() && self.layout.is_some()
+    /// The file's text, as the editor writes it: pretty, one field a line.
+    pub fn to_ron(&self) -> Result<String, ron::Error> {
+        let config = ron::ser::PrettyConfig::new().struct_names(false);
+        ron::ser::to_string_pretty(self, config).map(|mut text| {
+            text.push('\n');
+            text
+        })
     }
 }

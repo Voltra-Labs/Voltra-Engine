@@ -146,7 +146,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     )
                     .on_hover_text(
                         "words in the name, and t: a kind — texture, atlas, sound, font, \
-                         scene, prefab, material, animation, animator, folder…",
+                         scene, prefab, material, model, animation, animator, folder…",
                     );
                 });
             });

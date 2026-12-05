@@ -16,7 +16,7 @@ mod physics;
 use fanalor_assets::AssetPath;
 use fanalor_core::{Game, Tick, Touch};
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::{ComponentRegistry, Sprite, Text, Transform};
+use fanalor_scene::{ComponentRegistry, Sprite2D, Text, Transform2D};
 use serde::{Deserialize, Serialize};
 
 /// The first scene, under the game's asset root.
@@ -34,6 +34,11 @@ pub struct Paddle {
     pub speed: f32,
     /// How far from the middle it may go.
     pub reach: f32,
+}
+
+impl Paddle {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Paddle";
 }
 
 impl Default for Paddle {
@@ -60,6 +65,9 @@ pub struct Ball {
 }
 
 impl Ball {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Ball";
+
     /// The speed with `left` of a wall of `wall` bricks standing: `speed`
     /// for a whole wall, `top_speed` for an empty one, evenly between.
     pub fn speed_with(&self, left: usize, wall: usize) -> f32 {
@@ -89,6 +97,11 @@ pub struct Brick {
     pub points: u32,
 }
 
+impl Brick {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Brick";
+}
+
 impl Default for Brick {
     fn default() -> Self {
         Self { points: 10 }
@@ -104,6 +117,11 @@ pub struct Score {
     pub points: u32,
     /// Balls left, the one in play included.
     pub balls: u32,
+}
+
+impl Score {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Score";
 }
 
 impl Default for Score {
@@ -141,10 +159,10 @@ impl Default for Breakout {
 
 impl Game for Breakout {
     fn register(&self, registry: &mut ComponentRegistry) {
-        registry.register::<Paddle>("Paddle").with_template();
-        registry.register::<Ball>("Ball").with_template();
-        registry.register::<Brick>("Brick").with_template();
-        registry.register::<Score>("Score").with_template();
+        registry.register::<Paddle>(Paddle::NAME).with_template();
+        registry.register::<Ball>(Ball::NAME).with_template();
+        registry.register::<Brick>(Brick::NAME).with_template();
+        registry.register::<Score>(Score::NAME).with_template();
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
@@ -186,7 +204,7 @@ impl Game for Breakout {
         );
         let lost = tick
             .world
-            .get::<Transform>(ball)
+            .get::<Transform2D>(ball)
             .is_some_and(|t| t.translation.y < FLOOR);
         if lost {
             let left = balls_left(tick.world).saturating_sub(1);
@@ -287,8 +305,8 @@ fn break_bricks(tick: &mut Tick<'_>, ball: Entity) -> u32 {
     let mut worth = 0;
     for brick in hit {
         let points = tick.world.get::<Brick>(brick).map_or(0, |b| b.points);
-        let at = tick.world.get::<Transform>(brick).map(|t| t.translation);
-        let color = tick.world.get::<Sprite>(brick).map(|s| s.color);
+        let at = tick.world.get::<Transform2D>(brick).map(|t| t.translation);
+        let color = tick.world.get::<Sprite2D>(brick).map(|s| s.color);
         if tick.world.despawn(brick) {
             worth += points;
             if let (Some(at), Some(color)) = (at, color) {

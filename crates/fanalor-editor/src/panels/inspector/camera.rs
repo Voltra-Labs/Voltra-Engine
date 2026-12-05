@@ -1,9 +1,9 @@
 //! The scene camera's framing and which one wins.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
-use fanalor_scene::Camera;
+use fanalor_scene::Camera2D;
 
-use super::active;
+use super::{active, post_fields};
 
 /// The camera's framing, in the units the component stores it in.
 ///
@@ -12,8 +12,8 @@ use super::active;
 /// check against the scene. Bounded by the component's own constants, so a drag
 /// stops at the wall instead of running to infinity and being silently clamped
 /// somewhere else.
-pub(super) fn show(ui: &mut Ui, camera: &mut Camera) -> Option<&'static str> {
-    ui.label(RichText::new("Camera").strong());
+pub(super) fn show(ui: &mut Ui, camera: &mut Camera2D) -> Option<&'static str> {
+    ui.label(RichText::new(Camera2D::NAME).strong());
 
     let mut claim = None;
     egui::Grid::new("camera").num_columns(2).show(ui, |ui| {
@@ -23,7 +23,7 @@ pub(super) fn show(ui: &mut Ui, camera: &mut Camera) -> Option<&'static str> {
             &ui.add(
                 DragValue::new(&mut camera.size)
                     .speed(0.01)
-                    .range(Camera::MIN_SIZE..=Camera::MAX_SIZE),
+                    .range(Camera2D::MIN_SIZE..=Camera2D::MAX_SIZE),
             ),
             "Set camera size",
         ));
@@ -47,42 +47,7 @@ pub(super) fn show(ui: &mut Ui, camera: &mut Camera) -> Option<&'static str> {
         ui.end_row();
     });
 
-    ui.label(RichText::new("Post-processing").strong())
-        .on_hover_text("how the frame through this camera is graded; the HUD is not");
-    egui::Grid::new("camera_post")
-        .num_columns(2)
-        .show(ui, |ui| {
-            let post = &mut camera.post;
-            for (label, value, range) in [
-                ("exposure", &mut post.exposure, 0.0..=8.0),
-                ("contrast", &mut post.contrast, 0.0..=4.0),
-                ("saturation", &mut post.saturation, 0.0..=4.0),
-                ("vignette", &mut post.vignette, 0.0..=1.0),
-                ("bloom", &mut post.bloom.intensity, 0.0..=4.0),
-                ("bloom threshold", &mut post.bloom.threshold, 0.0..=4.0),
-                ("bloom softness", &mut post.bloom.softness, 0.0..=1.0),
-                ("bloom radius", &mut post.bloom.radius, 0.25..=4.0),
-            ] {
-                ui.label(label);
-                claim = claim.or(active(
-                    &ui.add(DragValue::new(value).speed(0.01).range(range)),
-                    "Set post-processing",
-                ));
-                ui.end_row();
-            }
-            ui.label("tint");
-            // A popup, as every colour field is: see `sprite::show`.
-            let popup = ui.auto_id_with("popup");
-            let response = ui.color_edit_button_rgb(&mut post.tint);
-            if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
-                claim = claim.or(Some("Set post-processing"));
-            }
-            ui.end_row();
-            if !post.is_neutral() && ui.small_button("Reset").clicked() {
-                *post = fanalor_scene::PostProcess::default();
-                claim = claim.or(Some("Set post-processing"));
-            }
-        });
+    claim = claim.or(post_fields::show(ui, "camera_post", &mut camera.post));
 
     ui.label(RichText::new("Lighting").strong())
         .on_hover_text("lit: the ambient everything gets, and every point light adds to it");
@@ -100,7 +65,7 @@ pub(super) fn show(ui: &mut Ui, camera: &mut Camera) -> Option<&'static str> {
             if let Some(ambient) = &mut camera.ambient {
                 ui.label("ambient");
                 let popup = ui.auto_id_with("popup");
-                let response = ui.color_edit_button_rgb(ambient);
+                let response = crate::panels::colour_edit::rgb(ui, ambient);
                 if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
                     claim = claim.or(Some("Set lighting"));
                 }

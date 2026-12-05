@@ -8,37 +8,52 @@ mod animation_player;
 mod animator;
 mod audio_source;
 mod camera;
+mod camera3d;
+mod camera3d_exposure;
 mod camera_rig;
 mod camera_view;
 mod character;
 mod collider;
+mod collider3d;
 mod collision;
 mod delete;
+mod directional_light3d;
+mod environment3d;
 mod game_components;
 mod global_light;
 mod joint;
 mod lag_compensated;
 mod light;
+mod light_energy;
 mod light_layers;
+mod mesh_instance3d;
 mod mixed;
+mod model_import;
 mod name;
 mod parallax;
 mod partial;
 mod particles;
 mod path_field;
+mod point_light3d;
+mod post_fields;
 mod prefab;
 mod replicated;
+mod rigid_body3d;
 mod sections;
 mod shadow_caster;
+mod shadows3d;
 mod shapes2d;
 mod skeleton;
 mod skinned;
 mod sorting_layer;
+mod spot_light3d;
 mod sprite;
 mod sprite_material;
+mod surface_material;
 mod text;
 mod tilemap;
 mod transform;
+mod transform3d;
 mod ui_button;
 mod ui_controls;
 mod ui_dropdown;
@@ -62,6 +77,16 @@ use crate::multi_edit::MultiEdit;
 use crate::play::PlayState;
 
 pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
+    // The open surface material's draft settles even while no mesh naming
+    // it is selected: deselecting mid-edit must not lose it.
+    if let Some(doc) = editor.surface_doc.as_mut() {
+        let ctx = ui.ctx().clone();
+        let busy = ctx.dragged_id().is_some()
+            || egui::Popup::is_any_open(&ctx)
+            || ctx.egui_wants_keyboard_input();
+        let root = frame.textures.root().to_path_buf();
+        doc.settle(&root, frame.materials.as_deref_mut(), busy);
+    }
     egui::Panel::right("inspector")
         .default_size(240.0)
         .show(ui, |ui| {

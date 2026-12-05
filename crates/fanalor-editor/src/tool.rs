@@ -12,7 +12,7 @@
 //!
 //! The letters are `W`, `E`, `R`, which Unity, Unreal and Godot 2D all agree
 //! on. That agreement is why the scene camera gave up its bare `WASD` and its
-//! `R`: see [`crate::camera`].
+//! `R`: see [`crate::camera2d`].
 
 use fanalor_core::egui::Key;
 

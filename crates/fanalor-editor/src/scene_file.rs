@@ -53,6 +53,8 @@ pub(crate) fn new_scene(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         frame.world.despawn(entity);
     }
     replaced(editor, None);
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.opened(None, frame.world, &assets);
     log::info!("new scene");
 }
 
@@ -83,7 +85,7 @@ pub(crate) fn open(
     // `previous` and goes, so the file's copy wins.
     let previous: Vec<Entity> = frame.world.query::<SceneId>().map(|(e, _)| e).collect();
     let file = file_of(frame, path);
-    fanalor_scene::format::load(&file, &editor.registry, frame.world)
+    let written = fanalor_scene::format::load_versioned(&file, &editor.registry, frame.world)
         .map_err(|e| format!("could not open {}: {e}", path.as_str()))?;
     // As for a new scene: the world the scenes set aside belong under is
     // going.
@@ -97,7 +99,18 @@ pub(crate) fn open(
     // no lookup is wasted on an entity about to disappear.
     frame.resolve_scene_assets();
     replaced(editor, Some(path.clone()));
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.opened(Some(path), frame.world, &assets);
     log::info!("opened {}", path.as_str());
+    // Said, not done: the file stays as it is, and the scene is not dirty,
+    // until the author saves (or runs `cargo xtask migrate`).
+    if written < fanalor_scene::format::VERSION {
+        log::info!(
+            "{} is a version {written} scene; saving it writes version {}",
+            path.as_str(),
+            fanalor_scene::format::VERSION
+        );
+    }
     Ok(())
 }
 
@@ -152,6 +165,8 @@ pub(crate) fn save_as(
     // Anything that spawns it next — a drop, a tick, prefab mode's way back
     // — gets what was just written, not what the watcher has yet to see.
     frame.prefabs.reload(&path);
+    let assets = frame.textures.root().to_path_buf();
+    editor.views.remember(&path, &assets);
     editor.document.saved(path, &editor.history);
     Ok(())
 }

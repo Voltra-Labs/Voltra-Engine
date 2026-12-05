@@ -128,8 +128,8 @@ per collision layer, on the row it is on and on the rows it looks at. Sensors
 are drawn in their own colour in the debug overlay, since a trigger volume is
 otherwise an invisible rectangle.
 
-Physics and parenting do not mix yet: an entity carrying a `RigidBody` or a
-`Collider` cannot be parented, because the solver reads its transform as a
+Physics and parenting do not mix yet: an entity carrying a `RigidBody2D` or a
+`Collider2D` cannot be parented, because the solver reads its transform as a
 world-space value. The refusal is logged rather than silent.
 
 The bottom panel is the asset browser: everything under the asset root, one
@@ -191,7 +191,7 @@ as it does in Unity and Unreal, because the bare keys belong to the tools.
 
 The player is what a shipped game is: a scene, a window, and no editor in the
 binary at all. It takes the scene as its one argument (or, with none, runs the
-scene the `build.ron` beside it names), simulates from the first frame, and draws through the `Camera` the scene authored — with no active
+scene the `build.ron` beside it names), simulates from the first frame, and draws through the `Camera2D` the scene authored — with no active
 camera it keeps the default framing and says so in the log.
 
 ```sh
@@ -275,11 +275,12 @@ Fanalor-Engine/
 │   ├── fanalor-ecs/       # entities and components — zero dependencies
 │   ├── fanalor-jobs/      # worker pool, scoped jobs that borrow — std only
 │   ├── fanalor-profile/   # where a frame's time goes: scopes, counters — std only
-│   ├── fanalor-assets/    # handles, paths, the texture cache, hot reload
+│   ├── fanalor-gltf/      # glTF 2.0 bytes into model data  (owns gltf, bevy_mikktspace)
+│   ├── fanalor-assets/    # handles, paths, the texture cache, models, hot reload
 │   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
 │   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
-│   ├── fanalor-scene/     # Transform, Sprite, and the geometry they become
-│   ├── fanalor-physics/   # rigid bodies, integration, contact detection
+│   ├── fanalor-scene/     # Transform2D, Sprite2D, and the geometry they become
+│   ├── fanalor-physics2d/ # rigid bodies, integration, contact detection
 │   ├── fanalor-nav/       # navigation grids baked from colliders, A* paths
 │   ├── fanalor-net/       # datagram transports (UDP, WebSocket) and connections
 │   ├── fanalor-replication/ # snapshots and deltas to clients, interpolation, prediction
@@ -312,9 +313,17 @@ privileged and plain `cargo build` covers everything.
 
 Version 0.3 closed the 2D base and added networking (stages 88–118);
 version 0.4 closes the 2D and networking gaps a game author hits first
-(stages 119–131, below). Stage 132, a pass on Windows with a real GPU, came
-after the 0.4.0 tag; its fixes are under Unreleased in the changelog. 3D comes
-next, with a plan of its own.
+(stages 119–131, below). Stage 131a, a pass on Windows with a real GPU, came
+after the 0.4.0 tag; its fixes are under Unreleased in the changelog.
+
+**Version 0.5 is 3D** (stages 132–163): a parallel subsystem beside 2D in
+the same engine — its own transform, camera, physics and depth-tested
+pass; the ECS, assets, scenes, editor, audio, input, networking and UI
+shared — with glTF models, PBR materials, shadows, a 3D editor view,
+2.5D bridges, `cargo xtask new-game --3d` and a networked 3D sample. The design is "3D: a
+parallel subsystem" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the
+plan [docs/superpowers/specs/0.5-3d.md](docs/superpowers/specs/0.5-3d.md);
+a row is added below as each stage lands.
 
 | Stage | Scope | State |
 | --- | --- | --- |
@@ -469,7 +478,24 @@ next, with a plan of its own.
 | 129 | A lobby and LAN discovery; a lobby screen in new games | done |
 | 130 | Dogfood pass: the 0.4 stages played together | done |
 | 131 | Version 0.4: guide chapters for 119–129, the changelog | done |
-| 132 | Hardware pass: Windows and a real GPU, and what they found | done |
+| 131a | Hardware pass: Windows and a real GPU, and what they found | done |
+| 132 | Paired names (`Transform2D`, `Camera2D`, …), scene format version 2, `cargo xtask migrate` | done |
+| 133 | `Transform3D`, the hierarchy in both dimensions, `Placement` for prefab roots | done |
+| 134 | 3D values in keyframes, interpolation and prediction; interest over (x, z) with a 3D distance, `InterestPoint` | done |
+| 135 | The 3D depth pass: reversed Z, `Camera3D`, `MeshInstance3D`, built-in meshes, frustum culling, instanced unlit drawing | done |
+| 136 | One frame, both worlds: 2D and 3D cameras by priority, overlays, HDR with MSAA and tone curves (AgX), 3D into render textures | done |
+| 137 | Standard surface materials: glTF metallic-roughness lit by Filament's BRDF, alpha mask and blend, unlit; one `DirectionalLight3D`, `Environment3D` ambient; the inspector's live preview | done |
+| 138 | Custom surface materials: a WGSL `surface()` starting from the standard, its uniforms and four named textures, lit or unlit; checked with naga, a broken one drawn as its standard block with its error; `.wgsl` hot reload; the inspector's custom fields and recompiling preview | done |
+| 139 | Lights and the environment: `PointLight3D`, `SpotLight3D`, up to four suns, light layers; forward with each mesh's eight most important lights; a gradient sky, ambient energy, height fog | done |
+| 140 | Directional shadows, cascaded: one sun a view, 1–4 cascades in a `Depth32Float` array, practical splits, sphere-fitted and texel-snapped, casters flattened in the vertex stage, comparison PCF with slope and normal bias; `cast_shadows`/`receive_shadows`, cut-out shadows, the project's shadow resolution | done |
+| 141 | Image-based light from an HDR sky: an equirectangular `.hdr` panorama drawn as the sky and, with `ambient: FromSky`, lighting by nine SH coefficients and a GGX-prefiltered cube with a split-sum table (fragment passes, no compute); hot reload, the daylight gradient standing in for a missing one; the project's cube size | done |
+| 142 | Physical light units and exposure: `light_units: Simple \| Physical` in `default.render.ron` — one stored `energy`, shown as lux, lumens and candela, nits through K = 1.2·2¹⁵; `Camera3D::exposure` by EV100, manual or adapted on the GPU (a centre-weighted log-average by fragment passes, two 1×1 targets, no readback); the editor's switch, unit fields and EV100 readout | done |
+| 143 | glTF I: `fanalor-gltf` parses `.gltf`/`.glb` from bytes (checked accessors, caps, URIs confined to the root, refusals with reasons, MikkTSpace tangents); `Models` stores a model's primitives, surface materials and PNG/JPEG images under sub-asset paths (`crate.glb#Mesh0/Primitive0`), loaded on demand, hot reloaded under stable handles, native and web | done |
+| 144 | glTF II: a model is a prefab its file generates — nodes as entities (`Transform3D`, `MeshInstance3D` per primitive, lights, inactive cameras), record ids from node paths, instance ids derived from the root; instances follow re-imports keeping overrides, lost ones reported; `x.glb.import.ron` (scale, material overrides by name, colliders stored for 149) re-syncs every instance; the browser's model thumbnail and Instantiate; models unloaded across scene changes | done |
+| 145 | The editor's 3D view I: a 2D/3D switch remembered per scene, `ViewportCamera3D` (fly, orbit, pan, dolly, F, numpad views, axis widget, orthographic), a fading ground grid, a preview sun and sky never saved, the cascade debug view; `view_camera_3d` over the bridge | done |
+| 146 | The editor's 3D view II: picking through a GPU ID pass (`Rgba32Uint` id and depth, read back a frame later), icons for lights, cameras and sounds, a box that selects by world bounds in its sub-frustum, a prefab or mesh file dropped onto the surface under the pointer, the selection outlined | done |
+| 147 | The editor's 3D view III: one gizmo for move (arms, planes, screen centre), rotate (rings, view ring, trackball) and scale (arms, uniform), a constant screen size, end-on fading, Local/Global and Pivot/Centre, snapping with Ctrl's flip, group drags as one undo; frustum, light, cone, sun and audio overlays; a selected camera's picture in an inset; a 3D `drag` and `camera_inset` over the bridge | done |
+| 148 | 3D physics I: `fanalor-physics3d` over `parry3d` geometry — `RigidBody3D`, `Collider3D` (sphere, box, capsule, cylinder, hull, mesh), SAP broad phase, feature-keyed warm starting, TGS Soft with two-tangent friction and restitution, stepped after 2D in the fixed tick; the stack and pile gate; `fanalor-physics` renamed `fanalor-physics2d` | done |
 
 ## Contributing
 

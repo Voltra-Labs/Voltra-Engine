@@ -14,10 +14,10 @@ use fanalor_core::net::{Conditioned, LinkConditions, MemoryNetwork, NetConfig, N
 use fanalor_core::replication::{
     Interest, LagCompensation, NetOwner, Prediction, ReplicationConfig, ViewTime,
 };
-use fanalor_core::{App, Headless, QueryFilter, Rewound};
+use fanalor_core::{App, Headless, QueryFilter, Rewound2D};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Collider, LagCompensated, Replicated, SceneId, Transform};
+use fanalor_scene::{Collider2D, LagCompensated, Replicated, SceneId, Transform2D};
 use serde::{Deserialize, Serialize};
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -47,7 +47,7 @@ struct Shot {
 }
 
 /// A ray straight up through `x`.
-fn up(rewound: &Rewound<'_>, x: f32) -> Option<Entity> {
+fn up(rewound: &Rewound2D<'_>, x: f32) -> Option<Entity> {
     rewound
         .ray(Vec2::new(x, -10.0), Vec2::Y, 20.0, QueryFilter::new())
         .map(|hit| hit.entity)
@@ -56,11 +56,11 @@ fn up(rewound: &Rewound<'_>, x: f32) -> Option<Entity> {
 fn target(world: &mut World, x: f32) -> Entity {
     let entity = world.spawn();
     world.insert(entity, SceneId::new());
-    world.insert(entity, Transform::from_translation(Vec2::new(x, 0.0)));
+    world.insert(entity, Transform2D::from_translation(Vec2::new(x, 0.0)));
     world.insert(entity, Replicated::default());
     world.insert(
         entity,
-        Collider::Box {
+        Collider2D::Box {
             half_extents: Vec2::splat(HALF),
         },
     );
@@ -100,7 +100,7 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                         let world = &mut *tick.world;
                         let player = world.spawn();
                         world.insert(player, SceneId::new());
-                        world.insert(player, Transform::default());
+                        world.insert(player, Transform2D::default());
                         world.insert(player, Replicated::default());
                         world.insert(player, NetOwner(peer));
                     }
@@ -127,7 +127,7 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                         .and_then(|h| h.newest())
                         .map_or(0.0, f64::from);
                     let rewound = tick.net.rewound(tick.world, peer);
-                    let live = Rewound::live(tick.world);
+                    let live = Rewound2D::live(tick.world);
                     recorded.borrow_mut().push(Shot {
                         rewound: up(&rewound, x) == Some(near),
                         live: up(&live, x) == Some(near),
@@ -137,7 +137,7 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                     });
                 }
                 time += tick.delta;
-                if let Some(t) = tick.world.get_mut::<Transform>(near) {
+                if let Some(t) = tick.world.get_mut::<Transform2D>(near) {
                     t.translation.x = 4.0 * (time * 2.0).sin();
                 }
             }),
@@ -156,7 +156,7 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                 .world
                 .query::<Replicated>()
                 .filter(|(entity, _)| Some(*entity) != mine)
-                .filter_map(|(entity, _)| tick.world.get::<Transform>(entity))
+                .filter_map(|(entity, _)| tick.world.get::<Transform2D>(entity))
                 .map(|t| t.translation.x)
                 .find(|x| x.abs() < FAR / 2.0);
             tick.predict(&mut predicted.borrow_mut(), Aim { x }, |_, _, _, _| {});

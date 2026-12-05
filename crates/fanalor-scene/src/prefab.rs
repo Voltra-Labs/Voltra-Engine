@@ -31,6 +31,7 @@ mod instances;
 mod link;
 mod membership;
 mod overrides;
+mod placement;
 mod resolve;
 mod spawn;
 mod staged;
@@ -41,7 +42,7 @@ mod write;
 
 use fanalor_assets::AssetPath;
 
-use crate::format::{SceneError, SceneFile, VERSION};
+use crate::format::{SceneError, SceneFile};
 
 pub use apply::{apply, link};
 pub use cycle::reaches;
@@ -50,11 +51,12 @@ pub use instances::{sync_all, sync_in, sync_source, sync_sources};
 pub use link::{PrefabInstance, PrefabPart};
 pub use membership::instance_root;
 pub use overrides::{note_removed, refresh_overrides, revert, revert_instance};
+pub use placement::Placement;
 pub use resolve::{ResolveProblem, MAX_DEPTH, MAX_RECORDS};
 pub use spawn::{spawn, spawn_scene, spawn_scene_as_authored, Instance};
 pub use staged::StagedScene;
 pub use store::{Prefabs, MAX_PREFAB_BYTES};
-pub use sync::{sync, SyncReport};
+pub use sync::{sync, LostOverride, SyncReport};
 pub use variant::{variant, variant_name};
 pub use write::{write, WriteError};
 
@@ -76,17 +78,13 @@ pub struct Prefab {
 }
 
 impl Prefab {
-    /// A prefab holding `file`, or the version error that makes it unusable.
+    /// A prefab holding `file`, brought up to the current version, or the
+    /// version error that makes it unusable.
     ///
     /// Checked here rather than at every spawn: a bullet prefab is spawned a
     /// hundred times a second, and the answer does not change between them.
     pub fn new(file: SceneFile) -> Result<Self, SceneError> {
-        if file.version != VERSION {
-            return Err(SceneError::UnsupportedVersion {
-                found: file.version,
-                supported: VERSION,
-            });
-        }
+        let file = crate::format::migrate::upgrade(file)?;
         Ok(Self {
             file: Some(file),
             ..Self::default()

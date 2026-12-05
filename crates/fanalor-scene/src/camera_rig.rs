@@ -5,7 +5,7 @@
 //! components, [`CameraFollow2D`] on any entity, so a light can follow the
 //! player the way a camera does, and [`CameraShake`] on a camera, whose
 //! view it shakes. Neither is a field of
-//! [`Camera`](crate::Camera): a camera that does not move is the common
+//! [`Camera2D`](crate::Camera2D): a camera that does not move is the common
 //! authored case, and its file should not carry a rig.
 //!
 //! [`update`] runs once per frame, while the game runs: what is followed is
@@ -20,8 +20,8 @@ pub use shake::{CameraShake, ShakeState};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 
-use crate::hierarchy::{parent_matrix, world_matrix};
-use crate::Transform;
+use crate::hierarchy::{parent_matrix_2d, world_matrix_2d};
+use crate::Transform2D;
 
 /// Moves every following entity towards its target, then runs every
 /// shake, by `delta` seconds. A camera's view is as wide as what it draws
@@ -48,19 +48,19 @@ pub fn update(
 
 /// Where `entity` is in the world.
 fn world_position(world: &World, entity: fanalor_ecs::Entity) -> Vec2 {
-    world_matrix(world, entity).transform_point2(Vec2::ZERO)
+    world_matrix_2d(world, entity).transform_point2(Vec2::ZERO)
 }
 
 /// Puts `entity` at `position` in the world, through its parent if it has
 /// one.
 fn set_world_position(world: &mut World, entity: fanalor_ecs::Entity, position: Vec2) {
-    let parent = parent_matrix(world, entity);
+    let parent = parent_matrix_2d(world, entity);
     let local = if parent.determinant().abs() > f32::EPSILON {
         parent.inverse().transform_point2(position)
     } else {
         position
     };
-    if let Some(transform) = world.get_mut::<Transform>(entity) {
+    if let Some(transform) = world.get_mut::<Transform2D>(entity) {
         transform.translation = local;
     }
 }

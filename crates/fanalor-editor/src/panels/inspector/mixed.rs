@@ -247,7 +247,7 @@ mod tests {
     use fanalor_core::egui::Context;
     use fanalor_ecs::World;
     use fanalor_render::glam::Vec2;
-    use fanalor_scene::{ComponentRegistry, Sprite, Transform};
+    use fanalor_scene::{ComponentRegistry, Sprite2D, Transform2D};
 
     #[test]
     fn drawing_mixed_sections_changes_nothing_by_itself() {
@@ -255,41 +255,41 @@ mod tests {
         let mut world = World::new();
         let here = world.spawn();
         let there = world.spawn();
-        world.insert(here, Transform::from_translation(Vec2::new(1.0, 2.0)));
-        world.insert(there, Transform::from_translation(Vec2::new(3.0, 2.0)));
-        world.insert(here, Sprite::new([1.0, 0.0, 0.0, 1.0]));
-        let mut flipped = Sprite::new([0.0, 1.0, 0.0, 1.0]);
+        world.insert(here, Transform2D::from_translation(Vec2::new(1.0, 2.0)));
+        world.insert(there, Transform2D::from_translation(Vec2::new(3.0, 2.0)));
+        world.insert(here, Sprite2D::new([1.0, 0.0, 0.0, 1.0]));
+        let mut flipped = Sprite2D::new([0.0, 1.0, 0.0, 1.0]);
         flipped.flip_x = true;
         world.insert(there, flipped);
         let multi = MultiEdit::begin(&world, &registry, there, [here, there]);
-        let fields = Fields::of(&multi, "Transform");
+        let fields = Fields::of(&multi, "Transform2D");
         assert!(fields.at(&[Step::Field("translation"), Step::Index(0)]));
         assert!(!fields.at(&[Step::Field("translation"), Step::Index(1)]));
-        assert!(Fields::of(&multi, "Sprite").field("flip_x"));
+        assert!(Fields::of(&multi, "Sprite2D").field("flip_x"));
 
         let ctx = Context::default();
-        let mut transform = *world.get::<Transform>(there).expect("t");
+        let mut transform = *world.get::<Transform2D>(there).expect("t");
         let mut flip = true;
         for _ in 0..2 {
             let _ = ctx.run_ui(Default::default(), |ui| {
-                marker(ui, &multi, &["Transform", "Sprite"]);
+                marker(ui, &multi, &["Transform2D", "Sprite2D"]);
                 let _ = super::super::transform::show(ui, &mut transform, fields);
-                let sprite = Fields::of(&multi, "Sprite");
+                let sprite = Fields::of(&multi, "Sprite2D");
                 let _ = checkbox(ui, &mut flip, "x", sprite, vec![Step::Field("flip_x")]);
                 let _ = label(ui, "colour", true);
             });
         }
-        assert_eq!(Some(&transform), world.get::<Transform>(there));
+        assert_eq!(Some(&transform), world.get::<Transform2D>(there));
         assert!(flip);
         let _ = ctx.run_ui(Default::default(), |ui| {
             assert!(take_touched(ui).is_empty(), "nothing committed");
-            touch(ui, "Sprite", vec![Step::Field("flip_x")]);
-            touch_variant(ui, "Collider", Vec::new());
+            touch(ui, "Sprite2D", vec![Step::Field("flip_x")]);
+            touch_variant(ui, "Collider2D", Vec::new());
             assert_eq!(
                 take_touched(ui),
                 [
-                    ("Sprite", vec![Step::Field("flip_x")], Touch::Value),
-                    ("Collider", Vec::new(), Touch::Variant),
+                    ("Sprite2D", vec![Step::Field("flip_x")], Touch::Value),
+                    ("Collider2D", Vec::new(), Touch::Variant),
                 ]
             );
             assert!(take_touched(ui).is_empty(), "taken");

@@ -81,7 +81,7 @@ pub(super) fn mesh_draws<'a>(
 /// are traced first, through `silhouettes`, when there are any.
 pub(super) fn lighting(
     world: &World,
-    camera: &fanalor_render::Camera2D,
+    camera: &fanalor_render::View2D,
     sheets: Sheets<'_>,
     silhouettes: Option<&mut fanalor_assets::Silhouettes>,
     textures: &fanalor_assets::Textures,

@@ -12,6 +12,11 @@ publish = false
 fanalor-player.workspace = true
 # The asset pack's format, which the web player reads back.
 fanalor-assets.workspace = true
+# `migrate`: scenes and clips read and written by the engine's own code.
+fanalor-scene.workspace = true
+fanalor-ecs.workspace = true
+serde.workspace = true
+ron.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true

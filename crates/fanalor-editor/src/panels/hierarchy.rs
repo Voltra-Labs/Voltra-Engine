@@ -27,6 +27,7 @@ use crate::search::hierarchy::{filter, label, HierarchyFilter};
 use crate::search::Query;
 use crate::selection::Click;
 
+mod create;
 mod reparent;
 
 use reparent::{apply, Reparent};
@@ -59,7 +60,10 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     egui::Panel::left("hierarchy")
         .default_size(200.0)
         .show(ui, |ui| {
-            ui.heading("Hierarchy");
+            ui.horizontal(|ui| {
+                ui.heading("Hierarchy");
+                create::show(editor, ui, frame);
+            });
             ui.add(
                 egui::TextEdit::singleline(&mut editor.hierarchy_search)
                     .hint_text("search: name, t:Sprite…")
@@ -70,8 +74,8 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
 
             // Predicate is identity, not appearance — the same rule `Clear`
             // and `save` use for what counts as "in the scene". Querying
-            // `Sprite` would hide an identity-carrying entity that has no
-            // `Sprite` (loadable from a hand-edited file today, a future
+            // `Sprite2D` would hide an identity-carrying entity that has no
+            // `Sprite2D` (loadable from a hand-edited file today, a future
             // light or camera entity tomorrow) even though it is savable,
             // loadable and clearable; this list, and only this list, would
             // then disagree about what the scene contains.

@@ -9,7 +9,7 @@
 use fanalor_core::egui::{self, Color32, Sense, Ui, Vec2};
 use fanalor_core::net::PeerId;
 use fanalor_core::{Headless, UiFrame};
-use fanalor_scene::{Replicated, Transform};
+use fanalor_scene::{Replicated, Transform2D};
 
 use crate::editor::Editor;
 use crate::netplay::MAX_CLIENTS;
@@ -174,7 +174,7 @@ fn map(ui: &mut Ui, client: &Headless, frame: &UiFrame<'_>) {
     let positions = |world: &fanalor_ecs::World| -> Vec<fanalor_render::glam::Vec2> {
         world
             .query::<Replicated>()
-            .filter_map(|(entity, _)| world.get::<Transform>(entity))
+            .filter_map(|(entity, _)| world.get::<Transform2D>(entity))
             .map(|t| t.translation)
             .collect()
     };
@@ -211,7 +211,16 @@ fn map(ui: &mut Ui, client: &Headless, frame: &UiFrame<'_>) {
                 interest.radius / span.y * (MAP - 12.0),
             );
             let stroke = egui::Stroke::new(1.0, ui.visuals().weak_text_color());
-            for &point in replication.interest_points(peer) {
+            // The map is of 2D entities, so of 2D points; a 3D point has
+            // no place on it (stage 156 gives the window 3D).
+            let points = replication
+                .interest_points(peer)
+                .iter()
+                .filter_map(|p| match p {
+                    fanalor_core::replication::InterestPoint::D2(at) => Some(*at),
+                    fanalor_core::replication::InterestPoint::D3(_) => None,
+                });
+            for point in points {
                 painter.add(egui::Shape::ellipse_stroke(
                     to_screen(point),
                     radius,

@@ -6,7 +6,7 @@ use fanalor_core::egui::Ui;
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Collider, Sprite, Tilemap};
+use fanalor_scene::{Collider2D, Sprite2D, Tilemap};
 
 use super::super::mixed;
 use super::super::{character, collider, collision, game_components, shadow_caster, sorting_layer};
@@ -34,27 +34,31 @@ pub(in crate::panels::inspector) fn show(
         .world
         .get::<Tilemap>(entity)
         .is_some_and(|map| map.collision);
-    let has_collider = frame.world.get::<Collider>(entity).is_some();
+    let has_collider = frame.world.get::<Collider2D>(entity).is_some();
     let textured = frame
         .world
-        .get::<Sprite>(entity)
+        .get::<Sprite2D>(entity)
         .is_some_and(|sprite| sprite.texture.is_some());
-    if let Some(shape) = gate(frame.world.get_mut::<Collider>(entity), multi, "Collider") {
+    if let Some(shape) = gate(
+        frame.world.get_mut::<Collider2D>(entity),
+        multi,
+        Collider2D::NAME,
+    ) {
         ui.separator();
-        mixed::marker(ui, multi, &["Collider"]);
+        mixed::marker(ui, multi, &[Collider2D::NAME]);
         let outcome = collider::show(ui, shape, textured);
         claim = claim.or(outcome.claim);
         if let Some(kind) = outcome.kind {
             // Each of another kind turned into it from its own size; one
             // already of it keeps its own.
             for each in multi.all().collect::<Vec<_>>() {
-                if let Some(other) = frame.world.get_mut::<Collider>(each) {
+                if let Some(other) = frame.world.get_mut::<Collider2D>(each) {
                     if collider::reshape(other, kind) {
                         claim = Some("Change collider shape");
                     }
                 }
             }
-            multi.done_for_each("Collider");
+            multi.done_for_each(Collider2D::NAME);
         }
         if outcome.fit_to_sprite {
             // Fitted to the frame shown: the authored one.
@@ -66,16 +70,20 @@ pub(in crate::panels::inspector) fn show(
             for each in fitted {
                 claim = claim.or(fit_to_sprite(frame, each));
             }
-            multi.done_for_each("Collider");
+            multi.done_for_each(Collider2D::NAME);
         }
     }
-    let filter = ["CollisionLayers", "OneWay", "Sensor"];
+    let filter = [
+        fanalor_scene::CollisionLayers::NAME,
+        fanalor_scene::OneWay::NAME,
+        fanalor_scene::Sensor::NAME,
+    ];
     if (has_collider || solid_layer) && multi.editable(&filter) {
         ui.separator();
         mixed::marker(ui, multi, &filter);
         claim = claim.or(collision::show(ui, frame.world, entity));
     }
-    let body = ["CharacterBody2D"];
+    let body = [fanalor_scene::CharacterBody2D::NAME];
     if multi.editable(&body) {
         mixed::marker(ui, multi, &body);
         claim = claim.or(character::show(ui, frame.world, entity));
@@ -89,12 +97,12 @@ pub(in crate::panels::inspector) fn show(
     ));
     // Keyed off the shape it would take — a collider, a solid
     // layer's boxes, a sprite's quad — or off the caster itself.
-    let has_sprite = frame.world.get::<Sprite>(entity).is_some();
+    let has_sprite = frame.world.get::<Sprite2D>(entity).is_some();
     let casts = frame
         .world
         .get::<fanalor_scene::ShadowCaster2D>(entity)
         .is_some();
-    let caster = ["ShadowCaster2D"];
+    let caster = [fanalor_scene::ShadowCaster2D::NAME];
     if (has_collider || solid_layer || has_sprite || casts) && multi.editable(&caster) {
         // Read before the world is borrowed mutably below: the
         // sprite's quad is resolved against the frame's sheets.
@@ -111,7 +119,7 @@ pub(in crate::panels::inspector) fn show(
                 starting,
                 textured_sprite: frame
                     .world
-                    .get::<Sprite>(entity)
+                    .get::<Sprite2D>(entity)
                     .is_some_and(|sprite| sprite.texture.is_some()),
                 shape: &mut editor.shape,
                 recording: editor.timeline.is_recording(),
@@ -155,7 +163,7 @@ fn add_casters_to_rest(frame: &mut UiFrame<'_>, multi: &mut MultiEdit) {
         {
             continue;
         }
-        let has_collider = frame.world.get::<Collider>(entity).is_some()
+        let has_collider = frame.world.get::<Collider2D>(entity).is_some()
             || frame
                 .world
                 .get::<Tilemap>(entity)
@@ -165,7 +173,7 @@ fn add_casters_to_rest(frame: &mut UiFrame<'_>, multi: &mut MultiEdit) {
         let caster = shadow_caster::starting_caster(has_collider, starting);
         frame.world.insert(entity, caster);
     }
-    multi.done_for_each("ShadowCaster2D");
+    multi.done_for_each(fanalor_scene::ShadowCaster2D::NAME);
 }
 
 /// Shapes every other selected caster by its own polygon — its collider's
@@ -186,7 +194,7 @@ fn own_polygons_for_rest(frame: &mut UiFrame<'_>, multi: &mut MultiEdit) {
             closed: true,
         };
     }
-    multi.done_for_each("ShadowCaster2D");
+    multi.done_for_each(fanalor_scene::ShadowCaster2D::NAME);
 }
 
 /// Shapes `entity`'s collider as the convex hull of its sprite's opaque
@@ -200,8 +208,8 @@ fn fit_to_sprite(frame: &mut UiFrame<'_>, entity: Entity) -> Option<&'static str
         .collect();
     match fanalor_scene::ConvexPolygon::enclosing(&points) {
         Ok(points) => {
-            let collider = frame.world.get_mut::<Collider>(entity)?;
-            *collider = Collider::Polygon {
+            let collider = frame.world.get_mut::<Collider2D>(entity)?;
+            *collider = Collider2D::Polygon {
                 points,
                 radius: 0.0,
             };

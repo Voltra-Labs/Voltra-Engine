@@ -6,7 +6,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{RigidBody, Text, Transform};
+use fanalor_scene::{RigidBody2D, Text, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -35,7 +35,7 @@ fn ball(session: &Headless) -> Entity {
 fn speed(session: &Headless) -> f32 {
     session
         .world()
-        .get::<RigidBody>(ball(session))
+        .get::<RigidBody2D>(ball(session))
         .expect("a body")
         .velocity
         .length()
@@ -70,7 +70,7 @@ fn the_ball_waits_on_the_paddle_until_it_is_launched() {
     assert!(speed(&session) < 0.05, "held still: {}", speed(&session));
     let y = session
         .world()
-        .get::<Transform>(ball(&session))
+        .get::<Transform2D>(ball(&session))
         .expect("placed")
         .translation
         .y;
@@ -122,7 +122,7 @@ fn the_ball_keeps_its_speed() {
         .expect("a ball");
     let speed = session
         .world()
-        .get::<RigidBody>(entity)
+        .get::<RigidBody2D>(entity)
         .expect("a body")
         .velocity
         .length();
@@ -137,7 +137,7 @@ fn a_lost_ball_is_served_again_and_costs_one() {
     let entity = ball(&session);
     session
         .world_mut()
-        .get_mut::<Transform>(entity)
+        .get_mut::<Transform2D>(entity)
         .expect("placed")
         .translation
         .y = -10.0;
@@ -145,14 +145,14 @@ fn a_lost_ball_is_served_again_and_costs_one() {
     assert_eq!(score(&session).balls, 2);
     let at = session
         .world()
-        .get::<Transform>(entity)
+        .get::<Transform2D>(entity)
         .expect("placed")
         .translation;
     assert!(at.y > -4.0, "held above the paddle: {at}");
     assert!(
         session
             .world()
-            .get::<RigidBody>(entity)
+            .get::<RigidBody2D>(entity)
             .expect("a body")
             .velocity
             .length()
@@ -170,7 +170,7 @@ fn game_over_stops_the_ball_and_jump_starts_again() {
         let entity = ball(&session);
         session
             .world_mut()
-            .get_mut::<Transform>(entity)
+            .get_mut::<Transform2D>(entity)
             .expect("placed")
             .translation = Vec2::new(0.0, -10.0);
         session.step(2, FRAME);
@@ -200,7 +200,7 @@ fn the_ball_leaves_the_way_the_paddle_is_steered() {
         session.step(2, FRAME);
         let velocity = session
             .world()
-            .get::<RigidBody>(ball(&session))
+            .get::<RigidBody2D>(ball(&session))
             .expect("a body")
             .velocity;
         assert_eq!(velocity.x < 0.0, left, "{key}: {velocity}");

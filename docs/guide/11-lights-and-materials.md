@@ -14,13 +14,13 @@ change the painter's order.
 ## Lit or unlit
 
 A frame is lit when the camera it is seen through has an **ambient**
-colour: in the inspector, `Camera ▸ Lighting ▸ lit`, then pick the
+colour: in the inspector, `Camera2D ▸ Lighting ▸ lit`, then pick the
 ambient. Every pixel gets the ambient, and every light in view adds to it.
 Without one the frame is drawn as is and lights cost nothing, so a scene
 that never asked for lighting does not go dark when a light is added.
 
 ```ron
-"Camera": (size: 4.0, priority: 0, active: true, ambient: Some((0.06, 0.07, 0.12))),
+"Camera2D": (size: 4.0, priority: 0, active: true, ambient: Some((0.06, 0.07, 0.12))),
 ```
 
 Colours here are linear. A dark blue ambient and warm lights is the usual
@@ -85,7 +85,7 @@ stays lit and its shadow starts behind it.
 "ShadowCaster2D": (shape: Collider, self_shadow: false),
 ```
 
-`Camera ▸ Lighting ▸ shadow texels` trades sharper shadow edges for memory.
+`Camera2D ▸ Lighting ▸ shadow texels` trades sharper shadow edges for memory.
 
 ## Light layers
 
@@ -108,7 +108,7 @@ lamp while the background stays dim.
 
 ## Post-processing
 
-The camera grades what it sees: `Camera ▸ Post-processing` in the inspector
+The camera grades what it sees: `Camera2D ▸ Post-processing` in the inspector
 (`post` in the file). Neutral by default, and not written while it is.
 
 | Field | Neutral | What it does |
@@ -125,7 +125,7 @@ brightness where it begins, `0.8` by default), `softness` and `radius`.
 Lights with an intensity past one are what it catches first.
 
 ```ron
-"Camera": (size: 4.0, priority: 0, active: true, ambient: Some((0.06, 0.07, 0.12)),
+"Camera2D": (size: 4.0, priority: 0, active: true, ambient: Some((0.06, 0.07, 0.12)),
            post: (contrast: 1.1, vignette: 0.3, bloom: (intensity: 0.8))),
 ```
 
@@ -171,7 +171,7 @@ does not name keeps the material's default. In the inspector, the sprite's
 `material` field takes the file, and each uniform gets a row.
 
 ```ron
-"Sprite": (color: (1.0, 1.0, 1.0, 1.0), texture: Some(Path("sprites/coin.png")),
+"Sprite2D": (color: (1.0, 1.0, 1.0, 1.0), texture: Some(Path("sprites/coin.png")),
            material: Some((path: Path("materials/hit_flash.material.ron"),
                            uniforms: {"flash": Float(1.0)}))),
 ```
@@ -184,7 +184,7 @@ use fanalor_render::material::Uniform;
 
 if let Some(material) = tick
     .world
-    .get_mut::<Sprite>(enemy)
+    .get_mut::<Sprite2D>(enemy)
     .and_then(|sprite| sprite.material.as_mut())
 {
     material.set("flash", Uniform::Float(1.0));

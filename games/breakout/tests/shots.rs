@@ -50,13 +50,13 @@ fn capture() {
             .expect("a paddle");
         let bx = session
             .world()
-            .get::<fanalor_scene::Transform>(ball)
+            .get::<fanalor_scene::Transform2D>(ball)
             .expect("placed")
             .translation
             .x;
         let px = session
             .world()
-            .get::<fanalor_scene::Transform>(paddle)
+            .get::<fanalor_scene::Transform2D>(paddle)
             .expect("placed")
             .translation
             .x;

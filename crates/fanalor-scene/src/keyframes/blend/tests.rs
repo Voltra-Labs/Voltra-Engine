@@ -2,6 +2,7 @@
 
 use super::*;
 use fanalor_render::glam::Vec2;
+use fanalor_testkit::rotation_apart;
 
 fn pose(entries: &[(&'static str, Property, Value)]) -> Pose<'static> {
     let mut pose = Pose::new();
@@ -25,8 +26,8 @@ fn close(a: Option<Value>, b: Value) -> bool {
 #[test]
 fn numbers_vectors_and_colours_mix_halfway() {
     let out = pose(&[
-        ("", Property::LightIntensity, Value::Float(0.0)),
-        ("", Property::Translation, Value::Vec2(Vec2::ZERO)),
+        ("", Property::PointLight2DIntensity, Value::Float(0.0)),
+        ("", Property::Translation2D, Value::Vec2(Vec2::ZERO)),
         (
             "",
             Property::SpriteColor,
@@ -34,8 +35,12 @@ fn numbers_vectors_and_colours_mix_halfway() {
         ),
     ]);
     let into = pose(&[
-        ("", Property::LightIntensity, Value::Float(2.0)),
-        ("", Property::Translation, Value::Vec2(Vec2::new(4.0, -2.0))),
+        ("", Property::PointLight2DIntensity, Value::Float(2.0)),
+        (
+            "",
+            Property::Translation2D,
+            Value::Vec2(Vec2::new(4.0, -2.0)),
+        ),
         (
             "",
             Property::SpriteColor,
@@ -44,11 +49,11 @@ fn numbers_vectors_and_colours_mix_halfway() {
     ]);
     let mid = blend(&[(&out, 0.5), (&into, 0.5)]);
     assert!(close(
-        mid.get("", Property::LightIntensity),
+        mid.get("", Property::PointLight2DIntensity),
         Value::Float(1.0)
     ));
     assert!(close(
-        mid.get("", Property::Translation),
+        mid.get("", Property::Translation2D),
         Value::Vec2(Vec2::new(2.0, -1.0))
     ));
     assert!(close(
@@ -62,9 +67,9 @@ fn numbers_vectors_and_colours_mix_halfway() {
 #[test]
 fn angles_mix_the_short_way_round() {
     let near_turn = 350f32.to_radians();
-    let out = pose(&[("", Property::Rotation, Value::Float(near_turn))]);
-    let into = pose(&[("", Property::Rotation, Value::Float(10f32.to_radians()))]);
-    let Some(Value::Float(mid)) = blend(&[(&out, 0.5), (&into, 0.5)]).get("", Property::Rotation)
+    let out = pose(&[("", Property::Rotation2D, Value::Float(near_turn))]);
+    let into = pose(&[("", Property::Rotation2D, Value::Float(10f32.to_radians()))]);
+    let Some(Value::Float(mid)) = blend(&[(&out, 0.5), (&into, 0.5)]).get("", Property::Rotation2D)
     else {
         panic!("a rotation");
     };
@@ -76,16 +81,16 @@ fn angles_mix_the_short_way_round() {
     );
     let end = blend(&[(&out, 0.0), (&into, 1.0)]);
     assert_eq!(
-        end.get("", Property::Rotation),
-        into.get("", Property::Rotation)
+        end.get("", Property::Rotation2D),
+        into.get("", Property::Rotation2D)
     );
 }
 
 #[test]
 fn angles_half_a_turn_apart_sweep_one_way_through_half_way() {
-    let out = pose(&[("", Property::Rotation, Value::Float(0.0))]);
-    let into = pose(&[("", Property::Rotation, Value::Float(PI))]);
-    let at = |w: f32| match blend(&[(&out, 1.0 - w), (&into, w)]).get("", Property::Rotation) {
+    let out = pose(&[("", Property::Rotation2D, Value::Float(0.0))]);
+    let into = pose(&[("", Property::Rotation2D, Value::Float(PI))]);
+    let at = |w: f32| match blend(&[(&out, 1.0 - w), (&into, w)]).get("", Property::Rotation2D) {
         Some(Value::Float(a)) => a,
         other => panic!("a rotation, not {other:?}"),
     };
@@ -109,10 +114,10 @@ fn angles_half_a_turn_apart_sweep_one_way_through_half_way() {
 
 #[test]
 fn an_input_of_weight_zero_is_absent() {
-    let base = pose(&[("", Property::LightIntensity, Value::Float(1.0))]);
+    let base = pose(&[("", Property::PointLight2DIntensity, Value::Float(1.0))]);
     let layer = pose(&[
-        ("", Property::LightIntensity, Value::Float(9.0)),
-        ("lamp", Property::LightRadius, Value::Float(5.0)),
+        ("", Property::PointLight2DIntensity, Value::Float(9.0)),
+        ("lamp", Property::PointLight2DRadius, Value::Float(5.0)),
     ]);
     let mixed = blend(&[(&base, 1.0), (&layer, 0.0)]);
     assert_eq!(
@@ -134,34 +139,86 @@ fn a_discrete_value_switches_at_half_weight() {
 #[test]
 fn a_property_only_one_input_holds_is_taken_at_full_weight() {
     let out = pose(&[
-        ("", Property::Scale, Value::Vec2(Vec2::ONE)),
-        ("lamp", Property::LightRadius, Value::Float(3.0)),
+        ("", Property::Scale2D, Value::Vec2(Vec2::ONE)),
+        ("lamp", Property::PointLight2DRadius, Value::Float(3.0)),
     ]);
-    let into = pose(&[("", Property::Scale, Value::Vec2(Vec2::splat(3.0)))]);
+    let into = pose(&[("", Property::Scale2D, Value::Vec2(Vec2::splat(3.0)))]);
     let mixed = blend(&[(&out, 0.75), (&into, 0.25)]);
     assert_eq!(mixed.len(), 2);
     assert_eq!(
-        mixed.get("lamp", Property::LightRadius),
+        mixed.get("lamp", Property::PointLight2DRadius),
         Some(Value::Float(3.0))
     );
     assert!(close(
-        mixed.get("", Property::Scale),
+        mixed.get("", Property::Scale2D),
         Value::Vec2(Vec2::splat(1.5))
     ));
 }
 
 #[test]
 fn many_inputs_weigh_in_and_bad_weights_count_as_none() {
-    let a = pose(&[("", Property::LightIntensity, Value::Float(0.0))]);
-    let b = pose(&[("", Property::LightIntensity, Value::Float(3.0))]);
-    let c = pose(&[("", Property::LightIntensity, Value::Float(6.0))]);
+    let a = pose(&[("", Property::PointLight2DIntensity, Value::Float(0.0))]);
+    let b = pose(&[("", Property::PointLight2DIntensity, Value::Float(3.0))]);
+    let c = pose(&[("", Property::PointLight2DIntensity, Value::Float(6.0))]);
     let mixed = blend(&[(&a, 1.0), (&b, 1.0), (&c, 2.0), (&a, f32::NAN)]);
     assert!(close(
-        mixed.get("", Property::LightIntensity),
+        mixed.get("", Property::PointLight2DIntensity),
         Value::Float(3.75)
     ));
     let none = blend(&[(&a, 0.0), (&c, -1.0)]);
     assert!(none.is_empty(), "weighing nothing is absent");
     assert!(blend(&[]).is_empty());
-    assert_eq!(mix(Property::Rotation, &[(Value::Int(1), 1.0)]), None);
+    assert_eq!(mix(Property::Rotation2D, &[(Value::Int(1), 1.0)]), None);
+}
+
+#[test]
+fn a_3d_rotation_mixes_by_slerp_the_short_way_and_a_position_linearly() {
+    use fanalor_render::glam::{Quat, Vec3};
+    let a = Quat::from_rotation_y(170f32.to_radians());
+    // -q: the same rotation as -170° about Y, the other sign — the short
+    // way is still 20° through 180°.
+    let b = -Quat::from_rotation_y(-170f32.to_radians());
+    let out = pose(&[
+        ("", Property::Rotation3D, Value::Quat(a)),
+        ("", Property::Translation3D, Value::Vec3(Vec3::ZERO)),
+    ]);
+    let into = pose(&[
+        ("", Property::Rotation3D, Value::Quat(b)),
+        (
+            "",
+            Property::Translation3D,
+            Value::Vec3(Vec3::new(2.0, 4.0, 6.0)),
+        ),
+    ]);
+    let mixed = blend(&[(&out, 0.75), (&into, 0.25)]);
+    let Some(Value::Quat(q)) = mixed.get("", Property::Rotation3D) else {
+        panic!("a rotation");
+    };
+    let from_a = rotation_apart(q, a).to_degrees();
+    assert!((from_a - 5.0).abs() < 1e-3, "a quarter of 20°: {from_a}°");
+    assert!((rotation_apart(q, b).to_degrees() - 15.0).abs() < 1e-3);
+    assert_eq!(
+        mixed.get("", Property::Translation3D),
+        Some(Value::Vec3(Vec3::new(0.5, 1.0, 1.5)))
+    );
+    // One input alone is its own value to the bit.
+    let alone = blend(&[(&out, 0.3)]);
+    assert_eq!(alone.get("", Property::Rotation3D), Some(Value::Quat(a)));
+
+    // Three: equal thirds of 0°, 30° and 60° about X end at 30°.
+    let x = |deg: f32| {
+        pose(&[(
+            "",
+            Property::Rotation3D,
+            Value::Quat(Quat::from_rotation_x(deg.to_radians())),
+        )])
+    };
+    let (p0, p30, p60) = (x(0.0), x(30.0), x(60.0));
+    let three = blend(&[(&p0, 1.0), (&p30, 1.0), (&p60, 1.0)]);
+    let Some(Value::Quat(q)) = three.get("", Property::Rotation3D) else {
+        panic!("a rotation");
+    };
+    let off = rotation_apart(q, Quat::from_rotation_x(30f32.to_radians()));
+    assert!(off < 1e-4, "{off} rad from 30°");
+    assert!((q.length() - 1.0).abs() < 1e-5);
 }

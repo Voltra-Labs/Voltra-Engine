@@ -85,13 +85,27 @@ impl Net {
     /// `false` off a replicating server or for a peer not joined to it.
     /// Changes nothing without
     /// [`ReplicationConfig::interest`](fanalor_replication::ReplicationConfig::interest).
-    pub fn set_interest_points(
+    /// Each point is a `Vec2` or a `Vec3`
+    /// ([`InterestPoint`](fanalor_replication::InterestPoint)) and sees only
+    /// entities of its own dimension.
+    pub fn set_interest_points<P: Into<fanalor_replication::InterestPoint>>(
         &mut self,
         peer: PeerId,
-        points: Vec<fanalor_render::glam::Vec2>,
+        points: impl IntoIterator<Item = P>,
     ) -> bool {
         match self.replication.as_mut().and_then(Replication::server_mut) {
             Some(server) => server.set_interest_points(peer, points),
+            None => false,
+        }
+    }
+
+    /// Drops the points set for `peer` with
+    /// [`set_interest_points`](Self::set_interest_points): it is sent the
+    /// world around the entities it owns only. `false` off a replicating
+    /// server or for a peer not joined to it.
+    pub fn clear_interest_points(&mut self, peer: PeerId) -> bool {
+        match self.replication.as_mut().and_then(Replication::server_mut) {
+            Some(server) => server.clear_interest_points(peer),
             None => false,
         }
     }
@@ -142,7 +156,7 @@ impl Net {
                         lag.max_rewind
                     );
                 }
-                fanalor_physics::PoseHistory::covering(lag.history, step)
+                fanalor_physics2d::PoseHistory2D::covering(lag.history, step)
             });
             Replication::Server(Box::new(ReplicationServer::new(
                 config.clone(),

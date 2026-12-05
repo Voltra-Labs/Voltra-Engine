@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::batch::TriangleMesh;
 use crate::curve::Curve;
 use crate::gradient::Gradient;
-use crate::hierarchy::WorldTransforms;
+use crate::hierarchy::WorldTransforms2D;
 use crate::line2d::{stroke, LineCap, LineJoint, LineTexture, Stroke};
 
 /// The longest step a trail ages by at once, as particles: a stalled frame
@@ -56,7 +56,7 @@ pub struct Trail2D {
     /// What `texture` resolves to in this session's textures. Never written.
     #[serde(skip)]
     pub texture_handle: Option<Handle<Texture>>,
-    /// Draw order among sprites. See [`Sprite::sort_order`](crate::Sprite::sort_order).
+    /// Draw order among sprites. See [`Sprite2D::sort_order`](crate::Sprite2D::sort_order).
     #[serde(default)]
     pub sort_order: i32,
     /// The named layer it draws on. See [`SortingLayers`](crate::sorting::SortingLayers).
@@ -99,6 +99,9 @@ impl Default for Trail2D {
 }
 
 impl Trail2D {
+    /// The registered name a scene file stores it under.
+    pub const NAME: &'static str = "Trail2D";
+
     /// Ages every point by `dt`, drops the dead, and drops a new point at
     /// `head` if the entity has moved far enough from the last one.
     pub fn advance(&mut self, head: Vec2, dt: f32) {
@@ -186,7 +189,7 @@ impl Trail2D {
     }
 
     /// Sets or clears the texture path and refreshes its handle, as
-    /// [`Sprite::set_texture`](crate::Sprite::set_texture) does.
+    /// [`Sprite2D::set_texture`](crate::Sprite2D::set_texture) does.
     pub fn set_texture(
         &mut self,
         path: Option<AssetPath>,
@@ -206,7 +209,7 @@ pub fn advance(world: &mut World, dt: f32) {
         return;
     }
     let dt = dt.min(MAX_STEP);
-    let transforms = WorldTransforms::from_world(world);
+    let transforms = WorldTransforms2D::from_world(world);
     for (entity, trail) in world.query_mut::<Trail2D>() {
         let head = transforms.matrix(entity).transform_point2(Vec2::ZERO);
         trail.advance(head, dt);

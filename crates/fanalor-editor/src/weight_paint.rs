@@ -17,7 +17,7 @@ use fanalor_core::egui::{Key, Response, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::hierarchy::world_matrix;
+use fanalor_scene::hierarchy::world_matrix_2d;
 use fanalor_scene::skinned::{pose, weights};
 use fanalor_scene::SkinnedSprite;
 
@@ -96,7 +96,7 @@ impl WeightPaint {
         // Where each vertex is drawn now, and the brush taken into the
         // mesh's own space by the nearest one — so it paints what is under
         // it whatever the pose.
-        let posed = pose::skin_pose(world, entity, &skinned, &|e| world_matrix(world, e));
+        let posed = pose::skin_pose(world, entity, &skinned, &|e| world_matrix_2d(world, e));
         let drawn = pose::deformed(&skinned, &posed);
         let under: Vec<usize> = drawn
             .iter()
@@ -130,7 +130,7 @@ impl WeightPaint {
             .hover_pos()
             .map(|p| crate::picking::world_at(scene, p, frame));
         let world = &*frame.world;
-        let posed = pose::skin_pose(world, entity, &skinned, &|e| world_matrix(world, e));
+        let posed = pose::skin_pose(world, entity, &skinned, &|e| world_matrix_2d(world, e));
         let drawn = pose::deformed(&skinned, &posed);
         let held = weights::of_bone(&skinned.mesh, self.bone);
         let lines = frame.lines();

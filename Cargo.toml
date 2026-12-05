@@ -16,10 +16,12 @@ fanalor-bridge = { path = "crates/fanalor-bridge" }
 fanalor-audio = { path = "crates/fanalor-audio" }
 fanalor-core = { path = "crates/fanalor-core" }
 fanalor-ecs = { path = "crates/fanalor-ecs" }
+fanalor-gltf = { path = "crates/fanalor-gltf" }
 fanalor-jobs = { path = "crates/fanalor-jobs" }
 fanalor-nav = { path = "crates/fanalor-nav" }
 fanalor-net = { path = "crates/fanalor-net" }
-fanalor-physics = { path = "crates/fanalor-physics" }
+fanalor-physics2d = { path = "crates/fanalor-physics2d" }
+fanalor-physics3d = { path = "crates/fanalor-physics3d" }
 fanalor-profile = { path = "crates/fanalor-profile" }
 fanalor-player = { path = "crates/fanalor-player" }
 fanalor-render = { path = "crates/fanalor-render" }
@@ -29,6 +31,10 @@ fanalor-server = { path = "crates/fanalor-server" }
 fanalor-testkit = { path = "crates/fanalor-testkit" }
 
 wgpu = "30.0.0"
+# wgpu's own shader translator, named for its GLSL writer: a custom
+# surface shader is written as WebGL2's GLSL ES 300 when it loads, so what
+# WebGL2 cannot run is refused natively (fanalor-render only, as wgpu is).
+naga = { version = "30.0.0", features = ["glsl-out"] }
 # `serde` for `KeyCode` and `MouseButton` in an input map file.
 winit = { version = "0.30.13", features = ["serde"] }
 bytemuck = { version = "1.25.2", features = ["derive"] }
@@ -43,6 +49,23 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std"]
 schemars = "1.2.3"
 serde_json = "1.0.154"
 base64 = "0.23.1"
+# glTF 2.0 documents, parsed from bytes the asset funnel read: no `import`
+# (it reads the file system, decodes images with its own `image` and an old
+# base64), and no `utils` (its accessor reader does unchecked arithmetic), so
+# URIs, buffers, images and accessors stay ours. Only `fanalor-gltf` names it.
+gltf = { version = "1.4.1", default-features = false, features = [
+    "names",
+    # A normal or occlusion texture's KHR_texture_transform: `gltf` has no
+    # typed accessor for those two, only the raw extension map.
+    "extensions",
+    "KHR_lights_punctual",
+    "KHR_materials_unlit",
+    "KHR_texture_transform",
+    "KHR_materials_emissive_strength",
+] }
+# MikkTSpace tangents for a glTF mesh that has none: safe Rust, no runtime
+# dependencies. Only `fanalor-gltf` names it.
+bevy_mikktspace = "1.0.0"
 # v7 rather than v4: the timestamp in the high bits means sorting by id sorts by
 # creation, so a scene file is deterministic *and* appends new entities at the end.
 uuid = { version = "1.24.0", features = ["v7", "serde"] }
@@ -56,8 +79,10 @@ wasm-bindgen = "0.2.126"
 wasm-bindgen-futures = "0.4.76"
 js-sys = "0.3.103"
 web-sys = "0.3.103"
-# PNG only: the default feature set drags in jpeg, gif, tiff, webp and more.
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+# PNG and JPEG for textures (JPEG is what glTF models ship photographs
+# as), `hdr` (Radiance, no dependencies) for panorama skies: the default
+# feature set drags in gif, tiff, webp and more.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "hdr"] }
 # The output device and nothing else: the mixer is ours, the way Godot's and
 # Unreal's are theirs. Only `fanalor-audio` may name it.
 cpal = "0.18.2"
@@ -70,6 +95,14 @@ symphonia = { version = "0.6.1", default-features = false, features = [
     "ogg",
     "vorbis",
 ] }
+# 3D collision geometry: shapes, contact manifolds with feature ids, mass
+# properties, a mesh's internal edges. The dynamics are ours (ARCHITECTURE,
+# "Physics: `parry3d` geometry, our dynamics"); only `fanalor-physics3d` may
+# name it. `spade` (2D triangulation) is left out, and so is
+# `enhanced-determinism`, which would turn on glam's `scalar-math` for the
+# whole workspace. 0.31 needs glam 0.33.7 or later, which the caret on `glam`
+# above resolves to: one glam, and parry's `Vector` is `Vec3`.
+parry3d = { version = "0.31.1", default-features = false, features = ["required-features", "std", "alloc"] }
 # Immediate-mode UI for the editor. `egui-wgpu` is pinned to wgpu 29 and cannot
 # be used against wgpu 30, so the backend is ours; `epaint` is the tessellated
 # output it consumes, and is all the render layer needs to know about.

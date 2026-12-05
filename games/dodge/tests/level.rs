@@ -5,7 +5,7 @@
 use dodge::{Dodge, Player, Rock, Run, FIRST_SCENE};
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
-use fanalor_scene::{Name, Text, Transform};
+use fanalor_scene::{Name, Text, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -55,7 +55,7 @@ fn rocks_fall_and_the_clock_runs() {
     session.world_mut().remove::<Player>(p);
     session
         .world_mut()
-        .get_mut::<Transform>(p)
+        .get_mut::<Transform2D>(p)
         .expect("placed")
         .translation = fanalor_render::glam::Vec2::new(-30.0, 30.0);
     session.step(60 * 2, FRAME);
@@ -74,7 +74,7 @@ fn a_rock_on_the_player_ends_the_run_and_dims_it() {
     let p = player(&session);
     let at = session
         .world()
-        .get::<Transform>(p)
+        .get::<Transform2D>(p)
         .expect("placed")
         .translation;
     let rock = session.world_mut().spawn();
@@ -82,16 +82,16 @@ fn a_rock_on_the_player_ends_the_run_and_dims_it() {
     world.insert(rock, Rock);
     world.insert(
         rock,
-        Transform::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
+        Transform2D::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
     );
-    world.insert(rock, fanalor_scene::Collider::Circle { radius: 0.5 });
+    world.insert(rock, fanalor_scene::Collider2D::Circle { radius: 0.5 });
     world.insert(rock, fanalor_scene::Sensor);
     world.insert(
         rock,
-        fanalor_scene::RigidBody {
+        fanalor_scene::RigidBody2D {
             body_type: fanalor_scene::body::BodyType::Kinematic,
             velocity: fanalor_render::glam::Vec2::new(0.0, -5.0),
-            ..fanalor_scene::RigidBody::default()
+            ..fanalor_scene::RigidBody2D::default()
         },
     );
     session.step(30, FRAME);
@@ -102,7 +102,7 @@ fn a_rock_on_the_player_ends_the_run_and_dims_it() {
     assert_eq!(run(&session).seconds, seconds, "the clock stopped");
     let color = session
         .world()
-        .get::<fanalor_scene::Sprite>(p)
+        .get::<fanalor_scene::Sprite2D>(p)
         .expect("a sprite")
         .color;
     assert!(
@@ -120,7 +120,7 @@ fn first_rock_after(frames: u32) -> f32 {
     let x = world
         .query::<Rock>()
         .next()
-        .and_then(|(rock, _)| world.get::<Transform>(rock))
+        .and_then(|(rock, _)| world.get::<Transform2D>(rock))
         .expect("the first rock falls at once")
         .translation
         .x;
@@ -157,7 +157,7 @@ fn the_run_waits_to_start_and_a_hit_can_be_retried() {
         let p = player(&session);
         let at = session
             .world()
-            .get::<Transform>(p)
+            .get::<Transform2D>(p)
             .expect("placed")
             .translation;
         if frames == 0 {
@@ -166,16 +166,16 @@ fn the_run_waits_to_start_and_a_hit_can_be_retried() {
             world.insert(rock, Rock);
             world.insert(
                 rock,
-                Transform::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
+                Transform2D::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
             );
-            world.insert(rock, fanalor_scene::Collider::Circle { radius: 0.5 });
+            world.insert(rock, fanalor_scene::Collider2D::Circle { radius: 0.5 });
             world.insert(rock, fanalor_scene::Sensor);
             world.insert(
                 rock,
-                fanalor_scene::RigidBody {
+                fanalor_scene::RigidBody2D {
                     body_type: fanalor_scene::body::BodyType::Kinematic,
                     velocity: fanalor_render::glam::Vec2::new(0.0, -5.0),
-                    ..fanalor_scene::RigidBody::default()
+                    ..fanalor_scene::RigidBody2D::default()
                 },
             );
         }
@@ -204,7 +204,7 @@ fn the_run_waits_to_start_and_a_hit_can_be_retried() {
     let p = player(&session);
     let at = session
         .world()
-        .get::<Transform>(p)
+        .get::<Transform2D>(p)
         .expect("placed")
         .translation;
     let rock = session.world_mut().spawn();
@@ -212,16 +212,16 @@ fn the_run_waits_to_start_and_a_hit_can_be_retried() {
     world.insert(rock, Rock);
     world.insert(
         rock,
-        Transform::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
+        Transform2D::from_translation(at + fanalor_render::glam::Vec2::new(0.0, 0.6)),
     );
-    world.insert(rock, fanalor_scene::Collider::Circle { radius: 0.5 });
+    world.insert(rock, fanalor_scene::Collider2D::Circle { radius: 0.5 });
     world.insert(rock, fanalor_scene::Sensor);
     world.insert(
         rock,
-        fanalor_scene::RigidBody {
+        fanalor_scene::RigidBody2D {
             body_type: fanalor_scene::body::BodyType::Kinematic,
             velocity: fanalor_render::glam::Vec2::new(0.0, -5.0),
-            ..fanalor_scene::RigidBody::default()
+            ..fanalor_scene::RigidBody2D::default()
         },
     );
     session.step(30, FRAME);
@@ -243,7 +243,7 @@ fn rocks_keep_falling_at_high_refresh_rates_and_after_focus_spikes() {
     session.world_mut().remove::<Player>(p);
     session
         .world_mut()
-        .get_mut::<Transform>(p)
+        .get_mut::<Transform2D>(p)
         .expect("placed")
         .translation = fanalor_render::glam::Vec2::new(-30.0, 30.0);
 

@@ -5,14 +5,14 @@ use serde::{Deserialize, Serialize};
 /// Marks an entity whose collider a server remembers, pose by pose, for
 /// lag compensation: a shot a client fired at what it saw is tested
 /// against where this entity was at the moment the client was looking at,
-/// not where it has got to since (`fanalor-physics`' `rewind`).
+/// not where it has got to since (`fanalor-physics2d`' `rewind`).
 ///
 /// A marker rather than every collider: remembering costs a copy of the
 /// collider and its transform every server tick, and only what moves and
 /// is shot at needs it — the players, not the walls. Unity Netcode's
 /// `PhysicsWorldHistory` keeps every collider of its world; Source keeps
 /// only players, and this keeps what the game marks. The entity needs a
-/// `Collider` and a `Transform` too, and is usually [`Replicated`]: what
+/// `Collider2D` and a `Transform2D` too, and is usually [`Replicated`]: what
 /// a client did not see it cannot have aimed at.
 ///
 /// [`Replicated`]: crate::Replicated

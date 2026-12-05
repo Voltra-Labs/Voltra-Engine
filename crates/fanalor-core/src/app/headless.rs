@@ -8,13 +8,9 @@
 //! nothing is drawn and the audio is the silent one. For CI, for tests of a
 //! whole scene, and for the MCP server (`fanalor-mcp`).
 
-use std::fmt;
-
 use fanalor_assets::{AssetPath, Atlases, Clips, Fonts};
 use fanalor_ecs::World;
-use fanalor_scene::format::{entity_with_id, record_entity};
-use fanalor_scene::{ComponentRegistry, SceneError, SceneId};
-use ron::value::RawValue;
+use fanalor_scene::{ComponentRegistry, SceneError};
 
 use super::ui_frame::{resolve_world_atlases, resolve_world_clips};
 use super::App;
@@ -29,35 +25,6 @@ pub struct Headless {
     logs: crate::logging::LogCapture,
     /// Whether a frame ends the profiler's frame, as a run of its own does.
     profiled: bool,
-}
-
-/// Why a headless edit could not be made.
-#[derive(Debug)]
-pub enum HeadlessError {
-    /// No entity has this id.
-    NoEntity(SceneId),
-    /// No component is registered under this name.
-    NoComponent(String),
-    /// The value would not read as the component, or would not write.
-    Scene(SceneError),
-}
-
-impl fmt::Display for HeadlessError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoEntity(id) => write!(f, "no entity has the id {id:?}"),
-            Self::NoComponent(name) => write!(f, "no component is registered as {name:?}"),
-            Self::Scene(e) => write!(f, "{e}"),
-        }
-    }
-}
-
-impl std::error::Error for HeadlessError {}
-
-impl From<SceneError> for HeadlessError {
-    fn from(error: SceneError) -> Self {
-        Self::Scene(error)
-    }
 }
 
 impl Headless {
@@ -263,7 +230,7 @@ impl Headless {
     pub fn spawn(
         &mut self,
         path: &AssetPath,
-        at: &fanalor_scene::Transform,
+        at: &fanalor_scene::Transform2D,
     ) -> Result<fanalor_scene::Instance, SceneError> {
         self.app.spawn(path, at)
     }
@@ -278,73 +245,14 @@ impl Headless {
         &mut self.app.world
     }
 
+    /// The 3D simulation: what it touched, how many steps it ran.
+    pub fn physics_3d(&self) -> &fanalor_physics3d::PhysicsWorld3D {
+        self.app.physics_3d()
+    }
+
     /// The registry of components scene files can name.
     pub fn registry(&self) -> &ComponentRegistry {
         &self.app.registry
-    }
-
-    /// The entity `id` names, as a scene file writes it — every registered
-    /// component it carries, as RON.
-    pub fn entity_ron(&self, id: SceneId) -> Result<String, HeadlessError> {
-        let entity = entity_with_id(&self.app.world, id).ok_or(HeadlessError::NoEntity(id))?;
-        let record = record_entity(&self.app.world, &self.app.registry, entity)
-            .ok_or(HeadlessError::NoEntity(id))??;
-        ron::ser::to_string_pretty(&record, fanalor_assets::pretty_ron())
-            .map_err(|e| HeadlessError::Scene(SceneError::Serialize(e)))
-    }
-
-    /// Sets the component registered as `name` on the entity `id` to
-    /// `value`, RON as a scene file holds it — see
-    /// [`ComponentRegistry::template`] for where to start.
-    pub fn set_component(
-        &mut self,
-        id: SceneId,
-        name: &str,
-        value: &str,
-    ) -> Result<(), HeadlessError> {
-        let entity = entity_with_id(&self.app.world, id).ok_or(HeadlessError::NoEntity(id))?;
-        let raw =
-            RawValue::from_ron(value).map_err(|e| HeadlessError::Scene(SceneError::Parse(e)))?;
-        self.app
-            .registry
-            .load_one(&mut self.app.world, entity, name, raw)
-            .ok_or_else(|| HeadlessError::NoComponent(name.to_owned()))??;
-        // A component read from text names no handles yet.
-        self.app.spawned.push(entity);
-        self.app.resolve_spawned();
-        Ok(())
-    }
-
-    /// Replaces the running game with a fresh one made by `library`, keeping
-    /// the world: written out through the old game's registry, read back
-    /// through the new one's — what the editor does when a game's code is
-    /// rebuilt mid-play. The old game is dropped first; its library may be
-    /// closed once this returns. A scene the new types cannot read is left
-    /// as it was, with the old game running, and the error answered.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn swap_game(
-        &mut self,
-        library: &crate::game::library::GameLibrary,
-    ) -> Result<(), SceneError> {
-        let mut registry = ComponentRegistry::with_defaults();
-        library.register(&mut registry);
-        let old = self.app.game.take();
-        if let Err(error) =
-            crate::game::swap::rebuild(&mut self.app.world, &self.app.registry, &registry)
-        {
-            self.app.game = old;
-            return Err(error);
-        }
-        drop(old);
-        self.app.registry = registry;
-        self.app.game = Some(crate::game::Running::new(library.new_game()));
-        // Contacts, sleep and pending events all name entities the rebuild
-        // replaced; every handle is resolved again for the new ones.
-        self.app.physics_world.reset();
-        self.app.pending_physics.clear();
-        self.app.spawned.extend(self.app.world.entities());
-        self.app.resolve_spawned();
-        Ok(())
     }
 
     /// Gives the app back, for a caller done stepping it by hand.
@@ -353,12 +261,17 @@ impl Headless {
     }
 }
 
+mod records;
+mod reload;
 mod screenshot;
+#[cfg(not(target_arch = "wasm32"))]
+mod swap;
 mod window;
 
 /// The size a headless window pretends to be when no screen was given.
 const PRETEND_SIZE: (u32, u32) = (1280, 720);
 
+pub use records::HeadlessError;
 pub use screenshot::{Screenshot, ScreenshotError};
 
 #[cfg(test)]

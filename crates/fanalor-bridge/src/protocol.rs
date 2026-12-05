@@ -124,8 +124,30 @@ pub enum Command {
         /// How many frames to hold it, clamped to 1 to 6000.
         frames: u32,
     },
-    /// The viewport as it was last drawn, as PNG bytes in base64.
+    /// The viewport as it was last drawn, as PNG bytes in base64 — the 2D
+    /// view, the 3D view or the game view, whichever is up.
     Screenshot,
+    /// The selected `Camera3D`'s picture, as the 3D view's inset last
+    /// showed it, as PNG bytes in base64. Refused when the inset shows
+    /// none: no 3D camera is the primary, or the 3D view is not up.
+    CameraInset,
+    /// Shows the 3D view and places its camera: the eye at `position`,
+    /// looking at `target`, in metres, projecting as `projection` —
+    /// `perspective` or `orthographic`; each kept when not given. Answers
+    /// the camera. The next frame draws it, so a `screenshot` after the
+    /// answer shows it.
+    #[serde(rename = "view_camera_3d")]
+    ViewCamera3D {
+        /// Where the eye goes, `[x, y, z]` metres.
+        #[serde(default)]
+        position: Option<[f32; 3]>,
+        /// What it looks at, `[x, y, z]` metres: the point it orbits.
+        #[serde(default)]
+        target: Option<[f32; 3]>,
+        /// `perspective` or `orthographic`.
+        #[serde(default)]
+        projection: Option<String>,
+    },
     /// The grid and snapping: sets what is given, answers all of it.
     Snap {
         /// Whether snapping is on.
@@ -143,16 +165,28 @@ pub enum Command {
     },
     /// What a gizmo drag of `entity` with `tool` — `move`, `rotate` or
     /// `scale` — from `from` to `to`, world units, does: snapped as the
-    /// viewport's would be, one undo entry.
+    /// viewport's would be, one undo entry. Two numbers a point drag a 2D
+    /// entity, three a 3D one, by the handle `axis` names. A turn goes the
+    /// shorter way from `from` to `to`: under half a turn a drag.
     Drag {
         /// The entity to drag.
         entity: String,
         /// The gizmo tool: `move`, `rotate` or `scale`.
         tool: String,
         /// Where the drag starts, in world units.
-        from: [f32; 2],
+        from: DragPoint,
         /// Where the drag ends, in world units.
-        to: [f32; 2],
+        to: DragPoint,
+        /// The 3D handle: `x`, `y` or `z` (an arm, or a ring for
+        /// `rotate`), `xy`, `yz` or `xz` (a plane, `move` only) or `view`
+        /// (the view ring, `rotate` only). None moves freely by `to − from`,
+        /// turns about `y`, scales uniformly. Not for a 2D drag.
+        #[serde(default)]
+        axis: Option<String>,
+        /// The 3D handles' space: `global` or `local`; the editor's
+        /// toolbar setting when none. Not for a 2D drag.
+        #[serde(default)]
+        space: Option<String>,
     },
     /// The Console's lines at `level` (`error` … `trace`, default `info`)
     /// or louder holding `filter`, the last `last` of them.
@@ -167,10 +201,10 @@ pub enum Command {
         #[serde(default)]
         last: Option<usize>,
     },
-    /// A project settings file — `input`, `layers`, `buses` or `build` — read, or,
+    /// A project settings file — `input`, `layers`, `buses`, `render` or `build` — read, or,
     /// with `text`, checked and saved as the Project Settings window saves.
     Settings {
-        /// Which file: `input`, `layers`, `buses` or `build`.
+        /// Which file: `input`, `layers`, `buses`, `render` or `build`.
         file: String,
         /// New contents to check and save; none reads the file instead.
         #[serde(default)]
@@ -378,6 +412,9 @@ impl Command {
         }
     }
 }
+
+mod drag_point;
+pub use drag_point::DragPoint;
 
 #[cfg(test)]
 mod tests;

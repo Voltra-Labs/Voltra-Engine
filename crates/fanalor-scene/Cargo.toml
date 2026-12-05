@@ -10,6 +10,8 @@ repository.workspace = true
 fanalor-assets.workspace = true
 fanalor-audio.workspace = true
 fanalor-ecs.workspace = true
+# Culling a long 3D draw list across threads (`draw3d/cull.rs`).
+fanalor-jobs.workspace = true
 fanalor-render.workspace = true
 log.workspace = true
 serde.workspace = true

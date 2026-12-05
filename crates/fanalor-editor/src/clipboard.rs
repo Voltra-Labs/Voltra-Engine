@@ -29,7 +29,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_scene::format::{entity_with_id, record_entity, SceneFile, VERSION};
 use fanalor_scene::hierarchy;
 use fanalor_scene::prefab::{self, Prefab};
-use fanalor_scene::{ComponentRegistry, SceneError, SceneId, Transform};
+use fanalor_scene::{ComponentRegistry, SceneError, SceneId, Transform2D};
 use serde::{Deserialize, Serialize};
 
 use crate::editor::Editor;
@@ -59,7 +59,7 @@ struct Top {
     parent: Option<SceneId>,
     /// Its transform in the world when copied, for a paste that cannot put
     /// it back under that parent. `None` without one.
-    world: Option<Transform>,
+    world: Option<Transform2D>,
 }
 
 /// The selection as a [`Clip`]; `None` when nothing selected is part of the
@@ -80,8 +80,8 @@ fn copy(
             parent: hierarchy::parent_of(world, top)
                 .and_then(|parent| world.get::<SceneId>(parent).copied()),
             world: world
-                .get::<Transform>(top)
-                .map(|_| hierarchy::world_transform(world, top)),
+                .get::<Transform2D>(top)
+                .map(|_| hierarchy::world_transform_2d(world, top)),
         });
         for entity in std::iter::once(top).chain(hierarchy::descendants(world, top)) {
             if let Some(record) = record_entity(world, registry, entity) {
@@ -124,7 +124,7 @@ fn paste(
         let under = parent.is_some_and(|parent| hierarchy::set_parent(world, root, parent).is_ok());
         if !under {
             if let Some(placed) = &top.world {
-                hierarchy::set_world_transform(world, root, placed);
+                hierarchy::set_world_transform_2d(world, root, placed);
             }
         }
     }
@@ -139,7 +139,7 @@ fn to_text(clip: &Clip) -> Result<String, ron::Error> {
 }
 
 /// The clip in clipboard `text`; `None` for text that is not one.
-fn from_text(text: &str) -> Option<Result<Clip, ron::error::SpannedError>> {
+fn from_text(text: &str) -> Option<Result<Clip, String>> {
     if text.len() > MAX_TEXT {
         return None;
     }
@@ -147,7 +147,13 @@ fn from_text(text: &str) -> Option<Result<Clip, ron::error::SpannedError>> {
     let body = text
         .strip_prefix(HEADER)
         .or_else(|| text.strip_prefix(&HEADER.replace('\n', "\r\n")))?;
-    Some(ron::from_str(body))
+    let clip = ron::from_str::<Clip>(body).map_err(|e| e.to_string());
+    // Copied in an older editor: its components under their old names.
+    Some(clip.and_then(|clip| {
+        let scene =
+            fanalor_scene::format::migrate::upgrade(clip.scene).map_err(|e| e.to_string())?;
+        Ok(Clip { scene, ..clip })
+    }))
 }
 
 /// Puts the selection on the system clipboard. Nothing in the scene

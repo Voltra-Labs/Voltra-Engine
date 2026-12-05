@@ -39,7 +39,7 @@ not a compile):
 | `components_list` | Every component a scene entity can carry, whether it names other entities, and its **template** — its default value as RON, the starting point for writing one |
 | `assets_list` | A directory of the asset root, with each entry's kind |
 | `scenes_list` | Every scene (which is also every prefab) |
-| `scene_read` | A scene's entities: id, name, parent, components as RON |
+| `scene_read` | A scene's entities: id, name, parent, components as RON; the project's `light_units`, and under `Physical` each light's `photometric` value (lux, lumens and candela, nits) |
 | `scene_create` | A new, empty scene |
 | `entity_spawn` | An entity with components (name → RON), a name, a parent |
 | `entity_delete` | An entity and everything under it |
@@ -48,7 +48,7 @@ not a compile):
 | `component_set` / `component_remove` | One component, by registered name |
 | `prefab_instantiate` | A prefab placed in a scene, linked to its file |
 | `prefab_variant` | A new prefab whose root is an instance of a base, following it but for its overrides |
-| `asset_read` / `asset_write` | A RON asset's text; written only once it reads as what its name says (scene, `.anim.ron`, `.animator.ron`, `.input.ron`, `.atlas.ron`, `.layers.ron`) |
+| `asset_read` / `asset_write` | A RON asset's text; written only once it reads as what its name says (scene, `.anim.ron`, `.animator.ron`, `.input.ron`, `.atlas.ron`, `.layers.ron`, a model's `.glb.import.ron`) |
 | `run_scene` | The scene run headless for some frames, actions held on the frames given; answers where things ended up (or chosen entities in full), the engine's log, a screenshot, and with `profile` where each frame's time went |
 | `project_build` / `project_test` / `project_dist` | cargo, with arguments the tool builds |
 
@@ -58,7 +58,17 @@ names from a root: `"Player"`, `"Player/Arm"`.
 **Components** are RON as scene files hold them. Some components take only the
 fields that differ from their defaults; others need every field — start from
 `components_list`'s template and change what you need. A value that does not
-read is refused with the format's own message.
+read is refused with the format's own message. Names are the registered ones
+`components_list` gives — `Transform2D`, `Sprite2D`, `Collider2D` since 0.5;
+a scene written by 0.4 (`Transform`, `Sprite`, …) is read through the
+engine's loader, so `scene_read` answers it in the new names, and the next
+edit saves it as version 2.
+
+**An entity is 2D or 3D** (0.5): `component_set` (and `editor_component_set`,
+`entity_spawn`) refuses a `Transform3D` on an entity that carries a
+`Transform2D` or the reverse, and a transform that would put the entity in a
+chain of the other dimension; `entity_reparent` refuses a 3D entity under a
+2D one and the reverse. Each refusal says why, and the file is untouched.
 
 **Every edit is saved at once, or not at all**: a failed edit leaves the file
 byte-identical.
@@ -88,7 +98,8 @@ sees each change appear:
 | `editor_play` | `play`, `pause`, `step` (with `frames`), `stop` (the authored scene back) |
 | `editor_input` | Hold an input action for some frames while playing |
 | `editor_profile` | Where the frames go: frame time and fps, each scope's calls and milliseconds as a tree, GPU milliseconds per render pass, counters; records as long as it needs |
-| `editor_screenshot` | The viewport as last drawn — scene, lights, grade — as an image |
+| `editor_view_camera_3d` | Show the 3D view and place its camera: `position`, `target`, `projection` (`perspective` / `orthographic`), each kept when left out; answers where it stands |
+| `editor_screenshot` | The viewport as last drawn — scene, lights, grade, or the 3D view after `editor_view_camera_3d` — as an image |
 
 **Every edit is one undo entry**, labelled `AI: spawn`, `AI: set component`
 and so on: Ctrl+Z in the editor takes it back like the person's own. Edits

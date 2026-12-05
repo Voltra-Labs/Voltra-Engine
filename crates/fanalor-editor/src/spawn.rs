@@ -10,6 +10,7 @@ mod hud;
 mod hud_controls;
 mod hud_menus;
 mod light;
+mod prefab;
 mod shapes;
 mod skeleton;
 mod text;
@@ -18,6 +19,7 @@ pub(crate) use hud::{hud_button, hud_column, hud_panel, hud_text, particles};
 pub(crate) use hud_controls::{hud_scroll_list, hud_slider, hud_text_field, hud_toggle};
 pub(crate) use hud_menus::{hud_dropdown, hud_tabs};
 pub(crate) use light::{global_light, light};
+pub(crate) use prefab::{model, prefab};
 pub(crate) use shapes::{line, polygon, trail};
 pub(crate) use skeleton::{child_bone, skeleton, skinned_sprite};
 pub(crate) use text::text;
@@ -27,8 +29,8 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    prefab, AudioSource, Camera, Collider, ComponentRegistry, Name, RigidBody, SceneId, Sprite,
-    Tilemap, Transform,
+    AudioSource, Camera2D, Collider2D, ComponentRegistry, Name, RigidBody2D, SceneId, Sprite2D,
+    Tilemap, Transform2D,
 };
 
 use crate::editor::Editor;
@@ -92,40 +94,6 @@ pub(crate) fn record_all(
     editor.history.commit_including(view, ids);
 }
 
-/// Spawns a copy of the prefab at `path` with its roots around `at`, and
-/// answers what it made and its first root to select.
-///
-/// Through the store the game's ticks spawn from, so a prefab edited on disk
-/// drops as it now is. A file that will not read is logged and drops nothing:
-/// the drop is a gesture, and an error dialogue for it would be the only one
-/// in the editor. The spawned sprites and sources are resolved on the spot —
-/// they are drawn this very frame.
-pub(crate) fn prefab(
-    frame: &mut UiFrame<'_>,
-    registry: &ComponentRegistry,
-    at: Vec2,
-    path: &AssetPath,
-) -> (Vec<Entity>, Option<Entity>) {
-    let handle = frame.prefabs.load(path);
-    let spawned = prefab::spawn(
-        frame.world,
-        registry,
-        frame.prefabs.get(handle),
-        &Transform::from_translation(at),
-    );
-    match spawned {
-        Ok(instance) => {
-            frame.resolve_assets_of(&instance.entities);
-            let root = instance.root();
-            (instance.entities, root)
-        }
-        Err(e) => {
-            log::error!("could not drop {}: {e}", path.as_str());
-            (Vec::new(), None)
-        }
-    }
-}
-
 /// Drops a white unit sprite at `at`, ready to be moved.
 pub(crate) fn sprite(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity {
     let entity = frame.world.spawn();
@@ -135,9 +103,9 @@ pub(crate) fn sprite(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity {
     frame.world.insert(entity, Name::new(name));
     frame.world.insert(
         entity,
-        Transform::from_translation(at).with_scale(Vec2::splat(DEFAULT_SCALE)),
+        Transform2D::from_translation(at).with_scale(Vec2::splat(DEFAULT_SCALE)),
     );
-    frame.world.insert(entity, Sprite::default());
+    frame.world.insert(entity, Sprite2D::default());
     entity
 }
 
@@ -151,7 +119,9 @@ pub(crate) fn tilemap(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity {
     let entity = frame.world.spawn();
     frame.world.insert(entity, SceneId::new());
     frame.world.insert(entity, Name::new(name));
-    frame.world.insert(entity, Transform::from_translation(at));
+    frame
+        .world
+        .insert(entity, Transform2D::from_translation(at));
     let mut map = Tilemap::default();
     map.sort_order = -1;
     frame.world.insert(entity, map);
@@ -162,15 +132,17 @@ pub(crate) fn tilemap(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity {
 ///
 /// No sprite and no scale of its own: a camera is a framing, and the entity
 /// carrying it is drawn by [`crate::view::overlay`] rather than by the sprite
-/// batch. `Camera::default` is active, so the first one added to a scene is
+/// batch. `Camera2D::default` is active, so the first one added to a scene is
 /// immediately the one the game view shows — an added camera that changes
 /// nothing until a checkbox is found is the worse default.
 pub(crate) fn camera(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity {
     let entity = frame.world.spawn();
     frame.world.insert(entity, SceneId::new());
     frame.world.insert(entity, Name::new(name));
-    frame.world.insert(entity, Transform::from_translation(at));
-    frame.world.insert(entity, Camera::default());
+    frame
+        .world
+        .insert(entity, Transform2D::from_translation(at));
+    frame.world.insert(entity, Camera2D::default());
     entity
 }
 
@@ -186,7 +158,7 @@ pub(crate) fn camera(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity {
 pub(crate) fn textured_sprite(frame: &mut UiFrame<'_>, at: Vec2, path: &AssetPath) -> Entity {
     let entity = sprite(frame, &name_of(path), at);
 
-    let Some(component) = frame.world.get_mut::<Sprite>(entity) else {
+    let Some(component) = frame.world.get_mut::<Sprite2D>(entity) else {
         return entity;
     };
     component.set_texture(
@@ -208,7 +180,7 @@ pub(crate) fn textured_sprite(frame: &mut UiFrame<'_>, at: Vec2, path: &AssetPat
     if longest <= 0.0 {
         return entity;
     }
-    if let Some(transform) = frame.world.get_mut::<Transform>(entity) {
+    if let Some(transform) = frame.world.get_mut::<Transform2D>(entity) {
         transform.scale = Vec2::new(width / longest, height / longest) * DEFAULT_SCALE;
     }
     entity
@@ -225,7 +197,9 @@ pub(crate) fn audio_source(frame: &mut UiFrame<'_>, at: Vec2, path: &AssetPath) 
     let entity = frame.world.spawn();
     frame.world.insert(entity, SceneId::new());
     frame.world.insert(entity, Name::new(name_of(path)));
-    frame.world.insert(entity, Transform::from_translation(at));
+    frame
+        .world
+        .insert(entity, Transform2D::from_translation(at));
 
     let mut source = AudioSource::default();
     source.set_clip(Some(path.clone()), frame.clips);
@@ -246,7 +220,7 @@ fn name_of(path: &AssetPath) -> String {
 
 /// Drops a sprite with a body and a collider that match its outline.
 ///
-/// The collider is [`Sprite::HALF_EXTENT`] rather than a literal, so the green
+/// The collider is [`Sprite2D::HALF_EXTENT`] rather than a literal, so the green
 /// outline lands exactly on the sprite's edge. A collider that disagrees with
 /// the picture by a hair is a bug that reads as a physics bug.
 pub(crate) fn body(
@@ -255,7 +229,7 @@ pub(crate) fn body(
     at: Vec2,
     scale: Vec2,
     rotation: f32,
-    body: RigidBody,
+    body: RigidBody2D,
     color: [f32; 4],
 ) -> Entity {
     let entity = frame.world.spawn();
@@ -263,16 +237,16 @@ pub(crate) fn body(
     frame.world.insert(entity, Name::new(name));
     frame.world.insert(
         entity,
-        Transform::from_translation(at)
+        Transform2D::from_translation(at)
             .with_scale(scale)
             .with_rotation(rotation),
     );
-    frame.world.insert(entity, Sprite::new(color));
+    frame.world.insert(entity, Sprite2D::new(color));
     frame.world.insert(entity, body);
     frame.world.insert(
         entity,
-        Collider::Box {
-            half_extents: Vec2::splat(Sprite::HALF_EXTENT),
+        Collider2D::Box {
+            half_extents: Vec2::splat(Sprite2D::HALF_EXTENT),
         },
     );
     entity
@@ -298,7 +272,7 @@ pub(crate) fn atlas_sprite(frame: &mut UiFrame<'_>, at: Vec2, path: &AssetPath) 
     let texture = atlas.texture().cloned();
     let first = atlas.frame(0);
 
-    let Some(component) = frame.world.get_mut::<Sprite>(entity) else {
+    let Some(component) = frame.world.get_mut::<Sprite2D>(entity) else {
         return entity;
     };
     component.set_atlas(Some(path.clone()), frame.atlases);
@@ -316,7 +290,7 @@ pub(crate) fn atlas_sprite(frame: &mut UiFrame<'_>, at: Vec2, path: &AssetPath) 
     if longest <= 0.0 {
         return entity;
     }
-    if let Some(transform) = frame.world.get_mut::<Transform>(entity) {
+    if let Some(transform) = frame.world.get_mut::<Transform2D>(entity) {
         transform.scale = Vec2::new(size.0 / longest, size.1 / longest) * DEFAULT_SCALE;
     }
     entity

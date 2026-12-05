@@ -8,7 +8,9 @@
 
 mod behaviour;
 mod physics;
+mod physics3d;
 mod visual;
+mod visual3d;
 
 use fanalor_core::egui::Ui;
 use fanalor_core::UiFrame;
@@ -28,7 +30,8 @@ pub(super) fn show(
 ) -> Option<&'static str> {
     let claim = visual::show(editor, ui, frame, entity, multi);
     let claim = claim.or(behaviour::show(editor, ui, frame, entity, multi));
-    claim.or(physics::show(editor, ui, frame, entity, multi))
+    let claim = claim.or(physics::show(editor, ui, frame, entity, multi));
+    claim.or(physics3d::show(ui, frame, entity, multi))
 }
 
 /// `component`, if the section for `name` may be drawn: not a component

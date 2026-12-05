@@ -4,7 +4,7 @@ use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::format::{load, save};
 use fanalor_scene::hierarchy::{resolve_parents, set_parent};
-use fanalor_scene::{prefab, ComponentRegistry, Prefabs, Transform};
+use fanalor_scene::{prefab, ComponentRegistry, Prefabs, Transform2D};
 use serde_json::json;
 
 use super::{ToolError, ToolResult};
@@ -56,7 +56,7 @@ pub fn prefab_instantiate(
         &mut world,
         &registry,
         source,
-        &Transform::from_translation(at),
+        Transform2D::from_translation(at),
     )
     .map_err(ToolError::from_cause)?;
     let root = instance

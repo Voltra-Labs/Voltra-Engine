@@ -16,7 +16,7 @@ use fanalor_bridge::{BridgeClient, Command};
 use serde_json::Value;
 
 fn transform_of(answer: &Value) -> String {
-    answer["components"]["Transform"]
+    answer["components"]["Transform2D"]
         .as_str()
         .expect("a transform")
         .to_owned()
@@ -88,8 +88,10 @@ fn grid_snapping_the_console_and_project_settings_through_the_bridge() {
         Command::Drag {
             entity: "Box".to_owned(),
             tool: "move".to_owned(),
-            from: [0.0, 0.0],
-            to: [0.7, 1.3],
+            from: [0.0, 0.0].into(),
+            to: [0.7, 1.3].into(),
+            axis: None,
+            space: None,
         },
     );
     assert!(
@@ -102,9 +104,11 @@ fn grid_snapping_the_console_and_project_settings_through_the_bridge() {
         Command::Drag {
             entity: "Box".to_owned(),
             tool: "rotate".to_owned(),
-            from: [1.5, 1.5],
+            from: [1.5, 1.5].into(),
             // 0.3 rad round the box at (0.5, 1.5).
-            to: [0.5 + 0.955_336_5, 1.5 + 0.295_520_2],
+            to: [0.5 + 0.955_336_5, 1.5 + 0.295_520_2].into(),
+            axis: None,
+            space: None,
         },
     );
     let rotation = transform_of(&turned);
@@ -127,8 +131,10 @@ fn grid_snapping_the_console_and_project_settings_through_the_bridge() {
         Command::Drag {
             entity: "Box".to_owned(),
             tool: "move".to_owned(),
-            from: [0.0, 0.0],
-            to: [0.1, 0.0],
+            from: [0.0, 0.0].into(),
+            to: [0.1, 0.0].into(),
+            axis: None,
+            space: None,
         },
     );
     assert!(
@@ -145,7 +151,7 @@ fn grid_snapping_the_console_and_project_settings_through_the_bridge() {
             name: Some("Missing".to_owned()),
             parent: None,
             components: [(
-                "Sprite".to_owned(),
+                "Sprite2D".to_owned(),
                 r#"(color:(1.0,1.0,1.0,1.0),sort_order:0,texture:Some(Path("nope.png")))"#
                     .to_owned(),
             )]

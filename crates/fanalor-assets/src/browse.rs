@@ -19,8 +19,8 @@ use crate::error::AssetError;
 use crate::material::is_material;
 use crate::path::AssetPath;
 use crate::watch::{
-    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_scene,
-    is_sorting_layers, is_texture,
+    is_animation, is_animator, is_bus_layout, is_clip, is_font, is_input_map, is_model,
+    is_model_import, is_panorama, is_render_settings, is_scene, is_sorting_layers, is_texture,
 };
 
 /// What one row of a listing is.
@@ -38,6 +38,10 @@ pub enum EntryKind {
     /// A file named `*.atlas.ron`: a slicing of one of those.
     Atlas,
     /// A file with an extension in
+    /// [`PANORAMA_EXTENSIONS`](crate::watch::PANORAMA_EXTENSIONS): a sky
+    /// an `Environment3D` draws and lights by, dragged onto its field.
+    Panorama,
+    /// A file with an extension in
     /// [`CLIP_EXTENSIONS`](crate::watch::CLIP_EXTENSIONS): a sound, or a
     /// clip's settings (`*.clip.ron`) naming one.
     Clip,
@@ -54,6 +58,9 @@ pub enum EntryKind {
     /// A file [`is_bus_layout`](crate::watch::is_bus_layout) accepts: the
     /// project's audio buses and their effects. Listed, not placed.
     BusLayout,
+    /// A file [`is_render_settings`](crate::watch::is_render_settings)
+    /// accepts: the project's render settings. Listed, not placed.
+    RenderSettings,
     /// A file [`is_animation`](crate::watch::is_animation) accepts: keyed
     /// property tracks an `AnimationPlayer` plays — dragged onto its field,
     /// not into the scene.
@@ -67,6 +74,13 @@ pub enum EntryKind {
     /// A file [`is_scene`](crate::watch::is_scene) accepts: a scene, which is
     /// also what a prefab is, so every one of them can be dropped in.
     Scene,
+    /// A file [`is_model`](crate::watch::is_model) accepts: a glTF model,
+    /// instanced into the scene as a prefab of the file.
+    Model,
+    /// A file [`is_model_import`](crate::watch::is_model_import) accepts: a
+    /// model's import settings, edited on an instance's root. Listed, not
+    /// placed.
+    ModelImport,
     /// A file this engine has no loader for.
     Other,
 }
@@ -159,6 +173,8 @@ pub fn list(root: &Path, dir: Option<&AssetPath>) -> Result<Vec<Entry>, AssetErr
             EntryKind::Directory
         } else if is_texture(&name) {
             EntryKind::Texture
+        } else if is_panorama(&name) {
+            EntryKind::Panorama
         } else if is_atlas(&name) {
             // Before `Other` and after `Texture`: the suffix is longer than an
             // extension, and only one of the two can match a given name.
@@ -173,10 +189,17 @@ pub fn list(root: &Path, dir: Option<&AssetPath>) -> Result<Vec<Entry>, AssetErr
             EntryKind::SortingLayers
         } else if is_bus_layout(&name) {
             EntryKind::BusLayout
+        } else if is_render_settings(&name) {
+            EntryKind::RenderSettings
         } else if is_animation(&name) {
             EntryKind::Animation
         } else if is_animator(&name) {
             EntryKind::Animator
+        } else if is_model(&name) {
+            EntryKind::Model
+        } else if is_model_import(&name) {
+            // Before scenes: it is a `.ron` too.
+            EntryKind::ModelImport
         } else if is_material(&name) {
             // Before scenes: `is_scene` takes any other `.ron`.
             EntryKind::Material
@@ -210,127 +233,4 @@ pub fn parent(dir: &AssetPath) -> Option<AssetPath> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A scratch tree: two directories, a PNG, a file with no loader, a
-    /// dotfile.
-    fn tree() -> fanalor_testkit::Scratch {
-        let root = fanalor_testkit::scratch_root();
-        std::fs::create_dir_all(root.join("sprites")).expect("sprites dir");
-        std::fs::create_dir_all(root.join("Scenes")).expect("scenes dir");
-        std::fs::write(root.join("sprites/checker.png"), b"not really a png").expect("png");
-        std::fs::write(root.join("sprites/source.psd"), b"layers").expect("psd");
-        std::fs::write(root.join("notes.txt"), b"hello").expect("txt");
-        std::fs::write(root.join(".gitkeep"), b"").expect("dotfile");
-        root
-    }
-
-    #[test]
-    fn directories_come_first_then_names_case_insensitively() {
-        let root = tree();
-        let names: Vec<_> = list(&root, None)
-            .expect("the root lists")
-            .into_iter()
-            .map(|entry| entry.name)
-            .collect();
-        // `Scenes` before `sprites` despite the capital, and both before the
-        // file.
-        assert_eq!(names, ["Scenes", "sprites", "notes.txt"]);
-    }
-
-    #[test]
-    fn a_dotfile_is_not_an_asset() {
-        let root = tree();
-        let entries = list(&root, None).expect("the root lists");
-        assert!(entries.iter().all(|entry| entry.name != ".gitkeep"));
-    }
-
-    #[test]
-    fn extension_decides_what_is_loadable() {
-        let root = tree();
-        let dir = AssetPath::new("sprites").expect("a valid path");
-        let entries = list(&root, Some(&dir)).expect("the directory lists");
-
-        let checker = &entries[0];
-        assert_eq!(checker.kind, EntryKind::Texture);
-        assert_eq!(checker.path.as_str(), "sprites/checker.png");
-
-        let source = &entries[1];
-        assert_eq!(source.kind, EntryKind::Other);
-    }
-
-    #[test]
-    fn an_uppercase_extension_is_still_a_texture() {
-        let root = fanalor_testkit::scratch_root();
-        std::fs::write(root.join("SHOUT.PNG"), b"").expect("png");
-        let entries = list(&root, None).expect("the root lists");
-        assert_eq!(entries[0].kind, EntryKind::Texture);
-    }
-
-    #[test]
-    fn a_missing_directory_is_an_error_rather_than_an_empty_listing() {
-        let root = fanalor_testkit::scratch_root();
-        let dir = AssetPath::new("nowhere").expect("a valid path");
-        assert!(list(&root, Some(&dir)).is_err());
-    }
-
-    #[test]
-    fn parent_walks_up_to_the_root_and_stops() {
-        let deep = AssetPath::new("sprites/enemies/red.png").expect("a valid path");
-        let up = parent(&deep).expect("a parent");
-        assert_eq!(up.as_str(), "sprites/enemies");
-
-        let up = parent(&up).expect("a parent");
-        assert_eq!(up.as_str(), "sprites");
-
-        assert!(parent(&up).is_none());
-    }
-}
-
-#[cfg(test)]
-mod atlas_tests {
-    use super::*;
-
-    #[test]
-    fn a_slicing_is_its_own_kind_rather_than_unloadable() {
-        let root = fanalor_testkit::scratch_root();
-        std::fs::write(root.join("coin.atlas.ron"), "(version: 1)").expect("the fixture writes");
-        std::fs::write(root.join("demo.ron"), "(version: 1)").expect("the fixture writes");
-        std::fs::write(root.join("label.ttf"), "").expect("the fixture writes");
-        std::fs::write(root.join("default.input.ron"), "").expect("the fixture writes");
-        std::fs::write(root.join("default.layers.ron"), "").expect("the fixture writes");
-        std::fs::write(root.join("bob.anim.ron"), "").expect("the fixture writes");
-        std::fs::write(root.join("hero.animator.ron"), "").expect("the fixture writes");
-        std::fs::write(root.join("theme.clip.ron"), "").expect("the fixture writes");
-        std::fs::write(root.join("default.buses.ron"), "").expect("the fixture writes");
-        std::fs::write(root.join("flash.material.ron"), "").expect("the fixture writes");
-
-        let entries = list(&root, None).expect("the root lists");
-
-        let kind = |name: &str| {
-            entries
-                .iter()
-                .find(|entry| entry.name == name)
-                .map(|entry| entry.kind)
-        };
-        assert_eq!(kind("coin.atlas.ron"), Some(EntryKind::Atlas));
-        assert_eq!(kind("label.ttf"), Some(EntryKind::Font));
-        assert_eq!(kind("default.input.ron"), Some(EntryKind::InputMap));
-        assert_eq!(kind("default.layers.ron"), Some(EntryKind::SortingLayers));
-        assert_eq!(kind("bob.anim.ron"), Some(EntryKind::Animation));
-        assert_eq!(kind("hero.animator.ron"), Some(EntryKind::Animator));
-        assert_eq!(
-            kind("theme.clip.ron"),
-            Some(EntryKind::Clip),
-            "a clip's settings"
-        );
-        assert_eq!(kind("default.buses.ron"), Some(EntryKind::BusLayout));
-        assert_eq!(kind("flash.material.ron"), Some(EntryKind::Material));
-        assert_eq!(
-            kind("demo.ron"),
-            Some(EntryKind::Scene),
-            "a scene is not a slicing"
-        );
-    }
-}
+mod tests;

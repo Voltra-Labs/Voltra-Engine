@@ -47,6 +47,6 @@ engine and takes a few minutes; after that, a change rebuilds in seconds.
 
 The layout, in short: `crates/` holds the engine (`fanalor-core` is the
 loop and the window, `fanalor-scene` the components, `fanalor-render` the
-GPU, `fanalor-physics`, `fanalor-audio`, …), `assets/` the files scenes name,
+GPU, `fanalor-physics2d`, `fanalor-audio`, …), `assets/` the files scenes name,
 `games/` the sample games. `docs/ARCHITECTURE.md` explains why each piece
 is the shape it is.

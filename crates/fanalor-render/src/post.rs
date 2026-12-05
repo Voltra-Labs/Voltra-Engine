@@ -5,11 +5,18 @@
 //! frame. What must not be graded — the HUD, the editor's overlay — is drawn
 //! after it.
 
-use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
 use crate::bloom::BloomSettings;
 use crate::shader;
+
+mod exposed;
+mod grade;
+mod uniform;
+
+pub use exposed::Exposed;
+pub use grade::{Grade, PictureAlpha};
+use uniform::PostUniform;
 
 /// How the frame is graded. [`PostSettings::NEUTRAL`] changes nothing.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,49 +53,20 @@ impl Default for PostSettings {
     }
 }
 
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
-struct PostUniform {
-    tint_exposure: [f32; 4],
-    grade: [f32; 4],
-    /// x: bloom intensity; the rest unused.
-    bloom: [f32; 4],
-}
-
-impl PostUniform {
-    fn new(settings: &PostSettings, aspect: f32) -> Self {
-        let finite = |v: f32, fallback: f32| if v.is_finite() { v } else { fallback };
-        Self {
-            tint_exposure: [
-                finite(settings.tint[0], 1.0).max(0.0),
-                finite(settings.tint[1], 1.0).max(0.0),
-                finite(settings.tint[2], 1.0).max(0.0),
-                finite(settings.exposure, 1.0).max(0.0),
-            ],
-            grade: [
-                finite(settings.contrast, 1.0).max(0.0),
-                finite(settings.saturation, 1.0).max(0.0),
-                finite(settings.vignette, 0.0).clamp(0.0, 1.0),
-                finite(aspect, 1.0).max(1e-3),
-            ],
-            bloom: [
-                finite(settings.bloom.intensity, 0.0).max(0.0),
-                0.0,
-                0.0,
-                0.0,
-            ],
-        }
-    }
-}
-
 /// The pipeline, its uniform and its sampler. One per renderer.
 pub struct PostPass {
     pipeline: wgpu::RenderPipeline,
+    /// The overlay and tonemap pipelines, made the first time each is
+    /// asked for: a 2D game with no overlay never builds them.
+    variants: grade::Variants,
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     sampler: wgpu::Sampler,
     /// Bound in the glow's place when there is none: black adds nothing.
     no_bloom: wgpu::TextureView,
+    /// Bound in an adapted exposure's place when the exposure is fixed or
+    /// the picture is 2D: never read.
+    no_exposure: wgpu::TextureView,
 }
 
 impl PostPass {
@@ -134,6 +112,16 @@ impl PostPass {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -141,36 +129,7 @@ impl PostPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("post-pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    // Replaces, not blends: the pass writes every pixel.
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = grade::pipeline(device, &pipeline_layout, &module, "fs_main", format);
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("post-uniform"),
             contents: bytemuck::bytes_of(&PostUniform::new(&PostSettings::NEUTRAL, 1.0)),
@@ -184,29 +143,37 @@ impl PostPass {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let no_bloom = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("post-no-bloom"),
-                size: wgpu::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                // Zeroed by wgpu on creation: black.
-                format: crate::bloom::BLOOM_FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let placeholder = |label| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d {
+                        width: 1,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    // Zeroed by wgpu on creation: black.
+                    format: crate::bloom::BLOOM_FORMAT,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        };
+        let (no_bloom, no_exposure) = (
+            placeholder("post-no-bloom"),
+            placeholder("post-no-exposure"),
+        );
         Self {
             pipeline,
+            variants: grade::Variants::new(pipeline_layout, format),
             layout,
             uniform,
             sampler,
             no_bloom,
+            no_exposure,
         }
     }
 
@@ -224,10 +191,50 @@ impl PostPass {
         settings: &PostSettings,
         aspect: f32,
     ) {
+        self.record_as(
+            device,
+            queue,
+            encoder,
+            source,
+            bloom,
+            target,
+            settings,
+            aspect,
+            Grade::Picture,
+            Exposed::SIMPLE,
+        );
+    }
+
+    /// [`record`](Self::record), graded as `grade` says: a 2D picture, a
+    /// 2D overlay (unpremultiplied, graded, premultiplied again) or a 3D
+    /// picture through its tone curve, exposed as `exposure` says (a 2D
+    /// picture ignores it).
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_as(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        source: &wgpu::TextureView,
+        bloom: Option<&wgpu::TextureView>,
+        target: &wgpu::TextureView,
+        settings: &PostSettings,
+        aspect: f32,
+        grade: Grade,
+        exposure: Exposed<'_>,
+    ) {
+        let pipeline = match grade {
+            Grade::Picture => &self.pipeline,
+            other => self.variants.get(device, other),
+        };
         queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::bytes_of(&PostUniform::new(settings, aspect)),
+            bytemuck::bytes_of(
+                &PostUniform::new(settings, aspect)
+                    .with_grade(grade)
+                    .with_exposure(&exposure),
+            ),
         );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("post-bind-group"),
@@ -249,6 +256,12 @@ impl PostPass {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(bloom.unwrap_or(&self.no_bloom)),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(
+                        exposure.adapted.unwrap_or(&self.no_exposure),
+                    ),
+                },
             ],
         });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -267,32 +280,8 @@ impl PostPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
         pass.draw(0..3, 0..1);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn nonsense_settings_become_safe_ones() {
-        let wild = PostSettings {
-            exposure: f32::NAN,
-            contrast: -3.0,
-            saturation: f32::INFINITY,
-            tint: [-1.0, f32::NAN, 2.0],
-            vignette: 7.0,
-            bloom: BloomSettings {
-                intensity: -2.0,
-                ..BloomSettings::OFF
-            },
-        };
-        let u = PostUniform::new(&wild, f32::NAN);
-        assert_eq!(u.tint_exposure, [0.0, 1.0, 2.0, 1.0]);
-        assert_eq!(u.grade, [0.0, 1.0, 1.0, 1.0]);
-        assert_eq!(u.bloom[0], 0.0);
     }
 }

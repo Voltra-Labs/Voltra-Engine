@@ -1,5 +1,4 @@
-//! A material's uniforms: their values, their WGSL layout, and the buffer
-//! one frame's blocks of them go in.
+//! A material's uniforms: their values and their WGSL layout.
 
 use std::collections::BTreeMap;
 
@@ -38,6 +37,22 @@ impl Uniform {
             Self::Float(a) => vec![a],
             Self::Vec2((a, b)) => vec![a, b],
             Self::Color((a, b, c, d)) => vec![a, b, c, d],
+        }
+    }
+
+    /// Whether every number in it is finite.
+    pub fn is_finite(&self) -> bool {
+        self.floats().iter().all(|f| f.is_finite())
+    }
+
+    /// The same kind with every number that is not finite made 0, as a
+    /// uniform block writes it.
+    pub fn finite(&self) -> Self {
+        let f = |v: f32| if v.is_finite() { v } else { 0.0 };
+        match *self {
+            Self::Float(a) => Self::Float(f(a)),
+            Self::Vec2((a, b)) => Self::Vec2((f(a), f(b))),
+            Self::Color((a, b, c, d)) => Self::Color((f(a), f(b), f(c), f(d))),
         }
     }
 
@@ -99,6 +114,20 @@ impl Layout {
         out
     }
 
+    /// [`wgsl_struct`](Self::wgsl_struct) with its first member aligned
+    /// to 16, so the struct's size is a multiple of 16 — [`size`](Self::size)
+    /// exactly. WebGL2 refuses a uniform binding whose type is not
+    /// (`DownlevelFlags::BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`): a lone
+    /// `f32` or `vec2` would be 4 or 8 bytes. What a surface material's
+    /// block is declared as.
+    pub fn wgsl_struct_aligned(&self) -> String {
+        self.wgsl_struct().replacen(
+            "struct Material {\n    ",
+            "struct Material {\n    @align(16) ",
+            1,
+        )
+    }
+
     /// Bytes of the block itself, before rounding to a [`BLOCK_SIZE`].
     pub fn size(&self) -> usize {
         self.size
@@ -123,96 +152,15 @@ impl Layout {
     }
 }
 
-fn is_identifier(name: &str) -> bool {
+/// Whether `name` is an identifier WGSL takes, and not one it reserves for
+/// itself (a leading `__`).
+pub(crate) fn is_identifier(name: &str) -> bool {
     let mut chars = name.chars();
     chars
         .next()
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
         && !name.starts_with("__")
-}
-
-/// One frame's uniform blocks, in one buffer, bound with a dynamic offset
-/// per draw: a material's draws differ only in where their block starts.
-pub struct MaterialUniforms {
-    buffer: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
-    /// Blocks it holds room for.
-    capacity: usize,
-    /// Bytes from one block to the next: the device's offset alignment, at
-    /// least a block.
-    stride: usize,
-}
-
-impl MaterialUniforms {
-    /// A uniform buffer on `device` and its bind group against `layout`.
-    pub fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> Self {
-        let align = device.limits().min_uniform_buffer_offset_alignment as usize;
-        let stride = BLOCK_SIZE.next_multiple_of(align.max(1));
-        Self::with_capacity(device, layout, stride, 16)
-    }
-
-    fn with_capacity(
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        stride: usize,
-        capacity: usize,
-    ) -> Self {
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("material-uniforms"),
-            size: (stride * capacity) as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("material-uniforms"),
-            layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &buffer,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(BLOCK_SIZE as u64),
-                }),
-            }],
-        });
-        Self {
-            buffer,
-            bind_group,
-            capacity,
-            stride,
-        }
-    }
-
-    /// Uploads this frame's `blocks`, growing the buffer if they do not fit,
-    /// and answers each block's dynamic offset, in order.
-    pub fn upload(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        layout: &wgpu::BindGroupLayout,
-        blocks: &[[u8; BLOCK_SIZE]],
-    ) -> Vec<u32> {
-        if blocks.len() > self.capacity {
-            let capacity = blocks.len().next_power_of_two();
-            *self = Self::with_capacity(device, layout, self.stride, capacity);
-        }
-        let mut bytes = vec![0u8; self.stride * blocks.len()];
-        for (i, block) in blocks.iter().enumerate() {
-            bytes[i * self.stride..i * self.stride + BLOCK_SIZE].copy_from_slice(block);
-        }
-        if !bytes.is_empty() {
-            queue.write_buffer(&self.buffer, 0, &bytes);
-        }
-        (0..blocks.len())
-            .map(|i| (i * self.stride) as u32)
-            .collect()
-    }
-
-    /// The bind group over the frame's uniform blocks.
-    pub fn bind_group(&self) -> &wgpu::BindGroup {
-        &self.bind_group
-    }
 }
 
 #[cfg(test)]

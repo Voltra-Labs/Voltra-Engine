@@ -3,7 +3,7 @@
 //!
 //! A scene file stores a component as RON — readable, merged in git, and
 //! about three times the size of the value. On the wire the same value is
-//! `postcard`: varints and raw floats, no field names, so a `Transform` is
+//! `postcard`: varints and raw floats, no field names, so a `Transform2D` is
 //! 20 bytes. Both conversions are captured at registration, as the RON ones
 //! are, so replication walks the registry and never names a type.
 
@@ -21,6 +21,8 @@ use crate::interpolate::Interpolate;
 type EncodeFn = fn(&World, Entity) -> Option<Result<Vec<u8>, postcard::Error>>;
 /// An encoded value inserted on `entity`, replacing any there.
 type ApplyFn = fn(&mut World, Entity, &[u8]) -> Result<(), postcard::Error>;
+/// Whether any entity of the world has one.
+type PresentFn = fn(&World) -> bool;
 /// The value a fraction `t` of the way from one encoded value to another.
 type LerpFn = fn(&[u8], &[u8], f32) -> Result<Vec<u8>, postcard::Error>;
 
@@ -29,6 +31,7 @@ type LerpFn = fn(&[u8], &[u8], f32) -> Result<Vec<u8>, postcard::Error>;
 pub(super) struct ReplicateFns {
     encode: EncodeFn,
     apply: ApplyFn,
+    present: PresentFn,
     lerp: Option<LerpFn>,
 }
 
@@ -36,6 +39,7 @@ impl ReplicateFns {
     fn of<T: Serialize + DeserializeOwned + 'static>() -> Self {
         Self {
             encode: |world, entity| world.get::<T>(entity).map(postcard::to_allocvec),
+            present: |world| world.component_count::<T>() > 0,
             apply: |world, entity, bytes| {
                 let value: T = decode(bytes)?;
                 world.insert(entity, value);
@@ -143,7 +147,8 @@ where
 impl ComponentRegistry {
     /// Marks the registered type `T` as replicated: on an entity carrying
     /// [`Replicated`](crate::Replicated), the server sends its value to
-    /// every client when it changes. `Transform` is by default.
+    /// every client when it changes. `Transform2D` and `Transform3D` are by
+    /// default, both interpolated.
     ///
     /// Opt-in per type, as Unreal's `UPROPERTY(Replicated)` and Bevy
     /// replicon's `replicate::<C>()` are: most components (a sprite's
@@ -215,6 +220,14 @@ impl ComponentRegistry {
         }
     }
 
+    /// Whether any entity of `world` has `component` — one storage's length,
+    /// so a server reading the world once a snapshot can pass over a type
+    /// no entity has (a 2D game's `Transform3D`) instead of asking every
+    /// entity for it. `false` for a handle this registry did not issue.
+    pub fn any_replicated(&self, component: ReplicatedComponent, world: &World) -> bool {
+        self.fns(component).is_ok_and(|fns| (fns.present)(world))
+    }
+
     /// Decodes `bytes` as `component` and puts it on `entity`, replacing
     /// any value there. Nothing changes when they will not decode.
     pub fn apply_replicated(
@@ -260,84 +273,4 @@ impl ComponentRegistry {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::Transform;
-    use fanalor_render::glam::Vec2;
-
-    #[derive(Debug, PartialEq, Serialize, serde::Deserialize)]
-    struct Health(u32);
-
-    #[test]
-    fn transform_is_replicated_and_interpolated_by_default() {
-        let registry = ComponentRegistry::with_defaults();
-        let replicated = registry.replicated();
-        let transform = replicated
-            .iter()
-            .find(|c| c.name == "Transform")
-            .expect("Transform replicates");
-        assert!(transform.interpolated);
-    }
-
-    #[test]
-    fn a_value_round_trips_and_interpolates() {
-        let registry = ComponentRegistry::with_defaults();
-        let transform = registry.replicated()[0];
-        let mut world = World::new();
-        let a = world.spawn();
-        world.insert(a, Transform::from_translation(Vec2::new(2.0, 4.0)));
-
-        let bytes = registry
-            .encode_replicated(transform, &world, a)
-            .expect("has one")
-            .expect("encodes");
-        assert_eq!(bytes.len(), 20, "five floats, nothing else");
-        let b = world.spawn();
-        registry
-            .apply_replicated(transform, &mut world, b, &bytes)
-            .expect("decodes");
-        assert_eq!(world.get::<Transform>(b), world.get::<Transform>(a));
-
-        let zero = postcard::to_allocvec(&Transform::default()).expect("encodes");
-        let half = registry
-            .lerp_replicated(transform, &zero, &bytes, 0.5)
-            .expect("interpolated")
-            .expect("lerps");
-        let half: Transform = decode(&half).expect("decodes");
-        assert_eq!(half.translation, Vec2::new(1.0, 2.0));
-    }
-
-    #[test]
-    fn a_type_must_be_registered_before_it_replicates() {
-        let mut registry = ComponentRegistry::new();
-        assert!(matches!(
-            registry.replicate::<Health>(),
-            Err(ReplicateError::NotRegistered(_))
-        ));
-        registry.register::<Health>("Health");
-        registry.replicate::<Health>().expect("registered now");
-        let health = registry.replicated()[0];
-        assert_eq!(health.name, "Health");
-        assert!(!health.interpolated);
-        assert!(registry.lerp_replicated(health, &[1], &[2], 0.5).is_none());
-    }
-
-    #[test]
-    fn junk_and_trailing_bytes_change_nothing() {
-        let mut registry = ComponentRegistry::new();
-        registry.register::<Health>("Health").replicated();
-        let health = registry.replicated()[0];
-        let mut world = World::new();
-        let e = world.spawn();
-        for junk in [
-            &[][..],
-            &[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF][..],
-            &[3, 0][..],
-        ] {
-            assert!(registry
-                .apply_replicated(health, &mut world, e, junk)
-                .is_err());
-        }
-        assert!(world.get::<Health>(e).is_none());
-    }
-}
+mod tests;

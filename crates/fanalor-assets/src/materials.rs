@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::AssetError;
 use crate::handle::Handle;
-use crate::material::{Material, MaterialFile};
+use crate::material::{Material, MaterialDomain, MaterialFile};
 use crate::path::AssetPath;
 use crate::store::Assets;
 
@@ -47,6 +47,32 @@ impl Materials {
         handle
     }
 
+    /// Stores the surface material `file` under `path` — one a model
+    /// provides, by its sub-asset path (`models/crate.glb#Material0`) —
+    /// and returns its handle. A path already stored keeps its handle and
+    /// takes the new file, its revision bumped so its pipelines are made
+    /// again: a model's re-import reaches every mesh drawing it.
+    pub fn insert_surface(&mut self, path: &AssetPath, file: &MaterialFile) -> Handle<Material> {
+        self.revision += 1;
+        let mut material = Material::build_surface(file, None);
+        material.revision = self.revision;
+        for warning in &material.warnings {
+            log::warn!("material {}: {warning}", path.as_str());
+        }
+        if let Some(error) = &material.error {
+            log::warn!("material {} cannot be drawn with: {error}", path.as_str());
+        }
+        if let Some(&handle) = self.by_path.get(path) {
+            if let Some(slot) = self.store.get_mut(handle) {
+                *slot = material;
+                return handle;
+            }
+        }
+        let handle = self.store.insert(material);
+        self.by_path.insert(path.clone(), handle);
+        handle
+    }
+
     /// Reads every loaded material that `path` is — or whose shader `path`
     /// is — again. Answers whether one was.
     pub fn reload(&mut self, path: &AssetPath) -> bool {
@@ -75,39 +101,69 @@ impl Materials {
     fn read(&mut self, path: &AssetPath) -> Material {
         self.revision += 1;
         let mut material = match self.read_file(path) {
-            Ok((file, shader, fragment)) => Material::build(&file, shader, &fragment),
+            Ok(file) if file.domain == MaterialDomain::Surface => {
+                let shader = (!file.shader.trim().is_empty())
+                    .then(|| self.read_surface_shader(&file))
+                    .flatten();
+                Material::build_surface(&file, shader)
+            }
+            Ok(file) => match self.read_shader(&file) {
+                Ok((shader, fragment)) => Material::build(&file, shader, &fragment),
+                Err(e) => Material {
+                    error: Some(e.to_string()),
+                    ..Material::default()
+                },
+            },
             Err(e) => Material {
                 error: Some(e.to_string()),
                 ..Material::default()
             },
         };
         material.revision = self.revision;
+        for warning in &material.warnings {
+            log::warn!("material {}: {warning}", path.as_str());
+        }
         if let Some(error) = &material.error {
+            let drawn = match (material.domain, material.surface.is_some()) {
+                (MaterialDomain::Sprite, _) => "its sprites draw plainly",
+                (MaterialDomain::Surface, true) => "its meshes draw its standard block",
+                (MaterialDomain::Surface, false) => "its meshes draw as the default white standard",
+            };
             log::warn!(
-                "material {} cannot be drawn with; its sprites draw plainly:\n{error}",
+                "material {} cannot be drawn with; {drawn}:\n{error}",
                 path.as_str()
             );
         }
         material
     }
 
-    fn read_file(&self, path: &AssetPath) -> Result<(MaterialFile, AssetPath, String), AssetError> {
-        let full = self.root.join(path.as_str());
-        let text = crate::fs::read_to_string(&full).map_err(|source| AssetError::Read {
-            path: full.clone(),
-            source,
-        })?;
-        let file: MaterialFile = ron::from_str(&text).map_err(|source| AssetError::Parse {
-            path: full.clone(),
-            source: Box::new(source),
-        })?;
+    fn read_file(&self, path: &AssetPath) -> Result<MaterialFile, AssetError> {
+        read_material_file(&self.root, path)
+    }
+
+    /// A sprite material's shader: its path and its text.
+    fn read_shader(&self, file: &MaterialFile) -> Result<(AssetPath, String), AssetError> {
         let shader_path = AssetPath::new(&file.shader)?;
         let shader = self.root.join(shader_path.as_str());
         let fragment = crate::fs::read_to_string(&shader).map_err(|source| AssetError::Read {
             path: shader,
             source,
         })?;
-        Ok((file, shader_path, fragment))
+        Ok((shader_path, fragment))
+    }
+
+    /// A surface material's shader: its path — kept even when the file
+    /// will not read, so writing it reloads the material — and its text or
+    /// why not. `None` when the name is no asset path.
+    fn read_surface_shader(
+        &self,
+        file: &MaterialFile,
+    ) -> Option<(AssetPath, Result<String, String>)> {
+        let path = AssetPath::new(&file.shader).ok()?;
+        let full = self.root.join(path.as_str());
+        let text = crate::fs::read_to_string(&full)
+            .map_err(|source| AssetError::Read { path: full, source }.to_string());
+        Some((path, text))
     }
 
     /// The material `handle` addresses, if it is current.
@@ -136,5 +192,22 @@ impl Materials {
     }
 }
 
+/// The material file at `path` under `root`, read and parsed but not
+/// checked: what a scene's loader reads on a worker to find the images a
+/// surface names before its meshes spawn.
+pub fn read_material_file(root: &Path, path: &AssetPath) -> Result<MaterialFile, AssetError> {
+    let full = root.join(path.as_str());
+    let text = crate::fs::read_to_string(&full).map_err(|source| AssetError::Read {
+        path: full.clone(),
+        source,
+    })?;
+    ron::from_str(&text).map_err(|source| AssetError::Parse {
+        path: full,
+        source: Box::new(source),
+    })
+}
+
+#[cfg(test)]
+mod custom_tests;
 #[cfg(test)]
 mod tests;

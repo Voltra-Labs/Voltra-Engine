@@ -4,7 +4,7 @@
 use fanalor_core::net::PeerId;
 use fanalor_core::replication::NetOwner;
 use fanalor_ecs::World;
-use fanalor_scene::{Name, Sprite, Text};
+use fanalor_scene::{Name, Sprite2D, Text};
 
 use crate::{Player, Round, Score};
 
@@ -38,7 +38,7 @@ pub(crate) fn draw(world: &mut World, local: Option<u32>) {
         .map(|(entity, owner)| (entity, owner.0 .0))
         .collect();
     for (entity, peer) in players {
-        if let Some(sprite) = world.get_mut::<Sprite>(entity) {
+        if let Some(sprite) = world.get_mut::<Sprite2D>(entity) {
             sprite.color = COLOURS[peer as usize % COLOURS.len()];
         }
         scores.push((peer, world.get::<Score>(entity).map_or(0, |s| s.0)));

@@ -3,7 +3,7 @@
 use fanalor_core::Tick;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{RigidBody, Transform};
+use fanalor_scene::{RigidBody2D, Transform2D};
 
 use crate::{first, Paddle};
 
@@ -22,11 +22,15 @@ pub(super) fn steer_paddle(tick: &mut Tick<'_>) {
     let Some((entity, paddle)) = first::<Paddle>(tick.world) else {
         return;
     };
-    let Some(x) = tick.world.get::<Transform>(entity).map(|t| t.translation.x) else {
+    let Some(x) = tick
+        .world
+        .get::<Transform2D>(entity)
+        .map(|t| t.translation.x)
+    else {
         return;
     };
     let x = x.clamp(-paddle.reach, paddle.reach);
-    if let Some(transform) = tick.world.get_mut::<Transform>(entity) {
+    if let Some(transform) = tick.world.get_mut::<Transform2D>(entity) {
         transform.translation.x = x;
     }
     let mut velocity_x = tick.input.action_axis("move_left", "move_right") * paddle.speed;
@@ -35,7 +39,7 @@ pub(super) fn steer_paddle(tick: &mut Tick<'_>) {
         let min_step = (-paddle.reach - x) / tick.delta;
         velocity_x = velocity_x.clamp(min_step, max_step);
     }
-    if let Some(body) = tick.world.get_mut::<RigidBody>(entity) {
+    if let Some(body) = tick.world.get_mut::<RigidBody2D>(entity) {
         body.velocity = Vec2::new(velocity_x, 0.0);
     }
 }
@@ -53,14 +57,14 @@ pub(super) fn paddle_tilt(tick: &Tick<'_>, ball: Entity) -> Option<f32> {
     if !met {
         return None;
     }
-    let at = |e| tick.world.get::<Transform>(e).map(|t| t.translation);
+    let at = |e| tick.world.get::<Transform2D>(e).map(|t| t.translation);
     let (ball_at, paddle_at) = (at(ball)?, at(paddle)?);
     if ball_at.y < paddle_at.y - 0.15 {
         return None;
     }
     let half = tick
         .world
-        .get::<Transform>(paddle)
+        .get::<Transform2D>(paddle)
         .map_or(1.0, |t| t.scale.x * 0.5);
     Some(((ball_at.x - paddle_at.x) / half.max(0.1)).clamp(-1.0, 1.0))
 }
@@ -68,7 +72,7 @@ pub(super) fn paddle_tilt(tick: &Tick<'_>, ball: Entity) -> Option<f32> {
 /// The ball at `speed`, never flat enough or steep enough to loop, tilted
 /// by the paddle when it just met the paddle's top.
 pub(super) fn keep_moving(world: &mut World, ball: Entity, speed: f32, tilt: Option<f32>) {
-    let Some(body) = world.get_mut::<RigidBody>(ball) else {
+    let Some(body) = world.get_mut::<RigidBody2D>(ball) else {
         return;
     };
     let mut velocity = body.velocity;
@@ -81,14 +85,14 @@ pub(super) fn keep_moving(world: &mut World, ball: Entity, speed: f32, tilt: Opt
 /// The ball centered on the paddle, not moving.
 pub(super) fn park_on_paddle(world: &mut World, ball: Entity) {
     let at = first::<Paddle>(world)
-        .and_then(|(paddle, _)| world.get::<Transform>(paddle).map(|t| t.translation))
+        .and_then(|(paddle, _)| world.get::<Transform2D>(paddle).map(|t| t.translation))
         .map_or(Vec2::new(0.0, -3.65), |paddle| {
             Vec2::new(paddle.x, paddle.y + REST)
         });
-    if let Some(transform) = world.get_mut::<Transform>(ball) {
+    if let Some(transform) = world.get_mut::<Transform2D>(ball) {
         transform.translation = at;
     }
-    if let Some(body) = world.get_mut::<RigidBody>(ball) {
+    if let Some(body) = world.get_mut::<RigidBody2D>(ball) {
         body.velocity = Vec2::ZERO;
     }
 }
@@ -96,14 +100,14 @@ pub(super) fn park_on_paddle(world: &mut World, ball: Entity) {
 /// Sends the parked ball up at `speed`, a little to the side `lean`
 /// points (the move axis): left below zero, right otherwise.
 pub(super) fn launch(world: &mut World, ball: Entity, speed: f32, lean: f32) {
-    if let Some(body) = world.get_mut::<RigidBody>(ball) {
+    if let Some(body) = world.get_mut::<RigidBody2D>(ball) {
         body.velocity = aimed(Vec2::new(0.35 * sign(lean), 1.0)) * speed;
     }
 }
 
 /// Stops the ball where it is: the match is over.
 pub(super) fn freeze(world: &mut World, ball: Entity) {
-    if let Some(body) = world.get_mut::<RigidBody>(ball) {
+    if let Some(body) = world.get_mut::<RigidBody2D>(ball) {
         body.velocity = Vec2::ZERO;
     }
 }

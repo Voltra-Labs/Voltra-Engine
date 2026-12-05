@@ -11,13 +11,13 @@
 
 use fanalor_assets::{Fonts, Textures, DEFAULT_FONT};
 use fanalor_ecs::World;
-use fanalor_render::camera::{Camera2D, CameraBinding};
+use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::pass::{self, MeshDraw};
 use fanalor_render::{pipeline, texture, wgpu, Texture};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::text::{prepare, resolve_fonts};
-use fanalor_scene::{Align, SpriteBatch, Text, Transform};
+use fanalor_scene::{Align, SpriteBatch, Text, Transform2D};
 use fanalor_testkit::{
     copy_bundled_font, headless_device, read_texture, scratch_root, Rgba, CLEAR,
 };
@@ -50,7 +50,7 @@ fn render(
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
 
     // Four world units across the frame: sixteen pixels per unit.
-    let camera = Camera2D::new(Vec2::ZERO, 0.5, 1.0);
+    let camera = View2D::new(Vec2::ZERO, 0.5, 1.0);
     let camera_binding = CameraBinding::new(device);
     camera_binding.upload(queue, &camera);
     let white = Texture::white(device, queue).create_bind_group(device, layout);
@@ -108,7 +108,7 @@ fn coverage_lands_in_alpha_and_the_colour_tints_it() {
     // A big red H, centred across the frame, baseline a unit below centre.
     let mut world = World::new();
     let entity = world.spawn();
-    world.insert(entity, Transform::from_translation(Vec2::new(0.0, -1.0)));
+    world.insert(entity, Transform2D::from_translation(Vec2::new(0.0, -1.0)));
     world.insert(
         entity,
         Text {

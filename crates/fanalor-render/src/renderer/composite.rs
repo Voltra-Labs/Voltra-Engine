@@ -3,7 +3,7 @@
 
 use super::{Layer, Renderer};
 use crate::camera::screen_projection;
-use crate::mesh::{Mesh, Vertex};
+use crate::mesh::{Mesh2D, Vertex2D};
 use crate::pass::{self, MeshDraw};
 use crate::target::RenderTarget;
 
@@ -18,7 +18,9 @@ pub struct Placed<'a> {
 
 impl Renderer {
     /// Clears `output`, draws `pictures` over it in order — a later one
-    /// over an earlier where they overlap — then `ui` over all of them.
+    /// over an earlier where they overlap, blended premultiplied, so an
+    /// overlay's transparent parts show what is under it — then `ui` over
+    /// all of them.
     pub fn composite(&mut self, output: &RenderTarget, pictures: &[Placed<'_>], ui: Layer<'_>) {
         let device = self.ctx.device().clone();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -59,14 +61,14 @@ impl Renderer {
         (width, height): (u32, u32),
         pictures: &[Placed<'_>],
         ui: Layer<'_>,
-    ) -> Option<Mesh> {
+    ) -> Option<Mesh2D> {
         let device = self.ctx.device();
         let mut vertices = Vec::with_capacity(pictures.len() * 4);
         let mut indices = Vec::with_capacity(pictures.len() * 6);
         for (i, placed) in pictures.iter().enumerate() {
             let [x, y, w, h] = placed.rect;
             let base = (i * 4) as u32;
-            let corner = |px: f32, py: f32, u: f32, v: f32| Vertex {
+            let corner = |px: f32, py: f32, u: f32, v: f32| Vertex2D {
                 position: [px, py],
                 color: [1.0; 4],
                 uv: [u, v],
@@ -79,8 +81,8 @@ impl Renderer {
             ]);
             indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
         }
-        let mesh =
-            (!vertices.is_empty()).then(|| Mesh::indexed(device, "composite", &vertices, &indices));
+        let mesh = (!vertices.is_empty())
+            .then(|| Mesh2D::indexed(device, "composite", &vertices, &indices));
         // The sRGB view: sampled as linear and written back encoded, as the
         // sprite pipeline writes everything else.
         let groups: Vec<wgpu::BindGroup> = pictures
@@ -106,10 +108,18 @@ impl Renderer {
             self.ctx.queue(),
             screen_projection(width as f32, height as f32),
         );
+        let premultiplied = self.composite.get_or_init(|| {
+            crate::pipeline::create_premultiplied(
+                device,
+                self.ctx.format(),
+                self.camera_binding.layout(),
+                &self.texture_layout,
+            )
+        });
         pass::draw_mesh_batches(
             encoder,
             view,
-            &self.flat_color,
+            premultiplied,
             self.ui_camera_binding.bind_group(),
             mesh.as_ref(),
             &draws,

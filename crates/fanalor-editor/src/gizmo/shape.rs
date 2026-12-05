@@ -11,20 +11,20 @@
 //! targets for a cursor that does not change size.
 
 use fanalor_render::glam::Vec2;
-use fanalor_render::Camera2D;
-use fanalor_scene::Transform;
+use fanalor_render::View2D;
+use fanalor_scene::Transform2D;
 
 use super::handle::{Axes, AXIS_LENGTH, CENTRE_HALF, RING_RADIUS, TIP_HALF};
 use crate::tool::Tool;
 
 /// x red, y green — the axis convention every editor shares.
-const X_COLOR: [f32; 4] = [0.90, 0.25, 0.25, 1.0];
-const Y_COLOR: [f32; 4] = [0.35, 0.85, 0.35, 1.0];
-const CENTRE_COLOR: [f32; 4] = [0.95, 0.95, 0.95, 1.0];
+pub(crate) const X_COLOR: [f32; 4] = [0.90, 0.25, 0.25, 1.0];
+pub(crate) const Y_COLOR: [f32; 4] = [0.35, 0.85, 0.35, 1.0];
+pub(crate) const CENTRE_COLOR: [f32; 4] = [0.95, 0.95, 0.95, 1.0];
 
 /// The rotation ring. Blue, because a 2D rotation is the one transform whose
 /// axis is not on screen, and blue is where every editor puts that axis.
-const RING_COLOR: [f32; 4] = [0.35, 0.55, 0.95, 1.0];
+pub(crate) const RING_COLOR: [f32; 4] = [0.35, 0.55, 0.95, 1.0];
 
 /// How many straight segments stand in for the ring.
 ///
@@ -38,9 +38,9 @@ pub type Segment = (Vec2, Vec2, [f32; 4]);
 /// The gizmo `tool` draws over an entity at `transform`.
 pub fn segments(
     tool: Tool,
-    camera: &Camera2D,
+    camera: &View2D,
     viewport: Vec2,
-    transform: &Transform,
+    transform: &Transform2D,
 ) -> Vec<Segment> {
     let origin = camera.world_to_viewport(transform.translation, viewport);
     let to_world = |point: Vec2| camera.viewport_to_world(point, viewport);
@@ -121,19 +121,19 @@ mod tests {
 
     const VIEWPORT: Vec2 = Vec2::new(800.0, 600.0);
 
-    fn camera(zoom: f32) -> Camera2D {
-        Camera2D::new(Vec2::ZERO, zoom, VIEWPORT.x / VIEWPORT.y)
+    fn camera(zoom: f32) -> View2D {
+        View2D::new(Vec2::ZERO, zoom, VIEWPORT.x / VIEWPORT.y)
     }
 
     /// How long a segment is once projected back to the screen.
-    fn screen_length(camera: &Camera2D, a: Vec2, b: Vec2) -> f32 {
+    fn screen_length(camera: &View2D, a: Vec2, b: Vec2) -> f32 {
         camera
             .world_to_viewport(a, VIEWPORT)
             .distance(camera.world_to_viewport(b, VIEWPORT))
     }
 
-    fn at(translation: Vec2) -> Transform {
-        Transform::from_translation(translation)
+    fn at(translation: Vec2) -> Transform2D {
+        Transform2D::from_translation(translation)
     }
 
     #[test]
@@ -152,7 +152,7 @@ mod tests {
         // The whole reason the layout happens in screen space. A gizmo laid out
         // in world units doubles on screen when the camera zooms in.
         for zoom in [0.1, 0.5, 1.0, 4.0, 25.0] {
-            let camera = Camera2D::new(Vec2::new(3.0, -2.0), zoom, VIEWPORT.x / VIEWPORT.y);
+            let camera = View2D::new(Vec2::new(3.0, -2.0), zoom, VIEWPORT.x / VIEWPORT.y);
             let drawn = segments(Tool::Translate, &camera, VIEWPORT, &at(Vec2::new(1.0, 1.0)));
 
             let length = screen_length(&camera, drawn[0].0, drawn[0].1);
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn the_arms_start_at_the_selection() {
-        let camera = Camera2D::new(Vec2::new(-4.0, 7.0), 2.0, VIEWPORT.x / VIEWPORT.y);
+        let camera = View2D::new(Vec2::new(-4.0, 7.0), 2.0, VIEWPORT.x / VIEWPORT.y);
         let origin = Vec2::new(2.5, -1.5);
         let drawn = segments(Tool::Translate, &camera, VIEWPORT, &at(origin));
 

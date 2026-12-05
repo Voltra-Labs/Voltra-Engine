@@ -5,7 +5,7 @@ use fanalor_ecs::World;
 use fanalor_render::glam::{IVec2, Mat3, Vec2};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::tilemap::mesh;
-use fanalor_scene::{SpriteBatch, Tile, TileMeshCache, Tilemap, Transform};
+use fanalor_scene::{SpriteBatch, Tile, TileMeshCache, Tilemap, Transform2D};
 
 use super::Bench;
 use crate::harness::{iter, measure};
@@ -32,7 +32,7 @@ pub(super) fn benches() -> Vec<Bench> {
         Bench::new("tilemap/cached/256x256", 30.0, |config| {
             let mut world = World::new();
             let entity = world.spawn();
-            world.insert(entity, Transform::default());
+            world.insert(entity, Transform2D::default());
             world.insert(entity, layer());
             let mut batch = SpriteBatch::default();
             let mut tiles = TileMeshCache::default();

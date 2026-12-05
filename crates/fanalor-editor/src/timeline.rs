@@ -205,7 +205,7 @@ mod tests {
     use super::*;
     use fanalor_render::glam::Vec2;
     use fanalor_scene::keyframes::Track;
-    use fanalor_scene::Transform;
+    use fanalor_scene::Transform2D;
 
     #[test]
     fn a_pose_is_lifted_back_to_what_was_authored() {
@@ -213,16 +213,16 @@ mod tests {
         let mut clips = AnimationClips::new("no-such-root");
         let path = AssetPath::new("a.anim.ron").expect("valid");
         let handle = clips.load(&path);
-        let mut track = Track::new("", Property::Translation);
+        let mut track = Track::new("", Property::Translation2D);
         track.set_key(0.0, Value::Vec2(Vec2::ZERO));
         track.set_key(1.0, Value::Vec2(Vec2::new(4.0, 0.0)));
         clips.get_mut(handle).tracks = vec![track.clone(), track];
 
         let mut world = World::new();
         let entity = world.spawn();
-        world.insert(entity, Transform::from_translation(Vec2::new(1.0, 1.0)));
+        world.insert(entity, Transform2D::from_translation(Vec2::new(1.0, 1.0)));
         world.insert(entity, AnimationPlayer::new(path));
-        let at = |world: &World| world.get::<Transform>(entity).expect("t").translation;
+        let at = |world: &World| world.get::<Transform2D>(entity).expect("t").translation;
 
         let mut timeline = Timeline {
             playhead: 0.5,
