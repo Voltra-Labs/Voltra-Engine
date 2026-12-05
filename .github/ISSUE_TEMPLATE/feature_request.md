@@ -6,8 +6,9 @@ labels: enhancement
 ---
 
 <!--
-The engine is 2D. 3D gets its own design later; requests for 3D
-scaffolding inside 2D subsystems will be closed (see CLAUDE.md).
+2D and 3D are parallel subsystems (see CLAUDE.md). Requests to widen a 2D
+type for 3D, or for scaffolding ahead of the code that uses it, will be
+closed.
 -->
 
 ## The problem

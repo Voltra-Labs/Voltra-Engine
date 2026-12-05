@@ -82,7 +82,7 @@ cargo test --workspace</code></pre>
         <h2>What not to add</h2>
         <ul>
           <li>No third-party ECS, scene-graph, or engine-framework crate. The in-house core is the point.</li>
-          <li>No 3D scaffolding. The engine is 2D until there is a 3D design and code for it. Do not add a depth buffer or a z axis “for later”.</li>
+          <li>No scaffolding, and no 2D bent for 3D. 2D and 3D are parallel subsystems: 2D is never 3D with z = 0, and a type, field or crate lands with the code that uses it. Do not add a depth buffer or a z axis to 2D, or anything “for later”.</li>
           <li>Dependency versions live only in the workspace <code>Cargo.toml</code>. A member crate uses <code>dep.workspace = true</code>.</li>
           <li>The workspace root is a virtual manifest. Do not add a <code>src/</code> there.</li>
         </ul>

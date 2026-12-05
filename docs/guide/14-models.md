@@ -1,4 +1,4 @@
-# 12. Models
+# 14. Models
 
 0.5 reads glTF 2.0 — the format Blender, Maya, 3ds Max, Substance and
 most asset stores export — as `.gltf` (JSON, its buffers inside as
@@ -214,8 +214,8 @@ loaded again.
 
 ## Not yet
 
-- Dragging a model onto a surface: stage 146. A variant of a model,
-  replacing a material that has no name, per-node import options.
+- A variant of a model, replacing a material that has no name, per-node
+  import options.
 - Loading a large model without a hitch: its first load is parsed on the
   frame it is first drawn (thumbnails: two a frame).
 - Telling same-named siblings apart when they are reordered; undoing a

@@ -44,8 +44,10 @@ Alternatives rejected, in a line each.
 
 ## Project rules
 
-- [ ] 2D only: no speculative 3D, no depth attachment, no axis-named 2D concepts
-- [ ] `winit` only in core, `wgpu` only in render, `cpal`/`symphonia` only in audio
+- [ ] 2D and 3D stay parallel: 2D is never 3D with z = 0, and neither is bent for the other (a shared system is generic over both)
+- [ ] No speculative scaffolding: no type, field or crate before the code that uses it
+- [ ] Paired names: a component with a twin is `…2D`/`…3D`, a new 3D one always `…3D`; no 2D concept named after an axis it is not (`z`, `depth`, `z_index`)
+- [ ] `winit` only in core, `wgpu` only in render, `cpal`/`symphonia` only in audio, `parry3d` only in physics3d, `gltf`/`bevy_mikktspace` only in gltf
 - [ ] No `unwrap()` outside tests; logging through `log`
 - [ ] One concept per file; any split of an existing file is its own move-only commit
 - [ ] Empty, resized and despawned cases handled; no silent failure

@@ -82,7 +82,7 @@ cargo test --workspace</code></pre>
         <h2>Qué no añadir</h2>
         <ul>
           <li>Ni un ECS, ni un grafo de escena, ni un framework de motor de terceros. El núcleo propio es el sentido del proyecto.</li>
-          <li>Ni andamiaje 3D. El motor es 2D hasta que haya un diseño 3D y código para él. No añadas un búfer de profundidad ni un eje z «para más adelante».</li>
+          <li>Ni andamiaje, ni 2D doblado para el 3D. El 2D y el 3D son subsistemas paralelos: el 2D nunca es 3D con z = 0, y un tipo, un campo o un crate llega con el código que lo usa. No añadas al 2D un búfer de profundidad ni un eje z, ni nada «para más adelante».</li>
           <li>Las versiones de las dependencias viven solo en el <code>Cargo.toml</code> del workspace. Un crate miembro usa <code>dep.workspace = true</code>.</li>
           <li>La raíz del workspace es un manifiesto virtual. No añadas un <code>src/</code> ahí.</li>
         </ul>
