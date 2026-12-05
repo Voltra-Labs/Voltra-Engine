@@ -1,0 +1,12 @@
+# `glam` 0.33 projection notes
+
+| Thing | glam 0.33.3 (`src/camera/rh/proj.rs`) |
+| --- | --- |
+| Where projections live | `glam::camera::rh::proj::{opengl, directx, vulkan}`; wgpu's NDC (Z in `[0, 1]`, Y up) is **`directx`** — what `View2D` already uses for its orthographic matrix |
+| Reversed-Z perspective | `directx::perspective_infinite_reverse(vertical_fov, aspect_ratio, near)`: depth 1 at `near`, 0 at infinity — pair with `CompareFunction::GreaterEqual` and a depth clear of 0 |
+| Reversed, finite | No named variant: swap the planes — `directx::perspective(fov, aspect, far, near)`, `directx::orthographic(l, r, b, t, far, near)`; glam asserts only that both are positive (`glam_assert`) |
+| View matrices | `glam::camera::rh::view::look_to_mat4(eye, dir, up)` and `look_to_quat`; the `lh` module mirrors them |
+| Quaternions (stage 133) | `Quat::look_to_rh`/`look_at_rh` are `#[deprecated]` since 0.33.1 (for the view-space `camera::rh::view::look_to_quat`, the inverse of an entity's rotation); an entity facing −Z at a target is `Quat::from_mat3(&Mat3::from_cols(right, up, −forward))`. `Quat::is_normalized` is `Vec4::is_normalized`: `|len² − 1| ≤ 2e-4` (its doc says 1e-6). `EulerRot::YXZ` is intrinsic: `from_euler(YXZ, y, x, z)` = `Ry · Rx · Rz`, and `to_euler(YXZ)` answers `(y, x, z)` |
+| Slerp and angles (stage 134) | `Quat::slerp` takes the short way by negating `end` when `dot < 0` (so `slerp(a, b, 1)` can be `−b`), falls back to a normalised lerp above `dot > 1 − ε`, and is not bit-exact at `s = 0` or `1`; `slerp_long` keeps the direction. `Quat::lerp` aligns the hemisphere too. `angle_between` is `2·acos(|dot|)`, about 10⁻³ rad off near zero in `f32` — tests measure `2·asin(|(a·b⁻¹).xyz|)`. `Quat` is `#[repr(transparent)]` over `__m128` on SSE2: 16-byte aligned, so an enum holding one is too (`keyframes::Value` is 32 bytes) |
+| Affine decomposition | `Affine3A::to_scale_rotation_translation` only `glam_assert`s a non-zero determinant: with the assert off, a zero scale gives a NaN rotation, so a caller checks `matrix3.determinant()` first; the x scale takes the determinant's sign |
+| Parry | `parry3d` 0.31 needs `glamx ^0.3`, which needs `glam ^0.33.7`. The workspace's `glam = "0.33.3"` is a caret requirement, so the lock resolves the newest 0.33 by itself; writing `0.33.7` documents the floor. glam 0.34 exists: the workspace moves when parry does. Leave parry's `enhanced-determinism` off (it enables glam `scalar-math` everywhere) |
