@@ -2,17 +2,18 @@
 
 use std::collections::HashSet;
 
-use fanalor_assets::fanalor_gltf::{Node, Outline};
-use fanalor_assets::{AssetPath, MeshPath, ModelImport, ModelLabel};
-use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::{Quat, Vec3};
+use fanalor_assets::fanalor_gltf::Outline;
+use fanalor_assets::{AssetPath, ModelImport};
+use fanalor_ecs::World;
+use fanalor_render::glam::Vec3;
 
-use super::parts::{insert_camera, insert_light};
-use super::record_path::{
-    child_id, display_name, import_id, primitive_segment, root_id, sibling_segments,
-};
+use super::record_path::{child_id, import_id, root_id, sibling_segments};
 use crate::format::{ComponentRegistry, SceneError, SceneFile};
-use crate::{MeshInstance3D, Name, Parent, SceneId, Transform3D};
+use crate::{Parent, SceneId, Transform3D};
+
+mod node;
+
+use node::Build;
 
 /// What the record holding the import scale is called.
 pub const IMPORT_NAME: &str = "Import";
@@ -130,152 +131,4 @@ pub fn model_name(model: &AssetPath) -> String {
     file.rsplit_once('.')
         .map_or(file, |(stem, _)| stem)
         .to_owned()
-}
-
-/// A scene file being built: what it reads, the entities made, their ids,
-/// and what is warned about once at the end.
-struct Build<'a> {
-    model: &'a AssetPath,
-    outline: &'a Outline,
-    import: &'a ModelImport,
-    world: World,
-    made: Vec<Entity>,
-    ids: HashSet<SceneId>,
-    /// Point and spot lights the file gave no range.
-    no_range: usize,
-    /// Cameras with a value the view cannot draw, replaced.
-    cameras_fixed: usize,
-}
-
-impl Build<'_> {
-    /// An entity with `id`, `name` and `transform`; refused when another
-    /// record already has `id`.
-    fn spawn(
-        &mut self,
-        id: SceneId,
-        name: String,
-        transform: Transform3D,
-    ) -> Result<Entity, SceneError> {
-        if !self.ids.insert(id) {
-            return Err(SceneError::Io(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!(
-                    "two records of {} share the id {id:?} (\"{name}\" and an earlier one); \
-                     rename a node to tell them apart",
-                    self.model.as_str()
-                ),
-            )));
-        }
-        let entity = self.world.spawn();
-        self.world.insert(entity, id);
-        self.world.insert(entity, Name::new(name));
-        self.world.insert(entity, transform);
-        self.made.push(entity);
-        Ok(entity)
-    }
-
-    /// The node with `id` under the record `parent`, and its extra
-    /// primitives under it.
-    fn node(&mut self, node: &Node, id: SceneId, parent: SceneId) -> Result<(), SceneError> {
-        let name = display_name(node.name.as_deref());
-        let transform = Transform3D {
-            translation: Vec3::from_array(node.translation),
-            rotation: unit_rotation(node.rotation),
-            scale: Vec3::from_array(node.scale),
-        };
-        let entity = self.spawn(id, name.to_owned(), transform)?;
-        self.world.insert(entity, Parent::new(parent));
-
-        let scale = self.import.scale;
-        if let Some(light) = node.light.and_then(|l| self.outline.lights.get(l)) {
-            if !insert_light(&mut self.world, entity, light, scale) {
-                self.no_range += 1;
-            }
-        }
-        if let Some(camera) = node.camera.and_then(|c| self.outline.cameras.get(c)) {
-            if !insert_camera(&mut self.world, entity, camera, scale) {
-                self.cameras_fixed += 1;
-            }
-        }
-        let Some((mesh_index, mesh)) = node
-            .mesh
-            .and_then(|m| self.outline.meshes.get(m).map(|mesh| (m, mesh)))
-        else {
-            return Ok(());
-        };
-        for (n, primitive) in mesh.primitives.iter().enumerate() {
-            let instance = MeshInstance3D {
-                material: self.material(primitive.material),
-                ..MeshInstance3D::new(MeshPath::File(
-                    ModelLabel::Primitive {
-                        mesh: mesh_index,
-                        primitive: primitive.index,
-                    }
-                    .path(self.model),
-                ))
-            };
-            if n == 0 {
-                self.world.insert(entity, instance);
-                continue;
-            }
-            let extra = self.spawn(
-                child_id(id, &primitive_segment(primitive.index)),
-                format!("{name} {}", primitive.index),
-                Transform3D::default(),
-            )?;
-            self.world.insert(extra, Parent::new(id));
-            self.world.insert(extra, instance);
-        }
-        Ok(())
-    }
-
-    /// The material a primitive is drawn with: the import settings' for
-    /// its name, else the file's own sub-asset, else the default.
-    fn material(&self, index: Option<usize>) -> Option<AssetPath> {
-        let index = index?;
-        let named = self
-            .outline
-            .materials
-            .get(index)
-            .and_then(|name| name.as_deref())
-            .and_then(|name| self.import.materials.get(name));
-        Some(
-            named
-                .cloned()
-                .unwrap_or_else(|| ModelLabel::Material(index).path(self.model)),
-        )
-    }
-
-    /// What the file left to defaults, said once for the whole model.
-    fn warn_once(&self) {
-        if self.no_range > 0 {
-            log::warn!(
-                "{}: {} light(s) have no range; each ends at {} m (set it in the instance)",
-                self.model.as_str(),
-                self.no_range,
-                crate::PointLight3D::DEFAULT_RANGE
-            );
-        }
-        if self.cameras_fixed > 0 {
-            log::warn!(
-                "{}: {} camera(s) had a field of view or planes the view cannot draw; \
-                 those values are the defaults",
-                self.model.as_str(),
-                self.cameras_fixed
-            );
-        }
-    }
-}
-
-/// `rotation` as a unit quaternion; the identity when it has no direction.
-/// The parser hands over unit rotations, and an outline built by hand
-/// is held to the same.
-fn unit_rotation(rotation: [f32; 4]) -> Quat {
-    let q = Quat::from_array(rotation);
-    let length = q.length();
-    if length.is_finite() && length > 1e-6 {
-        q / length
-    } else {
-        Quat::IDENTITY
-    }
 }
