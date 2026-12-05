@@ -125,10 +125,12 @@ impl Touching3D {
     /// Whether these two sides are touching as of the last step, either way
     /// round.
     pub fn contains(&self, a: Entity, b: Entity) -> bool {
+        // Found by index, then compared whole: a pair whose side was
+        // despawned and its index reused is not this one.
         let pair = ordered(a, b);
         self.pairs
             .binary_search_by_key(&rank(pair), |&(pair, _)| rank(pair))
-            .is_ok()
+            .is_ok_and(|at| self.pairs[at].0 == pair)
     }
 
     /// How many pairs are touching.
@@ -194,5 +196,23 @@ mod tests {
         assert_eq!(ended.len(), 1);
         assert_eq!(ended[0].touch, Touch::Ended);
         assert_eq!(ended[0].other(b), Some(a));
+    }
+
+    #[test]
+    fn a_despawned_side_whose_index_was_reused_is_not_touching() {
+        let mut world = World::new();
+        let (a, b) = (world.spawn(), world.spawn());
+        let mut touching = Touching3D::new();
+        touching.update([(a, b, false)]);
+
+        world.despawn(b);
+        let reused = world.spawn();
+        assert_eq!(reused.index(), b.index(), "the test needs the index reused");
+
+        assert!(touching.contains(b, a));
+        assert!(
+            !touching.contains(a, reused),
+            "a new entity, not the old one"
+        );
     }
 }
