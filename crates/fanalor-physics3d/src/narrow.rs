@@ -13,13 +13,14 @@
 //! A pair with a sensor in it is asked only whether the two overlap
 //! (parry's intersection test, no margin): it is reported, never solved.
 //! A pair nothing about which changed since the last step — the same two
-//! poses, shapes, bodies and sensor marks — keeps what it found then
+//! poses, shapes, bodies, sensor marks and surfaces — keeps what it found then
 //! without asking parry again: parry's answer would be the same, and a
 //! settled pile, asleep, is all such pairs (Box2D keeps sleeping contacts
 //! the same way).
 
 use fanalor_ecs::Entity;
 use fanalor_jobs::JobPool;
+use fanalor_scene::PhysicsMaterial;
 use parry3d::math::Pose;
 use parry3d::query::{
     ContactManifold, ContactManifoldsWorkspace, DefaultQueryDispatcher, PersistentQueryDispatcher,
@@ -56,6 +57,9 @@ struct Inputs {
     shapes: [usize; 2],
     owners: (Entity, Entity),
     sensor: bool,
+    /// The two surfaces, mixed into every contact: an edit to one must
+    /// reach a resting pair's next contacts.
+    materials: [Option<PhysicsMaterial>; 2],
     margin: f32,
 }
 
@@ -68,6 +72,7 @@ impl Inputs {
             shapes: [address(a), address(b)],
             owners: (a.owner, b.owner),
             sensor: a.sensor || b.sensor,
+            materials: [a.material, b.material],
             margin,
         }
     }

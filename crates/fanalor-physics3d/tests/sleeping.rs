@@ -191,3 +191,25 @@ fn a_creeping_pile_falls_asleep_once_and_stays_asleep() {
     assert!(was_asleep, "the pile ends asleep");
     assert_eq!(fell_asleep, 1, "it fell asleep once and stayed");
 }
+
+#[test]
+fn a_surface_changed_under_a_sleeper_is_in_its_next_contacts() {
+    // The narrow phase keeps a resting pair's contacts while nothing they
+    // were worked out from changed; the surface is one of those things.
+    let (mut scene, floor, crate_body) = crate_on_floor();
+    scene.run(2.0);
+    assert!(scene.physics.is_asleep(crate_body));
+
+    scene.surface(floor, 0.1, 0.0);
+    scene.step();
+
+    let friction = (0.1f32 * 0.6).sqrt();
+    assert!(!scene.physics.contacts().is_empty());
+    for contact in scene.physics.contacts() {
+        assert!(
+            (contact.friction - friction).abs() < 1e-6,
+            "{} friction, {friction} expected",
+            contact.friction
+        );
+    }
+}
