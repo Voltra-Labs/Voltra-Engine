@@ -2,8 +2,8 @@
 // shapes3d.build.ron, opened on WebGPU and on WebGL2 — the floor and the
 // four built-in meshes drawn through the depth pass, and two walls 1 cm
 // apart at 50 m where the far one never shows through. On WebGL2 the GL
-// depth remap costs reversed-Z its precision (ARCHITECTURE "The 3D
-// pass"); 1 cm at 50 m is what it still resolves with the 0.1 m near plane.
+// depth remap costs reversed-Z its precision (docs/decisions/3d-overview.md,
+// "The 3D pass"); 1 cm at 50 m is what it still resolves with the 0.1 m near plane.
 //
 //   node crates/fanalor-player/web/test/shapes3d.mjs [--skip-build] [--out DIR]
 //

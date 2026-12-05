@@ -13,7 +13,7 @@ use super::frustum::Frustum;
 /// infinity) depth 0, which with a `Depth32Float` target cleared to 0 and
 /// compared `GreaterEqual` spreads a float's precision evenly over
 /// distance. On the GL backend the precision gain is lost but the
-/// comparison still holds (ARCHITECTURE, "The 3D pass").
+/// comparison still holds (docs/decisions/3d-overview.md, "The 3D pass").
 ///
 /// The constructors take what a camera component holds, already in
 /// radians and metres, and never produce a non-finite matrix: a near plane

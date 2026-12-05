@@ -1,6 +1,6 @@
 //! A constraint's spring, as three precomputed coefficients — the 2D
 //! solver's, verbatim: the two dimensions share the design and its tuning
-//! (ARCHITECTURE, "Physics: `parry3d` geometry, our dynamics"), and the
+//! (docs/decisions/3d-overview.md, "Physics: `parry3d` geometry, our dynamics"), and the
 //! twelve lines are not worth a crate both would depend on.
 
 use std::f32::consts::PI;

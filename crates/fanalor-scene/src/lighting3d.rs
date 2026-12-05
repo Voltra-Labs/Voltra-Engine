@@ -2,8 +2,8 @@
 //! lights and the environment, gathered for the render side — and, per
 //! instance, which of them matter most to it ([`pick`]).
 //!
-//! **Forward with a light list per object** (ARCHITECTURE "Lights, shadows
-//! and the environment"): the view's lights are gathered once — the
+//! **Forward with a light list per object** (docs/decisions/3d-overview.md,
+//! "Lights, shadows and the environment"): the view's lights are gathered once — the
 //! directional ones (up to four), the point and spot lights whose reach
 //! the view's frustum touches (up to 128) — and each drawn instance is
 //! given the eight point and spot lights estimated to light it most.

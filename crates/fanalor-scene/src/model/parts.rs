@@ -8,7 +8,7 @@ use fanalor_render::render3d::View3D;
 use crate::{Camera3D, DirectionalLight3D, PointLight3D, Projection3D, SpotLight3D};
 
 /// The light units' constant: a light's photometric quantity over this is
-/// its `energy` (ARCHITECTURE "Light units": K = 1.2 · 2¹⁵, the
+/// its `energy` (docs/decisions/3d-overview.md, "Light units": K = 1.2 · 2¹⁵, the
 /// scene-referred value EV100 15 maps to 1.0). `KHR_lights_punctual`
 /// gives lux for a sun and candela for a point or spot.
 pub const PHOTOMETRIC_K: f32 = 1.2 * 32768.0;

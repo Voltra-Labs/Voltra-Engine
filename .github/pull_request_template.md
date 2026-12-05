@@ -22,7 +22,7 @@ Godot, Bevy) solved it, say which and why their shape fits or does not.
 Alternatives rejected, in a line each.
 -->
 
-- Decision recorded in `docs/ARCHITECTURE.md`: <!-- section name, or "n/a" -->
+- Decision recorded in `docs/decisions/`, with its line in ARCHITECTURE.md's index: <!-- file name, or "n/a" -->
 
 ## Compatibility
 
@@ -51,7 +51,7 @@ Alternatives rejected, in a line each.
 - [ ] No `unwrap()` outside tests; logging through `log`
 - [ ] One concept per file; any split of an existing file is its own move-only commit
 - [ ] Empty, resized and despawned cases handled; no silent failure
-- [ ] GPU / UI / audio APIs checked against the vendored source or Context7, lasting findings in ARCHITECTURE.md
+- [ ] GPU / UI / audio APIs checked against the vendored source or Context7, lasting findings in `docs/api-notes/<lib>.md`
 
 ## Not yet
 

@@ -17,7 +17,7 @@ use crate::{GlobalLight2D, PointLight2D, Sprite2D, Text, Tilemap, Transform2D, T
 /// list spelled out.
 ///
 /// A variant is named by what it writes, with its dimension where the other
-/// dimension gets one of its own (ARCHITECTURE, "Naming"). A renamed one
+/// dimension gets one of its own (docs/decisions/3d-overview.md, "Naming"). A renamed one
 /// keeps its old name as a `serde` alias, so a clip written before still
 /// reads; a save writes the new name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

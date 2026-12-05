@@ -1,6 +1,8 @@
 # Architecture
 
-Crate boundaries, API quirks, and the decisions behind them.
+Principles, layers, crate boundaries and the frame, then an index of the
+decisions behind them (`docs/decisions/`) and of the API notes per library
+(`docs/api-notes/`).
 
 ## Principles
 
@@ -141,6 +143,32 @@ The scene has to be drawn before egui can sample it, but a panel only learns how
 much room it has *while* egui is laying out. So `UiFrame::request_viewport_size`
 takes effect on the next frame. Dragging a splitter shows the previous size for
 one frame, which is not visible; the alternative is two egui passes per frame.
+
+## 3D, in short
+
+3D is a second subsystem beside 2D, in the same engine and the same
+`World` — Godot's shape, not 2D drawn through a 3D path with z = 0. The
+whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
+
+- **Shared**, one of each: the ECS, scenes, prefabs and the component
+  registry, assets and hot reload, the editor shell, audio, input,
+  networking and replication, keyframes and the animator, UI, and the marks
+  with no geometry in them (`PhysicsMaterial`, `CollisionLayers`, `Sensor`).
+- **Separate**, one per dimension: `Transform2D`/`Transform3D`,
+  `Camera2D`/`Camera3D`, the 2D painter's-order pass and the 3D
+  depth-tested pass, 2D and 3D physics, lights and the editor's scene view.
+  A component with a twin is named `…2D`/`…3D`.
+- **The 3D world**: Y up, right-handed, forward −Z, one unit a metre
+  (glTF's convention).
+- **Crates**: no crate per dimension where the boundary is not real — the
+  3D pass lives in `fanalor-render`, 3D components in `fanalor-scene`. Two
+  new ones: `fanalor-gltf` (owns `gltf`, `bevy_mikktspace`) and
+  `fanalor-physics3d` (owns `parry3d`); `fanalor-physics` became
+  `fanalor-physics2d`.
+- **One frame**: shots by camera priority, 3D before 2D at a tie; a shot
+  over one of the other dimension is an overlay; the HUD last.
+
+Built so far: stages 132–148, each with its decision below.
 
 ## Index
 

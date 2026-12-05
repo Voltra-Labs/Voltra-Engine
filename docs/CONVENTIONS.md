@@ -26,7 +26,7 @@ A new 3D component carries `3D` whether or not it has a twin
 a shared one has no suffix (`AudioSource`). Functions follow their types in
 `snake_case`: `world_matrix_2d`. A registered component's file name is its
 type's `NAME` const (`Transform2D::NAME`), and code never spells the string.
-The full rules are ARCHITECTURE.md's "Naming".
+The full rules are "Naming" in [decisions/3d-overview.md](decisions/3d-overview.md).
 
 **The kebab/snake trap:** the package `fanalor-render` is imported as
 `fanalor_render`. Cargo does that translation for you — never rename the package
@@ -146,7 +146,7 @@ The engine's hot paths — the sprite batch, tilemap meshing, physics steps,
 UI and text layout, scene parsing, a headless frame — are timed by
 `crates/fanalor-bench`, and CI's `bench` job fails a PR that makes one
 slower than its threshold (each benchmark's own, measured from the
-runners' noise; `docs/ARCHITECTURE.md`, stage 107). To check a change
+runners' noise; `docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md`, stage 107). To check a change
 before it gets there, time the base, then the change, on the same machine:
 
 ```sh

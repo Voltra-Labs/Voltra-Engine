@@ -4,7 +4,7 @@
 //! parry answers "where do these two shapes touch" with manifolds — a
 //! normal and a few points, each point naming the *features* (face, edge,
 //! vertex) it came from. Those names are what warm starting matches on
-//! (ARCHITECTURE, "Warm starting, and the pair is what persists"): a point
+//! (docs/decisions/d025-warm-starting-and-the-pair-is-what-persists.md): a point
 //! is the same point next step when it comes from the same features, not
 //! when it happens to be nearby. A pair's manifolds and parry's workspace
 //! (a mesh's per-triangle state) are kept for as long as the pair's

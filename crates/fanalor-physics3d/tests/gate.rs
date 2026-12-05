@@ -1,5 +1,6 @@
-//! Stage 148's gate (ARCHITECTURE, "Physics: `parry3d` geometry, our
-//! dynamics"): at 60 Hz with the default `SolverParams`, a ten-box stack
+//! Stage 148's gate (docs/decisions/3d-overview.md,
+//! "Physics: `parry3d` geometry, our dynamics"):
+//! at 60 Hz with the default `SolverParams`, a ten-box stack
 //! keeps its top box within 1 cm and 1° of where it settled after 10 s,
 //! and a thousand-body pile steps in under 4 ms median.
 //!

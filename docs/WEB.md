@@ -3,8 +3,8 @@
 A Fanalor game runs in a browser tab: on WebGPU where the browser has it and
 WebGL2 where it does not, with its sprites, 3D meshes, lights, physics,
 sound, keyboard and gamepads. The editor stays native. How it works is in
-[ARCHITECTURE.md](ARCHITECTURE.md), the sections starting at "The engine
-builds for the web".
+the decisions starting at ["The engine builds for the web"](decisions/d103-the-engine-builds-for-the-web-every-asset-read.md)
+(in order in [ARCHITECTURE.md](ARCHITECTURE.md)'s index).
 
 ## Build
 

@@ -4,7 +4,8 @@
 //!
 //! A model's first load parses and prepares it on the frame thread
 //! (stage 143): a large one hitches that frame. Moving it onto the load
-//! pool is **Not yet** (ARCHITECTURE, stage 144's decision).
+//! pool is **Not yet** (stage 144's decision,
+//! docs/decisions/144-a-model-is-a-prefab-its-file-generates-its.md).
 
 use std::collections::HashSet;
 

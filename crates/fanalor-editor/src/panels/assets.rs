@@ -5,7 +5,8 @@
 //! entry, and a drag that ends on the scene or on a property field. This is
 //! that panel, minus the folder tree — a second tree next to the hierarchy is
 //! noise at this size, and Unreal's path bar navigates the same tree in one
-//! row. Where they disagree, the reasons are in `docs/ARCHITECTURE.md`.
+//! row. Where they disagree, the reasons are in
+//! `docs/decisions/d039-the-asset-browser-is-a-dock-and-a-drop-is-the.md`.
 //!
 //! It is docked between the two side panels rather than across the whole
 //! window: the drop targets are the viewport above it and the inspector beside

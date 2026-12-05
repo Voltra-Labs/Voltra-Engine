@@ -10,7 +10,7 @@ use crate::material::BLOCK_SIZE;
 use crate::texture::Texture;
 
 /// How a custom texture's bytes are read, as the standard slots are
-/// ("Data textures" in ARCHITECTURE's wgpu notes): a colour through the
+/// ("Data textures" in docs/api-notes/wgpu.md): a colour through the
 /// sRGB view, linear when sampled; data through the raw view, its bytes as
 /// written. Godot's `source_color` hint, the other way round.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

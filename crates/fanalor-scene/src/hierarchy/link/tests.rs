@@ -109,8 +109,8 @@ fn a_physics_body_cannot_be_parented() {
 
 #[test]
 fn a_body_may_have_children_that_are_not_physics() {
-    // ARCHITECTURE, "Bodies, children and compounds": a body's model, light
-    // or camera arm follows it through the hierarchy; the solver reads only
+    // docs/decisions/3d-overview.md, "Bodies, children and compounds": a
+    // body's model, light or camera arm follows it through the hierarchy; the solver reads only
     // the root's transform, so a child that is not physics changes nothing.
     let mut world = World::new();
     let body = spawn(&mut world);

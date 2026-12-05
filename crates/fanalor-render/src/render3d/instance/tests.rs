@@ -20,7 +20,11 @@ fn the_webgl2_attribute_budget_holds() {
     );
     let now = Vertex3D::ATTRIBUTES.len() + Instance3D::ATTRIBUTES.len();
     assert_eq!(now, 12);
-    assert_eq!(now + LATER, 14, "the budget ARCHITECTURE records");
+    assert_eq!(
+        now + LATER,
+        14,
+        "the budget docs/decisions/3d-overview.md records"
+    );
     assert!(now + LATER <= WEBGL2_ATTRIBUTES);
     for layout in [Vertex3D::layout(), Instance3D::layout()] {
         assert!(

@@ -96,7 +96,7 @@ symphonia = { version = "0.6.1", default-features = false, features = [
     "vorbis",
 ] }
 # 3D collision geometry: shapes, contact manifolds with feature ids, mass
-# properties, a mesh's internal edges. The dynamics are ours (ARCHITECTURE,
+# properties, a mesh's internal edges. The dynamics are ours (docs/decisions/3d-overview.md,
 # "Physics: `parry3d` geometry, our dynamics"); only `fanalor-physics3d` may
 # name it. `spade` (2D triangulation) is left out, and so is
 # `enhanced-determinism`, which would turn on glam's `scalar-math` for the

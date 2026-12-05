@@ -1,7 +1,7 @@
 //! A sky that lights: a panorama's image-based light — its diffuse
 //! irradiance as nine spherical-harmonic coefficients on the CPU, its
 //! specular as a cube prefiltered by GGX into its mips on the GPU, read
-//! through a split-sum BRDF table made once per renderer (ARCHITECTURE
+//! through a split-sum BRDF table made once per renderer (docs/decisions/3d-overview.md,
 //! "Lights, shadows and the environment", stage 141).
 
 mod brdf_table;

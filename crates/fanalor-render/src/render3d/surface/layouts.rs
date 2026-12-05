@@ -10,7 +10,8 @@ use crate::texture::Texture;
 
 /// How many textures a standard surface samples: base colour,
 /// metallic-roughness, normal, occlusion, emissive. Of WebGL2's 16 a
-/// fragment stage may sample, the plan keeps 12 (ARCHITECTURE "Materials").
+/// fragment stage may sample, the plan keeps 12
+/// (docs/decisions/3d-overview.md, "Materials").
 pub const SURFACE_TEXTURES: u32 = 5;
 
 /// Where a custom surface's uniform block is bound in group 1, after the

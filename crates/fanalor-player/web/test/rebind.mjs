@@ -4,8 +4,9 @@
 //
 //   node crates/fanalor-player/web/test/rebind.mjs [--skip-build] [--out DIR]
 //
-// What it pins (ARCHITECTURE.md, "Rebound controls are saved through the
-// saves storage"): `Tick::save_controls` reaches the page's localStorage,
+// What it pins
+// (docs/decisions/d120-rebound-controls-are-saved-through-the-saves.md):
+// `Tick::save_controls` reaches the page's localStorage,
 // under the key the saves folder rules give it, and the loop lays the
 // saved controls over the game's map when the page starts again.
 //

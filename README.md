@@ -39,8 +39,8 @@ to a game in a browser. `games/` holds four sample games: `platformer`,
   guessing at them. Where Unity, Unreal, Godot or Bevy have already settled a
   question — where the editor camera lives, how input is scoped to a viewport,
   what a scene file holds — that answer is researched first and adopted or
-  rejected for a stated reason. The reasons live in the "Decisions" section of
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+  rejected for a stated reason. The reasons live in [docs/decisions/](docs/decisions/), one file
+  per decision, indexed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -300,7 +300,9 @@ Fanalor-Engine/
 │   ├── breakout/, dodge/ # two more: physics events; timers, tweens, sensors
 │   └── arena/            # networked sample: a listen or dedicated server, native and web
 └── docs/
-    ├── ARCHITECTURE.md   # layering, crate graph, planned crates
+    ├── ARCHITECTURE.md   # layering, crate graph, planned crates, the index
+    ├── decisions/        # one design decision per file; 3d-overview.md
+    ├── api-notes/        # one file per library: verified API quirks
     ├── CONVENTIONS.md    # naming, file/folder rules, code style, benchmarks
     ├── MCP.md            # the MCP server and the live editor bridge
     ├── WEB.md            # building for and testing in the browser
@@ -322,7 +324,7 @@ the same engine — its own transform, camera, physics and depth-tested
 pass; the ECS, assets, scenes, editor, audio, input, networking and UI
 shared — with glTF models, PBR materials, shadows, a 3D editor view,
 2.5D bridges, `cargo xtask new-game --3d` and a networked 3D sample. The design is "3D: a
-parallel subsystem" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the
+parallel subsystem" in [docs/decisions/3d-overview.md](docs/decisions/3d-overview.md), the
 plan [docs/superpowers/specs/0.5-3d.md](docs/superpowers/specs/0.5-3d.md);
 a row is added below as each stage lands.
 

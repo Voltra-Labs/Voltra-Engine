@@ -1,6 +1,6 @@
 # A web build is a folder of four files, made by `cargo xtask dist --web`
 
-The last web stage; how to use it is [WEB.md](WEB.md).
+The last web stage; how to use it is [WEB.md](../WEB.md).
 
 - **`dist --web`** builds the manifest's target — the player without
   `windowed`, or the game's own binary or example — for

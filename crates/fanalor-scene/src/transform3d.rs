@@ -1,8 +1,8 @@
 //! Where a thing is in the 3D world, how big it is, and which way it faces.
 //!
 //! The twin of [`Transform2D`](crate::Transform2D), not a widening of it:
-//! the two dimensions are parallel subsystems (ARCHITECTURE, "3D: a parallel
-//! subsystem"), and an entity carries one or the other. Y is up, the world is
+//! the two dimensions are parallel subsystems
+//! (docs/decisions/3d-overview.md), and an entity carries one or the other. Y is up, the world is
 //! right-handed, forward is −Z and a unit is a metre — glTF's convention, so
 //! an imported model needs no axis conversion.
 

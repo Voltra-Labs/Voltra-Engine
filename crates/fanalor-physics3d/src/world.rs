@@ -13,8 +13,8 @@ use crate::step::{step, StepState};
 /// The 3D physics simulation's own state, beside the ECS.
 ///
 /// The twin of `PhysicsWorld2D`, minus its clock: both worlds step in
-/// core's one fixed tick, 2D then 3D (ARCHITECTURE, "Physics: `parry3d`
-/// geometry, our dynamics"), so the step length is handed in rather than
+/// core's one fixed tick, 2D then 3D (docs/decisions/3d-overview.md,
+/// "Physics: `parry3d` geometry, our dynamics"), so the step length is handed in rather than
 /// kept twice. What survives a step is here: the tuning, each collider's
 /// geometry, parry's per-pair state and the impulses warm starting reads.
 #[derive(Debug, Default)]

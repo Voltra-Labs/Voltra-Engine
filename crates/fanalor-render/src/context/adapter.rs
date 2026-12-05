@@ -32,7 +32,9 @@ pub(super) fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
 /// Picks the sRGB format frames are drawn in and, when the surface has none,
 /// lets `config` be viewed as one.
 ///
-/// The colour rules (ARCHITECTURE.md, "egui for the editor UI") assume the
+/// The colour rules
+/// (docs/decisions/d003-egui-for-the-editor-ui-with-our-own-wgpu-backend.md)
+/// assume the
 /// frame encodes on write. Native surfaces offer an sRGB format and
 /// `get_default_config` takes it; a WebGPU canvas offers only linear ones
 /// (`bgra8unorm`, `rgba8unorm`), and drawing into those unconverted would

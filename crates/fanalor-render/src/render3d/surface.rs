@@ -41,7 +41,7 @@ mod tests {
     use super::*;
 
     /// What WebGL2 guarantees a fragment stage, and the share the plan
-    /// leaves the standard surface (ARCHITECTURE "Materials": five
+    /// leaves the standard surface (docs/decisions/3d-overview.md, "Materials": five
     /// standard, four custom, the shadow array, the specular cube and the
     /// BRDF table — 12 of 16).
     const WEBGL2_FRAGMENT_TEXTURES: u32 = 16;

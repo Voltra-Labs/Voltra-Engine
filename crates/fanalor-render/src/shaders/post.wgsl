@@ -3,8 +3,8 @@
 //
 // The source is sampled through its sRGB view, so values arrive linear.
 // Sampling the raw view here would grade encoded values and darken the
-// mid-tones (see "egui for the editor UI" in ARCHITECTURE.md for the same
-// trap).
+// mid-tones (see docs/decisions/d003-egui-for-the-editor-ui-with-our-own-wgpu-backend.md
+// for the same trap).
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {

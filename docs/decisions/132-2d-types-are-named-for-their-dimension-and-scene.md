@@ -18,7 +18,7 @@ what was built and where it differs.
   entity names, the lobby's "Name" field — are listed in the test with why.
   The migration table (`RENAMES`, and only it) is the one other place,
   on purpose: it is history.
-- **The renames** (ARCHITECTURE "Naming", the table): `Transform2D`,
+- **The renames** ("Naming" in 3d-overview.md, the table): `Transform2D`,
   `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D`, `WorldTransforms2D`,
   `world_matrix_2d`/`world_transform_2d`/`set_world_transform_2d`/
   `parent_matrix_2d`; in `fanalor-render` `View2D`, `Vertex2D`, `Mesh2D`;

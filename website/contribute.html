@@ -77,7 +77,7 @@ cargo test --workspace</code></pre>
           <li><code>crates/</code> — one crate per subsystem. <code>fanalor-core</code> owns the window and is the only crate that depends on winit. <code>fanalor-render</code> owns the GPU and is the only crate that depends on wgpu. <code>fanalor-audio</code> owns the device.</li>
           <li><code>games/</code> — sample games. A small, finished game is the easiest place to see how a tick is written.</li>
           <li><code>docs/guide/</code> — the user guide. A command under a <code>&lt;!-- ci --&gt;</code> line is run by <code>cargo xtask guide</code>.</li>
-          <li><code>docs/ARCHITECTURE.md</code> — why a subsystem is the shape it is. A lasting decision goes there.</li>
+          <li><code>docs/decisions/</code>, indexed in <code>docs/ARCHITECTURE.md</code> — why a subsystem is the shape it is. A lasting decision is a new file there, with its line in the index.</li>
         </ul>
         <h2>What not to add</h2>
         <ul>

@@ -2,8 +2,8 @@
 //! ambient, the sky behind and the fog between — and the uniforms the
 //! surface and sky shaders read them through.
 //!
-//! **Forward, with a light list per instance** (ARCHITECTURE "Lights,
-//! shadows and the environment"): the frame's lights go into one uniform
+//! **Forward, with a light list per instance** (docs/decisions/3d-overview.md,
+//! "Lights, shadows and the environment"): the frame's lights go into one uniform
 //! array ([`LightsUniform3D`]: up to [`MAX_DIRECTIONAL`] directional and
 //! [`MAX_PUNCTUAL`] point and spot lights), and each instance carries the
 //! indices of the [`LIGHTS_PER_INSTANCE`] point and spot lights that matter
@@ -43,7 +43,7 @@ pub const LIGHTS_PER_INSTANCE: usize = 8;
 /// A light from infinitely far away, all its rays parallel: the sun.
 ///
 /// `color × energy` is what the shader lights with. `energy` is the light
-/// units' stored value (ARCHITECTURE "Light units"): the illuminance in lux
+/// units' stored value (docs/decisions/3d-overview.md, "Light units"): the illuminance in lux
 /// over K = 1.2 · 2¹⁵, which an exposure of EV100 15 maps to 1 — so 1.0 is
 /// a usable light in simple units, and physical units (stage 142) read the
 /// same number as lux through K.

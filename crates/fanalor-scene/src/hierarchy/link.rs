@@ -42,8 +42,8 @@ pub enum HierarchyError {
     /// Physics reads and writes a body's transform as a world-space value: a
     /// body is a root. Parenting one would make gravity pull along the
     /// parent's rotated axes and a contact resolve in the wrong frame. The
-    /// other way round is allowed (ARCHITECTURE, "Bodies, children and
-    /// compounds"): a body's children that are not physics — a model, a
+    /// other way round is allowed (docs/decisions/3d-overview.md,
+    /// "Bodies, children and compounds"): a body's children that are not physics — a model, a
     /// light, a camera arm — follow it, and the solver does not care. A
     /// collider under a body is a compound, which is stage 149's.
     PhysicsBody,
