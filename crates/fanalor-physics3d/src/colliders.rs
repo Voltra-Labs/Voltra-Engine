@@ -186,13 +186,16 @@ impl ShapeCache {
         owner: Option<Entity>,
     ) -> Result<(Transform3D, Pose), String> {
         let transform = usable::composed_pose(world, entity).map_err(|why| why.to_string())?;
+        // The body's own collider too: a body the step refuses (a parented
+        // one, from a broken file) takes every collider it has with it,
+        // never leaving the one on its entity behind as a static obstacle.
         let frame = match owner {
-            Some(owner) if owner != entity => {
+            Some(owner) => {
                 let body = usable::world_pose(world, owner)
                     .map_err(|why| format!("the body it belongs to is not simulated: {why}"))?;
                 Pose::from_parts(body.translation, body.rotation)
             }
-            _ => Pose::from_parts(transform.translation, transform.rotation),
+            None => Pose::from_parts(transform.translation, transform.rotation),
         };
         Ok((transform, frame))
     }

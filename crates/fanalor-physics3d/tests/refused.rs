@@ -92,6 +92,33 @@ fn a_body_given_a_parent_at_run_time_is_left_out() {
 }
 
 #[test]
+fn a_parented_body_is_refused_with_every_collider_it_has() {
+    // A broken file: a dynamic box under a holder. The body is refused, so
+    // its colliders are too — the one on its own entity as well as one on
+    // a child — rather than the own one standing in as a static obstacle.
+    let mut scene = Scene::new();
+    scene.floor(10.0);
+    let holder = scene.spawn(Transform3D::default());
+    let body = scene.body(
+        Vec3::new(0.0, 0.5, 0.0),
+        Collider3D::cuboid(Vec3::splat(0.5)),
+        1.0,
+    );
+    scene
+        .world
+        .insert(body, Parent::resolved(SceneId::new(), holder));
+    let ball = scene.body(Vec3::new(0.0, 2.0, 0.0), Collider3D::sphere(0.25), 1.0);
+
+    scene.run(1.5);
+
+    assert!(
+        (scene.position(ball).y - 0.25).abs() < 0.02,
+        "the ball fell through the refused box onto the floor: y = {}",
+        scene.position(ball).y
+    );
+}
+
+#[test]
 fn a_rotation_not_of_unit_length_is_simulated_and_written_back_unit() {
     let mut scene = Scene::new();
     scene.floor(10.0);
