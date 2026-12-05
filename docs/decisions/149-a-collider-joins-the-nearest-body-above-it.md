@@ -11,8 +11,10 @@ it.
   `RigidBody3D` must be roots; a `Collider3D` may be anyone's child. A
   file that parents one of the three is warned about on load and left
   alone (`hierarchy/resolve.rs`): the body keeps its link and is refused
-  by the step ("a body is a root of the hierarchy"), said once. 2D
-  compounds stay **Not yet**, as the overview decided.
+  by the step ("a body is a root of the hierarchy"), said once, with every
+  collider it has — the one on its own entity as well as its children's,
+  so none stands in as a static obstacle. 2D compounds stay **Not yet**,
+  as the overview decided.
 - **Compounds** (`colliders.rs`, `colliders/owner.rs`, `mass.rs`): every
   step, each `Collider3D` finds its owner — the nearest `RigidBody3D` on
   its entity or above it — and its world pose composed through the
@@ -43,22 +45,31 @@ it.
   any touch is. Core hands them out as `Tick::events_3d`, gathered over a
   frame's steps as 2D's are; the 3D world steps while there is a body or
   a pair still touching, so the last body despawned ends what it touched.
-- **Sleeping** (`sleep.rs`, `sleep/islands.rs`, `sleep/poses.rs`,
-  `SleepParams` on `SolverParams`): 2D's rule. A dynamic body under
+- **Sleeping** (`sleep.rs`, `sleep/{islands,poses,settle,wake}.rs`,
+  `SleepParams` on `SolverParams` — one type, in `fanalor-scene`, that
+  both worlds' solver parameters hold, as `Touch` is shared): 2D's rule. A dynamic body under
   0.1 m/s and 5°/s gathers rest time; an island — dynamic bodies joined by
   solid contacts, union-find — sleeps when its least-rested member has
   rested 0.5 s; a moving kinematic body drives its island awake. A sleeper
   is not integrated or written, its contacts are not solved and their
   impulses are carried warm (`ImpulseCache::keep`). It wakes, with its
-  island, on a written velocity, a moved transform, a retyped body,
-  `can_sleep: false`, a part of its compound moved, resized, added or
-  taken away, a support moved or gone, or contact with an awake or moving
-  body. Poses are compared within 0.1 mm and 0.02° of where they were at
-  sleep, since a pose composed through the hierarchy differs in its last
-  bits from step to step, and shapes by allocation. Sleep is simulation
-  state, never in a file. The narrow phase keeps a pair's result while
-  nothing it depends on changed (poses, shapes, owners), which is what a
-  sleeping pile is made of. The gate and the bench run with sleep off,
+  island, on a written velocity, a moved transform, its `RigidBody3D` set
+  differently (type, `can_sleep`, mass, damping, gravity scale, locks —
+  the component as it slept, velocities aside), a part of its compound
+  moved, resized, added or taken away, a support moved, gone, made a
+  sensor or given layers, a solid contact with a collider it was not
+  touching when it slept (a wall, or a kinematic body moved by its
+  transform as the animator moves it, which no velocity announces), or
+  contact with an awake or moving body. Supports are remembered where
+  they are after the step that puts the island to sleep, not where it
+  placed them: a pile still creeping under the tolerance moves most of a
+  millimetre in that step, and would read as moved on the next. Poses are
+  compared within 0.1 mm and 0.02° of where they were at sleep, since a
+  pose composed through the hierarchy differs in its last bits from step
+  to step, and shapes by allocation. Sleep is simulation state, never in
+  a file. The narrow phase keeps a pair's result while nothing it depends
+  on changed (poses, shapes, owners, sensor marks, surfaces), which is
+  what a sleeping pile is made of. The gate and the bench run with sleep off,
   so they still time the solver.
 - **Colliders from models**: `ColliderShape3D::Mesh` gains `convex`
   (Unity's `MeshCollider.convex`), default false. A model's prefab is
@@ -99,13 +110,19 @@ event rule: it is the 2D world's vocabulary in 3D, and it keeps every
 part's layers and sensor mark where a parry or Jolt compound would fold
 them into one shape.
 
-**Measured.** The thousand-body gate (sleep off), release, on the shared
-build machine at the time, alternating runs: 148's tree 3.87–3.98 ms
-median a step, 149's 4.06–4.49 ms. A phase breakdown put place, gather
-and the narrow phase a little up (the owner walk, the bigger `Placed`,
-the materials mixed per contact) and prepare down by about as much (the
-materials no longer looked up there); the machine's noise was as large
-as the difference. CI's `physics3d-gate` job is the number that counts.
+**Measured.** The thousand-body gate (sleep off), release
+(`cargo test --release -p fanalor-physics3d --test gate --
+--include-ignored`), on the shared build machine, three alternating runs
+each after a cold one: 148's tree 3.30–3.43 ms median a step, 149's
+3.42–3.46 ms — both under the 4 ms gate, 149 a few percent slower (the
+cold runs were 3.97 and 3.79 ms). The review's runs on its machine
+agreed: 148 3.27–3.32 ms, 149 3.39–3.56 ms. A phase breakdown put place,
+gather and the narrow phase a little up (the owner walk, the bigger
+`Placed`, the materials mixed per contact) and prepare down by about as
+much (the materials no longer looked up there). An earlier set of runs,
+taken while the machine was loaded, read about 4 ms for both trees and is
+not the number. CI's `physics3d-gate` job, on the runner, is the number
+that counts.
 
 **Not yet**:
 
@@ -113,7 +130,10 @@ as the difference. CI's `physics3d-gate` job is the number that counts.
   refused, said once.
 - 2D compounds (the overview's decision).
 - A `CharacterBody3D`, queries, continuous collision (152); joints
-  (153); rewind for lag compensation.
+  (153); rewind for lag compensation. When the character lands, the
+  owner walk (`colliders/owner.rs`) must find it as it finds a
+  `RigidBody3D`: today a model under a character would turn its
+  colliders into static ones that block the character's own cast.
 - Gyroscopic torque; rolling resistance; a parallel solve.
 - Waking a sleeper on a force: there are no forces yet, only velocities,
   and a written velocity wakes it.

@@ -294,10 +294,9 @@ sensor:
 
 ```rust
 for event in tick.events_3d {
-    if event.touch == Touch::Began && event.sensor {
-        if let Some(other) = event.other(pickup_zone) {
-            tick.world.despawn(other);
-        }
+    // The coin is a sensor: the player walking into it takes it.
+    if event.touch == Touch::Began && event.other(player) == Some(coin) {
+        tick.world.despawn(coin);
     }
 }
 ```
@@ -305,8 +304,9 @@ for event in tick.events_3d {
 ### Sleeping
 
 A body that has been still for half a second, with everything it rests
-on, stops being simulated until something touches it, moves it, gives
-it a velocity or changes its colliders: a settled pile costs almost
-nothing. `can_sleep: false` on a `RigidBody3D` keeps it awake.
+on, stops being simulated until something disturbs it — touches it,
+moves it or what it rests on, gives it a velocity, changes its colliders
+or its `RigidBody3D`, or moves a collider into it: a settled pile costs
+almost nothing. `can_sleep: false` on a `RigidBody3D` keeps it awake.
 
 Not yet in 3D: queries, continuous collision, characters and joints.

@@ -169,7 +169,9 @@ stages land, for the 0.5 entry.
   `hierarchy::takes_part_in_physics` is `must_be_root` and lets a
   `Collider3D` be a child; `HierarchyError::PhysicsBody` says "a body, or
   a 2D collider, cannot be a child". `Touch` lives in `fanalor-scene`
-  (`fanalor_physics2d::Touch` and `fanalor_core::Touch` still name it).
+  (`fanalor_physics2d::Touch` and `fanalor_core::Touch` still name it),
+  and so does `SleepParams` (`fanalor_physics2d::SleepParams` and
+  `fanalor_physics3d::SleepParams` still name it).
   In `fanalor-physics3d`: `step` returns `Stepped`, `Narrow::collide`
   `Collided`, `SolverBodies::gather` and `mass::of` take the step's sleep
   and a body's colliders, `Placed` loses `offset` for `owner`, `frame`,
