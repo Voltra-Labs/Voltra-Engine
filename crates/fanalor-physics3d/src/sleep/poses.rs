@@ -2,10 +2,12 @@
 //! remembers them.
 
 use fanalor_ecs::hash::{FastMap, FastSet};
-use fanalor_ecs::Entity;
+use fanalor_ecs::{Entity, World};
+use fanalor_scene::RigidBody3D;
 use parry3d::math::Pose;
 
 use crate::colliders::Placed;
+use crate::usable;
 
 /// How far a remembered collider may be from where it was and still be
 /// where it was, metres: a pose composed through the hierarchy, or read
@@ -79,14 +81,31 @@ pub(super) fn same_compound(parts: &[Part], colliders: &[&Placed]) -> bool {
             .all(|(part, placed)| part.still(placed, &placed.local))
 }
 
-/// The partners' colliders as remembered: each where it was in the world.
-pub(super) fn rested_on(colliders: &[&Placed]) -> Parts {
+/// The partners' colliders as remembered: each where it is in the world
+/// after the step — not where the step placed it, before it moved. A
+/// partner still creeping under the tolerance moves most of a millimetre
+/// in the step that puts it to sleep, and remembered where it was before
+/// that it would read as moved on the next step and wake what rests on it.
+pub(super) fn rested_on(world: &World, colliders: &[&Placed]) -> Parts {
     let mut parts: Parts = colliders
         .iter()
-        .map(|placed| Part::of(placed, placed.pose))
+        .map(|placed| Part::of(placed, now(world, placed)))
         .collect();
     parts.sort_unstable_by_key(|part| part.collider.index());
     parts
+}
+
+/// Where `placed` is now: its body's pose after the step composed with its
+/// place in the body's frame, or where it was placed when it has no body
+/// (static) or its body is not simulated.
+fn now(world: &World, placed: &Placed) -> Pose {
+    if world.get::<RigidBody3D>(placed.owner).is_none() {
+        return placed.pose;
+    }
+    match usable::world_pose(world, placed.owner) {
+        Ok(body) => Pose::from_parts(body.translation, body.rotation) * placed.local,
+        Err(_) => placed.pose,
+    }
 }
 
 /// Every body each one is in solid contact with.

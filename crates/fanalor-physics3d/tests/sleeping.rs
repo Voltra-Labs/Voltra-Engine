@@ -153,3 +153,41 @@ fn a_part_of_its_compound_resized_or_moved_wakes_it() {
     scene.step();
     assert!(!scene.physics.is_asleep(crate_body), "moved, it woke");
 }
+
+#[test]
+fn a_creeping_pile_falls_asleep_once_and_stays_asleep() {
+    // Two crates stacked on ice, sliding together at 4.7 cm/s: under the
+    // tolerance, so they rest while still moving a little each step. The
+    // step that puts them to sleep moves each by most of a millimetre; a
+    // partner remembered where it was before that step would be "moved"
+    // on the next and wake the pile, again and again.
+    let mut scene = Scene::new();
+    let floor = scene.floor(20.0);
+    scene.surface(floor, 0.0, 0.0);
+    let below = scene.body(
+        Vec3::new(0.0, 0.5, 0.0),
+        Collider3D::cuboid(Vec3::splat(0.5)),
+        1.0,
+    );
+    let above = scene.body(
+        Vec3::new(0.0, 1.5, 0.0),
+        Collider3D::cuboid(Vec3::splat(0.5)),
+        1.0,
+    );
+    scene.run(0.5);
+    for crate_body in [below, above] {
+        scene.body_mut(crate_body).velocity = Vec3::new(0.047, 0.0, 0.0);
+    }
+
+    let mut fell_asleep = 0;
+    let mut was_asleep = false;
+    for _ in 0..(6.0 / common::DT) as usize {
+        scene.step();
+        let asleep = scene.physics.is_asleep(below) && scene.physics.is_asleep(above);
+        fell_asleep += usize::from(asleep && !was_asleep);
+        was_asleep = asleep;
+    }
+
+    assert!(was_asleep, "the pile ends asleep");
+    assert_eq!(fell_asleep, 1, "it fell asleep once and stayed");
+}

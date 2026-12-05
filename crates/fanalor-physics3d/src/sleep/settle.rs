@@ -91,7 +91,7 @@ impl Sleep {
             let rest = Rest {
                 at,
                 own: own(compounds.get(&entity).map_or(&[][..], Vec::as_slice)),
-                partners: rested_on(&supports),
+                partners: rested_on(world, &supports),
             };
             if let Some(sleep) = self.bodies.get_mut(&entity) {
                 sleep.asleep = Some(rest);
