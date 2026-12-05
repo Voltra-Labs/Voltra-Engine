@@ -109,8 +109,9 @@ impl World3D {
 
     /// After a scene change: forgets which paths were judged, and lets go
     /// of every loaded model no mesh instance or mesh collider in `world`
-    /// names a part of any more ([`Models::unload`]: its triangles leave the meshes). One
-    /// a later scene names is read again. Answers how many went.
+    /// names a part of any more ([`Models::unload`]: its triangles leave
+    /// the meshes). One a later scene names is read again. Answers how many
+    /// went.
     pub fn forget_unused_models(&mut self, world: &World) -> usize {
         self.models.seen.clear();
         let (Some(models), Some(meshes)) = (self.models.models.as_mut(), self.meshes.as_mut())

@@ -143,8 +143,9 @@ impl Collider3D {
 
     /// Why this collider cannot take part as it is in `body`'s compound —
     /// the body on its entity or above it, if any — if it cannot: what the
-    /// inspector shows under it and the solver warns once. `None` when nothing is wrong with the shape's
-    /// *kind*; sizes and hulls are judged where the geometry is built.
+    /// inspector shows under it and the solver warns once. `None` when
+    /// nothing is wrong with the shape's *kind*; sizes and hulls are judged
+    /// where the geometry is built.
     pub fn problem(&self, body: Option<&RigidBody3D>) -> Option<&'static str> {
         let dynamic = body.is_some_and(|body| body.body_type == BodyType::Dynamic);
         match &self.shape {

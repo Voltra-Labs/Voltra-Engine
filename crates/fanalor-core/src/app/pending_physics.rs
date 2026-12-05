@@ -6,9 +6,9 @@ use fanalor_physics3d::{CollisionEvent3D, PhysicsWorld3D};
 
 /// Every step's events since the per-frame tick's last turn.
 ///
-/// A frame can owe two steps, and each world only keeps the last step's: without this the per-frame tick would miss the pickup taken, or
-/// the bridge broken, on the first of them. Emptied once the tick has had
-/// it.
+/// A frame can owe two steps, and each world only keeps the last step's:
+/// without this the per-frame tick would miss the pickup taken, or the
+/// bridge broken, on the first of them. Emptied once the tick has had it.
 #[derive(Debug, Default)]
 pub(super) struct PendingPhysics {
     /// What began and ended touching.
